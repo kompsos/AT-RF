@@ -45,6 +45,23 @@ public final class RadioCard extends Nic {
 
         /** Decibels for each kHz, with the one it is tuned to in the middle. */
         byte[] scope();
+
+        /** How many kHz the scope shows. */
+        default int span() {
+            return 128;
+        }
+
+        default void span(int khz) {}
+
+        default void volume(int to) {}
+
+        /** Tunes to the signal nearest to a frequency, or to the frequency itself. */
+        default void pick(int khz) {
+            tune(khz);
+        }
+
+        /** What can be heard, one "khz mode decibels" per line. */
+        String stations();
     }
 
     /** Set by the game: whether there is a card or an adapter, what it is called, and whether its audio cable is plugged in. */
@@ -62,7 +79,8 @@ public final class RadioCard extends Nic {
     private volatile int photos;
     private volatile String state = "none";
     private volatile byte[] scope = new byte[0];
-    private volatile long scopeAsked;
+    private volatile long scopeAsked, stationsAsked;
+    private volatile String stations = "";
 
     private volatile boolean data;
     private final Map<RadioCard, Long> heardFrom = new LinkedHashMap<>();
@@ -123,6 +141,11 @@ public final class RadioCard extends Nic {
         return scope;
     }
 
+    String stations() {
+        stationsAsked = System.nanoTime();
+        return stations;
+    }
+
     // ---------------------------------------------------------------- once per tick, on the thread of the game
 
     /**
@@ -143,6 +166,13 @@ public final class RadioCard extends Nic {
         if (radio != null && System.nanoTime() - scopeAsked < 2_000_000_000L) {
             if (now % 4 == 0) scope = radio.scope();
         } else if (radio == null) scope = new byte[0];
+        if (radio == null || System.nanoTime() - stationsAsked > 5_000_000_000L) stations = "";
+        else if (now % 4 == 0) stations = radio.stations();
+        if (radio != null && !radio.canSend()) {
+            if (typing.busy()) typing.stop();
+            photo = null;
+            data = false;
+        }
         if (heard != null) hear(now, heard);
         heardFrom.values().removeIf(last -> now - last > FORGET);
         if (now % 20 == 0) join(new ArrayList<>(heardFrom.keySet()));
@@ -151,7 +181,7 @@ public final class RadioCard extends Nic {
         final String doing = !cable ? "unplugged" : typing.busy() ? "text" : photo != null ? "photo" : out != null ? "data" : scanning.line() >= 0 ? "photo-in" : "idle";
         final int percent = photo != null ? (int) (photo.done() * 100) : scanning.line() >= 0 ? scanning.line() * 100 / Picture.HEIGHT : 0;
         state = (radio == null ? "0 none 0 " : radio.khz() + " " + radio.mode().name().toLowerCase(Locale.ROOT) + " " + (int) Math.max(0, radio.strength()) + " ")
-                + doing + " " + percent + " " + photos + " " + (data ? "on" : "off") + " " + (radio == null || radio.canSend() ? "sends" : "receives");
+                + doing + " " + percent + " " + photos + " " + (data ? "on" : "off") + " " + (radio == null || radio.canSend() ? "sends" : "receives") + " " + (radio == null ? 128 : radio.span());
         return cable ? out : null;
     }
 
@@ -159,6 +189,15 @@ public final class RadioCard extends Nic {
         switch (words[0]) {
             case "tune" -> {
                 if (radio != null && words.length > 1 && words[1].matches("\\d{1,7}")) radio.tune(Integer.parseInt(words[1]));
+            }
+            case "pick" -> {
+                if (radio != null && words.length > 1 && words[1].matches("\\d{1,7}")) radio.pick(Integer.parseInt(words[1]));
+            }
+            case "span" -> {
+                if (radio != null && words.length > 1 && words[1].matches("\\d{1,6}")) radio.span(Integer.parseInt(words[1]));
+            }
+            case "volume" -> {
+                if (radio != null && words.length > 1 && words[1].matches("\\d")) radio.volume(Integer.parseInt(words[1]));
             }
             case "mode" -> {
                 if (radio != null && words.length > 1) radio.mode(words[1].equals("fm") ? Air.Mode.FM : Air.Mode.AM);

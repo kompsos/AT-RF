@@ -172,6 +172,10 @@ public final class SelfTest {
             radio();
             return;
         }
+        if ("sdr".equals(System.getenv("ATRF_ONLY"))) {
+            receiver();
+            return;
+        }
         if ("radiocard".equals(System.getenv("ATRF_ONLY"))) {
             radioCards();
             return;
@@ -1365,17 +1369,51 @@ public final class SelfTest {
 
     }
 
+    /** The laptop hears the first station through its USB receiver. */
+    private static void receiver() {
+        final BlockPos a = TestBench.RADIO_A;
+        view(0.5, -60, -7.5, 0, 20);
+        emptyHand();
+        step("the radio on", () -> act(a, "power", 0), () -> ((RadioBlockEntity) gear(a)).on(), 40);
+        step("another frequency", () -> act(a, "tune", 7130), null, 5);
+        step("the laptop is subject", () -> subject = TestBench.LAPTOP, () -> TestBench.SDR.equals(computer().cable(ComputerBlockEntity.USB)), 40);
+        step("open it and switch it on", () -> server(level -> ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).pressPower()), null, 5);
+        step("open the lid", () -> use(TestBench.LAPTOP, new Vec3(8, 2, 3)), null, 20);
+        prompt("laptop prompt", () -> {}, ":~#", 1600);
+        step("a photo", () -> server(level -> ((PhotoFaxBlockEntity) level.getBlockEntity(TestBench.FAX_A)).send(new kompsos.atrf.radio.Picture(stripes()))), null, 5);
+        command("clear; radio scan; radio pick 7128; radio");
+        step("it was found", () -> RESULTS.add(text().strip()), () -> text().contains("7130 kHz"), 5);
+        step("wait for the end of it", () -> {}, () -> ((PhotoFaxBlockEntity) gear(TestBench.FAX_A)).done() == 0, 500);
+        step("send it again", () -> server(level -> ((PhotoFaxBlockEntity) level.getBlockEntity(TestBench.FAX_A)).send(new kompsos.atrf.radio.Picture(stripes()))), null, 5);
+        step("receiver on the screen", () -> type("radio screen\r"), () -> computer().screen.graphics(), 400);
+        picture("s1-bench");
+        step("close-up", () -> GAME.setScreen(new ComputerScreen(computer(), computer())), null, 440);
+        picture("s2-receiver");
+        step("leave", () -> GAME.setScreen(null), null, 2);
+        view(2.8, -58.4, -3.2, 140, 35);
+        picture("s3-box");
+        view(1.4, -58.2, -7.2, 15, 30);
+        picture("s4-box");
+    }
+
+    private static byte[] stripes() {
+        final byte[] rgb = new byte[kompsos.atrf.radio.Picture.BYTES];
+        for (int i = 0; i < rgb.length; i++) rgb[i] = (byte) ((i / 3 % 160 / 20 >> i % 3 & 1) * 200 + i / 480 / 3);
+        return rgb;
+    }
+
     /** A computer with a card, and the laptop with the adapter box. */
     private static void radioCards() {
         final BlockPos a = TestBench.RADIO_A, b = TestBench.RADIO_B;
         view(0.5, -60, -6.5, 180, 14);
         step("both radios on", () -> { act(a, "power", 0); act(b, "power", 0); }, () -> ((RadioBlockEntity) gear(a)).on() && ((RadioBlockEntity) gear(b)).on(), 40);
-        final BlockPos box = TestBench.LAPTOP.east();
+        final BlockPos box = TestBench.LAPTOP.west();
         step("fit a card and plug everything in", () -> server(level -> {
             final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
             desk.setPart(desk.cardSlot(Part.Role.SOUND), AtRf.stack(Part.QUARTZTRONICS_SKYLINK));
             desk.plug(ComputerBlockEntity.AUDIO, a);
             level.setBlock(box, AtRf.GEAR.get(Gear.QUARTZTRONICS_TNC).get().defaultBlockState().setValue(GearBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+            level.removeBlock(TestBench.SDR, false);
             ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).plug(0, box);
             ((GearBlockEntity) level.getBlockEntity(box)).plug(1, b);
         }), () -> a.equals(computer().cable(ComputerBlockEntity.AUDIO)) && ((GearBlockEntity) gear(box)).cable(1) != null, 60);

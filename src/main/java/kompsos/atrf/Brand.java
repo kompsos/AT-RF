@@ -36,9 +36,10 @@ public enum Brand {
     TELLYSTONE("Tellystone", "Write it once, read it far away", 0x8E8A7C, 0x1E1E22, "tellystone"),
     XEROCKS("Xerocks", "Every rock looks the same", 0xC23B2E, 0xFFFFFF, "xerocks"),
     QUARTZTRONICS("Quartztronics", "Where radio meets data", 0x8E3B8C, 0xFFFFFF, "quartztronics"),
+    NETHERELEC("Netherelec", "Hear it all, even down here", 0x6E1423, 0xFFB36B, "netherelec"),
     POLAROCK("Polarock", "Set in stone in a second", 0xF2F2EE, 0x1E1E22, "polarock", "photo"),
     MICROBLOC("Microbloc", "Makers of Minestone", 0x3A7D44, 0xFFFFFF, "minestone"),
-    NONE("Cables and tools", "", 0x6B6E76, 0xFFFFFF, "serial", "display", "peripheral", "antenna", "audio", "screwdriver");
+    NONE("Cables and tools", "", 0x6B6E76, 0xFFFFFF, "serial", "display", "peripheral", "antenna", "audio", "usb", "screwdriver");
 
     public final String label, slogan;
     /** The main color of the brand, and that of its name on it. */

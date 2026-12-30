@@ -4,7 +4,7 @@
 #define BINS 128
 #define LINES 60
 #define WIDE 78
-static int khz, strength, percent, photos, step, left, bottom, rows, shown_photos = -1, shown_line = -1, taken;
+static int span = 128, khz, strength, percent, photos, step, left, bottom, rows, shown_photos = -1, shown_line = -1, taken;
 static char mode[8], doing[16], net[8], can[12], lines[LINES][WIDE + 1];
 static int at_line, column, dirty = 1;
 static unsigned char bins[BINS], photo[60000];
@@ -27,9 +27,11 @@ static void tune(int to) { char s[30]; sprintf(s, "tune %d\n", to); command(s); 
 
 static int state(void) {
 	char s[120];
-	int n = slurp("/mnt/atrf/radio/state", s, sizeof s - 1);
+	int n = slurp("/mnt/atrf/radio/state", s, sizeof s - 1), got;
 	s[n > 0 ? n : 0] = 0;
-	return sscanf(s, "%d %7s %d %15s %d %d %7s %11s", &khz, mode, &strength, doing, &percent, &photos, net, can) == 8;
+	got = sscanf(s, "%d %7s %d %15s %d %d %7s %11s %d", &khz, mode, &strength, doing, &percent, &photos, net, can, &span);
+	if (span < BINS) span = BINS;
+	return got >= 8;
 }
 static void type(const char *s, int n) {
 	for (; n > 0; n--, s++) {
@@ -78,11 +80,12 @@ static void top(void) {
 	char s[80];
 	int i;
 	fill(0, 0, screen_w, 32, NAVY);
-	if (!strcmp(doing, "unplugged")) strcpy(s, "No cable to a radio");
+	if (!strcmp(doing, "unplugged")) strcpy(s, "No radio or antenna");
 	else if (!strcmp(mode, "none")) strcpy(s, "The radio is off");
 	else sprintf(s, "%d kHz  %s  %d dB", khz, mode, strength);
 	text(8, 8, WHITE, CLEAR, s);
-	if (strcmp(doing, "idle") && strcmp(doing, "unplugged")) { sprintf(s, "%s %d%%", doing, percent); text(230, 8, YELLOW, CLEAR, strcmp(doing, "text") && strcmp(doing, "data") ? s : doing); }
+	if (strcmp(doing, "idle") && strcmp(doing, "unplugged")) { sprintf(s, "%s %d%%", doing, percent); text(190, 8, YELLOW, CLEAR, strcmp(doing, "text") && strcmp(doing, "data") ? s : doing); }
+	if (!strcmp(can, "receives")) { sprintf(s, "%d kHz", span); button(screen_w - 354, 80, s); }
 	button(screen_w - 270, 40, "-"); button(screen_w - 226, 40, "+");
 	button(screen_w - 182, 48, mode[0] == 'f' ? "FM" : "AM");
 	button(screen_w - 130, 60, "Save"); button(screen_w - 66, 58, "Leave");
@@ -96,7 +99,7 @@ static void paper(void) {
 	}
 	fill(8 + column * 8, y0 + 4 + rows * 16 - 3, 8, 2, RED);
 	fill(0, screen_h - 18, screen_w, 18, NAVY);
-	text(8, screen_h - 17, WHITE, CLEAR, "Type to send. Arrows tune, page up and down by 10. Click a signal. Esc leaves");
+	text(8, screen_h - 17, WHITE, CLEAR, strcmp(can, "receives") ? "Type to send. Arrows tune, page up and down by 10. Click a signal. Esc leaves" : "Arrows tune, page up and down by 10. Click a signal to hear it. Esc leaves");
 	if (taken) { fill(screen_w - 172, y0 + 4, 164, 124, BLACK); sprite(200, screen_w - 170, y0 + 6, 1); }
 }
 static void save(void) {
@@ -144,7 +147,8 @@ int main(void) {
 					else if (x >= -182) command(mode[0] == 'f' ? "mode am\n" : "mode fm\n");
 					else if (x >= -226) tune(khz + 1);
 					else if (x >= -270) tune(khz - 1);
-				} else if (e.y < 190) tune(khz + (e.x - left) / step - BINS / 2);
+					else if (x >= -354) { char s[30]; sprintf(s, "span %d\n", span >= 8192 ? BINS : span * 4 > 8192 ? 8192 : span * 4); command(s); }
+				} else if (e.y < 190) { char s[30]; sprintf(s, "pick %d\n", khz + ((e.x - left) / step - BINS / 2) * (span / BINS)); command(s); }
 			}
 		}
 		if (now() >= next) {

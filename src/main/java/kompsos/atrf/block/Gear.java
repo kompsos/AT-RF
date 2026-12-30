@@ -15,7 +15,8 @@ public enum Gear {
     CACTUSCRAFT_BEAM(new AABB(5, 0, 5, 11, 16, 11), true, List.of(new Socket(CableItem.Kind.ANTENNA, 8, 1.5)), AntennaBlockEntity::new),
     TELLYSTONE_33(new AABB(1, 0, 2, 15, 9, 14), false, List.of(new Socket(CableItem.Kind.AUDIO, 8, 2)), TeletypeBlockEntity::new),
     XEROCKS_TELECOPIER(new AABB(1.5, 0, 2, 14.5, 6, 14), false, List.of(new Socket(CableItem.Kind.AUDIO, 8, 2)), PhotoFaxBlockEntity::new),
-    QUARTZTRONICS_TNC(new AABB(4, 0, 5, 12, 2.6, 12), false, List.of(new Socket(CableItem.Kind.SERIAL, 6, 1.4), new Socket(CableItem.Kind.AUDIO, 10, 1.4)), AdapterBlockEntity::new);
+    QUARTZTRONICS_TNC(new AABB(4, 0, 5, 12, 2.6, 12), false, List.of(new Socket(CableItem.Kind.SERIAL, 6, 1.4), new Socket(CableItem.Kind.AUDIO, 10, 1.4)), AdapterBlockEntity::new),
+    NETHERELEC_SDR(new AABB(6, 0, 5, 10, 1.7, 12), false, List.of(new Socket(CableItem.Kind.USB, 7.1, 0.9), new Socket(CableItem.Kind.ANTENNA, 9, 0.9)), SdrBlockEntity::new);
 
     /** A socket in the back. */
     public record Socket(CableItem.Kind kind, double x, double y) {}

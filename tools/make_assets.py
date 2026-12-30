@@ -1077,6 +1077,7 @@ def flat():
     sprite("network_cable", cable, {"s": (215, 227, 238), "b": GOLD, "d": (110, 160, 220), "k": (66, 112, 176)})
     sprite("phone_cable", cable, {"s": (150, 200, 206), "b": GOLD, **light})
     sprite("antenna_cable", cable, {"s": (206, 176, 96), "b": (250, 236, 190), "d": (62, 63, 70), "k": (30, 31, 36)})
+    sprite("usb_cable", cable, {"s": (185, 189, 198), "b": (240, 240, 236), **light})
     sprite("audio_cable", cable, {"s": (201, 85, 60), "b": (226, 228, 232), **dark})
     sprite("screwdriver", ["................",
                            "...........hh...",
@@ -1226,6 +1227,15 @@ def gear():
         for z in (5.5, 10.5): a.box([x, 0, z], [x + 1, 0.2, z + 1], CHIP)
     a.save(); placed("quartztronics_tnc", at(1.15, 5))
 
+    # Netherelec SmartStone: a finned metal stick with an antenna socket and USB. Its light is drawn by GearRenderer.
+    a = Atlas("netherelec_sdr", 128, 4)
+    body = (122, 26, 40)
+    a.box([6, 0.1, 5], [10, 1.7, 12], body, paint={"up": lambda f: (f.slots(1, 4, f.w - 1, 12, tint(body, -34), 2), f.rect(3, 16, f.w - 3, 21, (255, 179, 107)), f.rect(5, 18, f.w - 5, 19, body)),
+                                                  "north": lambda f: f.rect(0, 0, f.w, 1, tint(body, 30)), "east": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(body, -30), 3), "west": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(body, -30), 3)})
+    a.box([6.5, 0.6, 12], [7.7, 1.2, 12.3], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (30, 30, 34))})
+    socket(a, 9, 0.9, 12, brass)
+    a.save(); placed("netherelec_sdr", at(1.6, 6))
+
     # The instant camera and what comes out of it
     def camera(box):
         white, black = (232, 230, 222), (38, 39, 44)
@@ -1330,6 +1340,9 @@ def brands():
     d = logo()                                                                  # Quartztronics: a crystal between two waves
     d.polygon(P((8, 1.5), (10.6, 5), (10.6, 11), (8, 14.5), (5.4, 11), (5.4, 5)), W); d.polygon(P((8, 1.5), (10.6, 5), (8, 6.4), (5.4, 5)), (236, 200, 236)); d.polygon(P((8, 6.4), (10.6, 5), (10.6, 11), (8, 14.5)), (214, 168, 214))
     d.arc(R(0.5, 4, 5, 12), 100, 260, (244, 190, 90), 6); d.arc(R(11, 4, 15.5, 12), 280, 80, (244, 190, 90), 6)
+    d = logo((110, 20, 35))                                                     # Netherelec: a flame that hears
+    d.polygon(P((8, 2), (11.5, 7.5), (10.6, 12), (8, 14), (5.4, 12), (4.5, 7.5)), (255, 140, 60)); d.polygon(P((8, 6.5), (10, 10), (8, 13), (6, 10)), (255, 226, 140))
+    d.arc(R(0.5, 3.5, 6, 12.5), 110, 250, W, 5); d.arc(R(10, 3.5, 15.5, 12.5), 290, 70, W, 5)
     d = logo((30, 30, 34))                                                      # Polarock: a photo with stripes
     d.rectangle(R(3, 2, 13, 14), W); d.rectangle(R(4.2, 3.2, 11.8, 10.4), (90, 160, 210)); d.polygon(P((4.2, 10.4), (7.4, 6), (9.4, 8.4), (10.4, 7.2), (11.8, 9), (11.8, 10.4)), (90, 100, 96))
     for i, c in enumerate(((226, 60, 48), (246, 200, 60), (90, 180, 80), (60, 130, 210))): d.rectangle(R(4.2 + i * 1.9, 11.6, 6.1 + i * 1.9, 12.8), c)
@@ -1385,7 +1398,7 @@ def data():
     write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
-    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc")
+    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr")
     for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
@@ -1428,6 +1441,8 @@ def data():
     shaped("tellystone_33", 1, "I4I", "BMB", "TRT")
     shaped("xerocks_telecopier", 1, "GGG", "3M3", "TRT")
     shaped("quartztronics_tnc", 1, "INI", "RAR", "TTT")
+    shaped("netherelec_sdr", 1, "INI", "QAR", "INI")
+    shaped("usb_cable", 2, "NIN", "CCC", "NSN")
     shaped("antenna_cable", 2, "NCN", "SCS", "NCN")
     shaped("audio_cable", 2, "NEN", "CCC", "NSN")
     shaped("polarock_600", 1, "IBI", "GR3", "I4I")

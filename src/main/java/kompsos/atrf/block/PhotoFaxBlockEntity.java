@@ -100,6 +100,11 @@ public final class PhotoFaxBlockEntity extends GearBlockEntity {
         return true;
     }
 
+    /** Sends a picture without a photo on the glass. */
+    public void send(Picture picture) {
+        sender = new SlowScan.Sender(picture);
+    }
+
     private void start(Player player) {
         final Picture picture = Photos.load(level.getServer(), photo.get(AtRf.PHOTO));
         if (picture == null || !wired(CableItem.Kind.AUDIO)) {

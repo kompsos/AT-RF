@@ -75,6 +75,43 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
         return null;
     }
 
+    /** The antenna on the cable, or null. */
+    final Air.Antenna aerial() {
+        final BlockPos at = socketed(CableItem.Kind.ANTENNA);
+        return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof AntennaBlockEntity antenna ? antenna.antenna() : null;
+    }
+
+    /** Decibels in equal steps around a frequency. The span is in kHz. */
+    final byte[] scope(int khz, int span, java.util.Random random) {
+        final int steps = RadioBlockEntity.SCOPE;
+        final double step = (double) span / steps;
+        final double[] power = new double[steps];
+        for (int i = 0; i < steps; i++) power[i] = Math.pow(10, random.nextGaussian() * 0.15);
+        final Air.Antenna antenna = aerial();
+        if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span, AntennaBlockEntity::loss)) {
+            if (h.what().burst() == null) continue;
+            final double at = (h.what().khz() - khz) / step + steps / 2, wide = Math.max(0.5, (h.what().mode() == Air.Mode.FM ? 5 : 2) / step);
+            for (int i = (int) Math.max(0, Math.ceil(at - wide * 2)); i <= Math.min(steps - 1, at + wide * 2); i++) {
+                final double off = (i - at) / wide;
+                power[i] += Math.pow(10, (h.strength() - 8 * off * off + random.nextGaussian() * 2) / 10);
+            }
+        }
+        final byte[] levels = new byte[steps];
+        for (int i = 0; i < steps; i++) levels[i] = (byte) Math.clamp(10 * Math.log10(power[i]), 0, 90);
+        return levels;
+    }
+
+    /** Everything that can be heard near a frequency, one per line, strongest first. */
+    final String stations(int khz, int span) {
+        final StringBuilder lines = new StringBuilder();
+        final Air.Antenna antenna = aerial();
+        if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span, AntennaBlockEntity::loss)) {
+            if (h.what().burst() == null || h.strength() < Air.AUDIBLE || lines.length() > 1500) continue;
+            lines.append(h.what().khz()).append(' ').append(h.what().mode().name().toLowerCase(java.util.Locale.ROOT)).append(' ').append((int) h.strength()).append('\n');
+        }
+        return lines.toString();
+    }
+
     /** Runs once per tick on the server, and on the client. */
     void serverTick(long now) {}
 

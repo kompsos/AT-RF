@@ -52,7 +52,7 @@ import java.util.concurrent.CompletableFuture;
 /** Everything a block with a computer in it has: parts, cables, the running machine and its screen. */
 public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** Cable numbers after the four com ports. */
-    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, CABLES = DISPLAY + 6;
+    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, USB = DISPLAY + 6, CABLES = DISPLAY + 7;
     public static final int LID_TICKS = 14, PART_TICKS = 14, SCREW_TICKS = 24, SCREWS = 2;
     /** Players further away than this don't get screen updates. */
     private static final double VIEW_DISTANCE = 48;
@@ -527,7 +527,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     @Override
     public CableItem.Kind kindOf(int cable) {
-        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : cable == AUDIO ? CableItem.Kind.AUDIO : CableItem.Kind.PERIPHERAL;
+        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : cable == AUDIO ? CableItem.Kind.AUDIO : cable == USB ? CableItem.Kind.USB : CableItem.Kind.PERIPHERAL;
     }
 
     @Override
@@ -570,8 +570,8 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             for (int i = 0; i < model().serialPorts(); i++) if (cables[i] == null) return i;
             return -1;
         }
-        if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE || kind == CableItem.Kind.AUDIO) {
-            final int port = kind == CableItem.Kind.PHONE ? PHONE : kind == CableItem.Kind.AUDIO ? AUDIO : NETWORK;
+        if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE || kind == CableItem.Kind.AUDIO || kind == CableItem.Kind.USB) {
+            final int port = kind == CableItem.Kind.PHONE ? PHONE : kind == CableItem.Kind.AUDIO ? AUDIO : kind == CableItem.Kind.USB ? USB : NETWORK;
             return cables[port] == null ? port : -1;
         }
         if (model().portable() && kind == CableItem.Kind.PERIPHERAL && (cables[KEYBOARD] != null || cables[MOUSE] != null)) return -1; // They share one port.
@@ -592,13 +592,20 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     private final AudioLine radioOut = new AudioLine();
 
-    /** Lets the radio card, or the adapter box when there is no card, do its work for one tick. */
+    /** Lets the radio card do its work for one tick, or else the adapter box or the USB receiver. A card without a cable steps back for them. */
     private void runRadio() {
         final RadioCard radio = ports.radio;
         final long now = level.getGameTime();
         CabledBlockEntity holder = null;
         int cable = AUDIO;
         final Part card = machine.spec().card(Part.Role.RADIO);
+        if (cables[USB] != null && (card == null || cables[AUDIO] == null) && level.isLoaded(cables[USB]) && level.getBlockEntity(cables[USB]) instanceof SdrBlockEntity sdr) {
+            radio.kind = "Netherelec SmartStone USB receiver";
+            radio.fitted = true;
+            radio.cable = sdr.wired(CableItem.Kind.ANTENNA);
+            radio.tick(now, sdr.receive(now, worldPosition, hasCard(Part.Role.SOUND)), sdr);
+            return;
+        }
         if (card != null) {
             holder = this;
             radio.kind = card.label();
@@ -671,7 +678,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     @Override
     boolean connected(int cable, BlockPos at) {
         final Piece piece = pieceOn(cable);
-        if (cable == NETWORK || cable == AUDIO) return super.connected(cable, at);
+        if (cable == NETWORK || cable == AUDIO || cable == USB) return super.connected(cable, at);
         if (cable == PHONE) return level.getBlockEntity(at) instanceof JackBlockEntity jack && worldPosition.equals(jack.computer());
         return piece == null ? level.getBlockEntity(at) instanceof SerialPortBlockEntity || super.connected(cable, at)
                 : level.getBlockEntity(at) instanceof DeskBlockEntity desk && worldPosition.equals(desk.host(piece)) && desk.has(piece);

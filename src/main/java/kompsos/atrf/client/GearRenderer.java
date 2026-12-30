@@ -10,6 +10,7 @@ import kompsos.atrf.block.GearBlock;
 import kompsos.atrf.block.GearBlockEntity;
 import kompsos.atrf.block.PhotoFaxBlockEntity;
 import kompsos.atrf.block.RadioBlockEntity;
+import kompsos.atrf.block.SdrBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -43,6 +44,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
                 else receiver(radio, partial, stack, buffers, light);
             } else if (gear instanceof TeletypeBlockEntity teletype) teletype(teletype, partial, stack, buffers, light);
             else if (gear instanceof PhotoFaxBlockEntity fax) fax(fax, partial, stack, buffers, light);
+            else if (gear instanceof SdrBlockEntity sdr) lamp(stack, buffers, 7.7F, 1.0F, 5, 0.5F, sdr.cable(0) != null, 0x66B8FF, light);
             else if (gear instanceof AdapterBlockEntity adapter) {
                 final boolean on = adapter.alive();
                 for (int i = 0; i < 3; i++) lamp(stack, buffers, 5.2F + i * 1.1F, 1.7F, 5, 0.5F, on && (i == 0 || (System.currentTimeMillis() / 130 + i * 3) % 7 < 2), i == 0 ? 0x6CE86C : 0xFFB840, light);

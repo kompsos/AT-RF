@@ -5,7 +5,7 @@ say() { echo "radio: $1" >&2; exit 1; }
 [ -d $R ] || say "this computer is too old for a radio"
 state() { set -- $(cat $R/state); khz=$1 mode=$2 strength=$3 doing=$4 percent=$5 photos=$6 net=$7 can=$8; }
 state
-[ "$khz" != none ] && [ "$khz" != off ] || say "this computer has no radio card, and no radio adapter on a serial port"
+[ "$khz" != none ] && [ "$khz" != off ] || say "this computer has no radio card, and no radio adapter on a serial port and no USB receiver"
 card() { # The radio is always the last one
 	for c in /sys/class/net/eth*; do last=${c##*/}; done
 	echo $last
@@ -15,7 +15,7 @@ what=$1
 case "$what" in
 "")
 	echo "card      $(cat /mnt/atrf/hardware/radio)"
-	[ "$doing" = unplugged ] && { echo "radio     not plugged in. Use an audio cable"; exit 0; }
+	[ "$doing" = unplugged ] && { echo "radio     not plugged in. A card or adapter needs an audio cable to a radio, a USB receiver an antenna"; exit 0; }
 	if [ "$mode" = none ]; then echo "radio     off, or something else is on the cable"
 	else echo "radio     $khz kHz $mode, signal $strength dB, $can"; fi
 	case $doing in idle) ;; photo-in) echo "photo     coming in, $percent%" ;; photo) echo "photo     sending, $percent%" ;; *) echo "sending   $doing" ;; esac
@@ -28,6 +28,9 @@ radio tune 7050          change the frequency, in kHz
 radio mode fm            or am
 radio say Hello          send text
 radio listen             show text that comes in
+radio scan               list the signals it hears
+radio pick 7050          tune to the nearest signal
+radio volume 3           of a USB receiver, 0 to 5
 radio photo save FILE    keep the last photo that came in
 radio photo send FILE    send a photo of 160 x 120 dots
 radio network on         join other computers by radio
@@ -43,13 +46,20 @@ say) [ $# -gt 0 ] || say "use radio say Hello"
 	printf '%s\n' "$*" > $R/text; echo "Sending." ;;
 listen) echo "Listening. Ctrl+C stops."
 	while :; do cat $R/text; sleep 1; done ;;
+scan) cat $R/stations > /dev/null; echo "Listening for 10 seconds."
+	for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; cat $R/stations; done | awk 'NF == 3 { mode[$1] = $2; if ($3 > best[$1]) best[$1] = $3 }
+		END { for (k in best) { printf "%8d kHz  %s  %d dB\n", k, mode[k], best[k] | "sort -n"; n++ } if (!n) print "Nobody is sending." }' ;;
+pick) case "$1" in ""|*[!0-9]*) say "use radio pick 7050" ;; esac
+	echo "pick $1" > $R/control; sleep 1; state; echo "$khz kHz $mode, $strength dB" ;;
+volume) case "$1" in [0-5]) echo "volume $1" > $R/control ;; *) say "use radio volume 0 to 5" ;; esac ;;
 screen) exec /usr/lib/atrf/radio-screen ;;
 photo) case "$1" in
 	save) file=${2:-/root/photo.ppm}
 		cat $R/photo > "$file"
 		[ -s "$file" ] || { rm -f "$file"; say "no photo has come in yet"; }
 		echo "Saved as $file" ;;
-	send) [ -f "$2" ] || say "use radio photo send FILE"
+	send) [ "$can" = sends ] || say "this radio only receives"
+		[ -f "$2" ] || say "use radio photo send FILE"
 		[ "$(wc -c < "$2")" = 57615 ] || say "$2 is not a photo of 160 x 120 dots"
 		echo clear > $R/control; sleep 1
 		cat "$2" > $R/photo
@@ -57,7 +67,8 @@ photo) case "$1" in
 	*) say "use radio photo save FILE, or radio photo send FILE" ;;
 	esac ;;
 network) case "$1" in
-	on) echo "network on" > $R/control
+	on) [ "$can" = sends ] || say "this radio only receives"
+		echo "network on" > $R/control
 		address=$(cat $R/address)
 		ifconfig $(card) "$address" netmask 255.255.0.0 mtu 576 up
 		echo "This computer is $address. Others on $khz kHz appear in: network" ;;

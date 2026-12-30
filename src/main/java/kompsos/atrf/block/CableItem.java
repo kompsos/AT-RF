@@ -57,7 +57,7 @@ public final class CableItem extends Item {
     public enum Kind {
         SERIAL(16, Thing.COMPUTER, Thing.SERIAL_PORT, Thing.GEAR), DISPLAY(8, Thing.COMPUTER, Thing.MONITOR), PERIPHERAL(8, Thing.COMPUTER, Thing.KEYBOARD, Thing.MOUSE),
         NETWORK(32, Thing.COMPUTER, Thing.HUB), PHONE(16, Thing.COMPUTER, Thing.JACK),
-        ANTENNA(48, Thing.GEAR), AUDIO(16, Thing.COMPUTER, Thing.GEAR);
+        ANTENNA(48, Thing.GEAR), AUDIO(16, Thing.COMPUTER, Thing.GEAR), USB(8, Thing.COMPUTER, Thing.GEAR);
 
         final int length;
         final Set<Thing> fits;
@@ -85,6 +85,7 @@ public final class CableItem extends Item {
                 case PHONE -> AtRf.PHONE_CABLE.get();
                 case ANTENNA -> AtRf.ANTENNA_CABLE.get();
                 case AUDIO -> AtRf.AUDIO_CABLE.get();
+                case USB -> AtRf.USB_CABLE.get();
             };
         }
     }
@@ -270,7 +271,7 @@ public final class CableItem extends Item {
 
     /** The socket for this cable when a computer has only one that looks the same for everything. */
     private int single() {
-        return kind == Kind.NETWORK ? ComputerBlockEntity.NETWORK : kind == Kind.PHONE ? ComputerBlockEntity.PHONE : kind == Kind.AUDIO ? ComputerBlockEntity.AUDIO : -1;
+        return kind == Kind.NETWORK ? ComputerBlockEntity.NETWORK : kind == Kind.PHONE ? ComputerBlockEntity.PHONE : kind == Kind.AUDIO ? ComputerBlockEntity.AUDIO : kind == Kind.USB ? ComputerBlockEntity.USB : -1;
     }
 
     private void unplug(Level level, End end, Thing thing) {

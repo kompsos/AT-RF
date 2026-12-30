@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/netherelec_sdr"
+    },
+    "facing=east": {
+      "model": "atrf:block/netherelec_sdr",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/netherelec_sdr",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/netherelec_sdr",
+      "y": 270
+    }
+  }
+}

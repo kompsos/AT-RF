@@ -3,6 +3,7 @@ package kompsos.atrf.dev;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.DeskBlock;
+import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
@@ -63,6 +64,8 @@ public final class TestBench {
     /** Two radio stations in the north, with a teletype and a photo fax each, and an old receiver between them. */
     public static final BlockPos RADIO_A = new BlockPos(-4, -59, -10), RADIO_B = new BlockPos(4, -59, -10), RECEIVER = new BlockPos(0, -59, -10),
             TELETYPE_A = RADIO_A.east(), TELETYPE_B = RADIO_B.west(), FAX_A = RADIO_A.west(), FAX_B = RADIO_B.east(), BARREL3 = new BlockPos(2, -60, -10);
+    /** A USB receiver beside the laptop, with an antenna of its own. */
+    public static final BlockPos SDR = LAPTOP.east(), SDR_ANTENNA = new BlockPos(2, -58, -6);
 
     private TestBench() {}
 
@@ -90,10 +93,15 @@ public final class TestBench {
             set.plug(side > 0 ? 1 : 3, radio.west());
             set.plug(side > 0 ? 3 : 1, radio.east());
         }
+        for (int y = 1; y < 3; y++) put(level, SDR_ANTENNA.below(y), Blocks.COBBLESTONE_WALL.defaultBlockState());
+        put(level, SDR_ANTENNA, gear(Gear.CACTUSCRAFT_WHIP));
+        put(level, SDR, gear(Gear.NETHERELEC_SDR));
+        if (level.getBlockEntity(SDR) instanceof GearBlockEntity sdr) sdr.plug(1, SDR_ANTENNA);
+        if (level.getBlockEntity(LAPTOP) instanceof ComputerBlockEntity laptop) laptop.plug(ComputerBlockEntity.USB, SDR);
         put(level, BARREL3, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
         final List<ItemStack> items = new ArrayList<>(List.of(new ItemStack(AtRf.CAMERA.get()), new ItemStack(Items.PAPER, 64), AtRf.stack(Part.QUARTZTRONICS_SKYLINK), AtRf.stack(Part.QUARTZTRONICS_SKYLINK)));
         for (var item : AtRf.GEAR_ITEMS.values()) items.add(item.toStack(2));
-        for (var item : List.of(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.SERIAL_CABLE)) items.add(item.toStack(16));
+        for (var item : List.of(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.SERIAL_CABLE, AtRf.USB_CABLE)) items.add(item.toStack(16));
         fill(level, BARREL3, items);
     }
 
@@ -232,6 +240,7 @@ public final class TestBench {
                 "Tuning\n\nRadios hear each other on the same frequency and mode. Click the left or right half of the big knob, or sneak and click for the close-up with all signals nearby.\n\nHigh antennas reach farther, and a beam where it points.",
                 "Photos\n\nThe camera is in the barrel. Lay a photo on the fax and it goes out as sound, for about 20 seconds.\n\nThe teletype on the other side prints nonsense while it hears a photo. So did real ones.",
                 "Computers and radio\n\nFit a SkyLink radio card, or join the TNC-1200 to a serial port. Then an audio cable to a radio, and type:\n\nradio\nradio screen\nradio say Hello\nradio network on",
+                "USB receiver\n\nThe small Netherelec box needs no radio, only an antenna, and a USB cable to a computer. The one beside the laptop is plugged in.\n\nradio scan\nlists all that is on the air.\nradio screen\nshows it. Click a signal to hear it.",
                 "The server\n\nIt stands past the lamp and is already plugged in. The first start sets it up with its services running.\n\nIts disks sit in the front. Switch it off, then click one to slide it out, or an empty bay with a disk to slide it in.",
                 "Second disk\n\nFit one from the barrel, start the computer and type:\n\ndisk list\ndisk format\n\nIt then opens at /disk1 or /disk2, by its number.\n\nPieces can share a block: click a computer with a monitor, keyboard or mouse in hand."
         ).map(text -> Filterable.passThrough((Component) Component.literal(text))).toList();

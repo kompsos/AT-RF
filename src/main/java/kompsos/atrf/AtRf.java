@@ -130,6 +130,7 @@ public final class AtRf {
     public static final DeferredItem<CableItem> PHONE_CABLE = cable("phone_cable", CableItem.Kind.PHONE);
     public static final DeferredItem<CableItem> ANTENNA_CABLE = cable("antenna_cable", CableItem.Kind.ANTENNA);
     public static final DeferredItem<CableItem> AUDIO_CABLE = cable("audio_cable", CableItem.Kind.AUDIO);
+    public static final DeferredItem<CableItem> USB_CABLE = cable("usb_cable", CableItem.Kind.USB);
     public static final DeferredItem<CameraItem> CAMERA = ITEMS.registerItem("polarock_600", CameraItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<PhotoItem> PHOTO_ITEM = ITEMS.registerItem("photo", PhotoItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<BlockItem> HUB_ITEM = ITEMS.registerSimpleBlockItem(HUB);
@@ -189,7 +190,7 @@ public final class AtRf {
                     CASES.values().forEach(item -> all.add(item.toStack()));
                     LAPTOP_ITEMS.values().forEach(item -> all.add(item.toStack()));
                     for (var item : List.of(MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
-                            SERIAL_PORT_ITEM, SERIAL_CABLE, HUB_ITEM, NETWORK_CABLE, JACK_ITEM, PHONE_CABLE, ANTENNA_CABLE, AUDIO_CABLE, CAMERA, SCREWDRIVER)) all.add(new ItemStack(item.get()));
+                            SERIAL_PORT_ITEM, SERIAL_CABLE, HUB_ITEM, NETWORK_CABLE, JACK_ITEM, PHONE_CABLE, ANTENNA_CABLE, AUDIO_CABLE, USB_CABLE, CAMERA, SCREWDRIVER)) all.add(new ItemStack(item.get()));
                     GEAR_ITEMS.values().forEach(item -> all.add(item.toStack()));
                     PARTS.values().forEach(item -> all.add(item.toStack()));
                     final ItemStack system = stack(Part.SEAGRAVEL_ROCK_40);

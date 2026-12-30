@@ -125,28 +125,15 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     @Override
     public byte[] scope() {
-        final double[] power = new double[SCOPE];
-        for (int i = 0; i < SCOPE; i++) power[i] = Math.pow(10, random.nextGaussian() * 0.15);
-        final Air.Antenna antenna = antenna();
-        if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, SCOPE, AntennaBlockEntity::loss)) {
-            if (h.what().burst() == null) continue;
-            final int at = h.what().khz() - khz + SCOPE / 2, wide = h.what().mode() == Air.Mode.FM ? 5 : 2;
-            for (int i = Math.max(0, at - wide * 2); i <= Math.min(SCOPE - 1, at + wide * 2); i++) {
-                final double off = (double) (i - at) / wide;
-                power[i] += Math.pow(10, (h.strength() - 8 * off * off + random.nextGaussian() * 2) / 10);
-            }
-        }
-        final byte[] levels = new byte[SCOPE];
-        for (int i = 0; i < SCOPE; i++) levels[i] = (byte) Math.clamp(10 * Math.log10(power[i]), 0, 90);
-        return levels;
+        return scope(khz, SCOPE, random);
+    }
+
+    @Override
+    public String stations() {
+        return stations(khz, SCOPE / 2);
     }
 
     // ---------------------------------------------------------------- running
-
-    private Air.Antenna antenna() {
-        final BlockPos at = socketed(CableItem.Kind.ANTENNA);
-        return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof AntennaBlockEntity antenna ? antenna.antenna() : null;
-    }
 
     @Override
     Air.Burst audioOut(long tick) {
@@ -159,7 +146,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         sending = false;
         heard = -30;
         if (on) {
-            final Air.Antenna antenna = antenna();
+            final Air.Antenna antenna = aerial();
             Air.Burst burst = canSend() && antenna != null ? audioIn() : null;
             final boolean power = level.hasNeighborSignal(worldPosition);
             if (power && canSend() && antenna != null) burst = new Air.Burst(key.tick(700));

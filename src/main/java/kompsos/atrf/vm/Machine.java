@@ -121,6 +121,7 @@ public final class Machine {
                 .stream("radio/text", ports.radio::takeText, ports.radio::type)
                 .stream("radio/photo", ports.radio::photo, ports.radio::load)
                 .stream("radio/scope", ports.radio::scope, null)
+                .text("radio/stations", ports.radio::stations)
                 .stream("sound/play", () -> new byte[0], bytes -> {
                     if (hasSound()) sound.command(bytes);
                 })

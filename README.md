@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.8.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.8.1.
 
 ## Try it
 
@@ -71,7 +71,10 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Computers by radio**: fit a Quartztronics SkyLink card, or put a Quartztronics TNC-1200 adapter box between a serial port and a radio. `radio` shows
   what it does, `radio say` and `radio listen` are for text, `radio photo` for photos, `radio network on` joins the
   computers' network over the air, and `radio screen` shows it all. A Telecopier joined straight to the card scans and prints.
-  Computers from before 0.8.0 get these commands when their system is installed again from the disc.
+  Computers from before 0.8.1 get these commands when their system is installed again from the disc.
+- **USB receiver**: the Netherelec SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
+  socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
+  tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.
 - **Cables** follow floors and walls by themselves. Use a cable in the air to lay it by hand instead: click the points it should pass,
   sneak and click to take the last one away.
 - **Working on a computer**: you lean in and your hands turn the screwdriver and move the parts. Others see you type and use the mouse. Switch View Bobbing off to stay upright.
