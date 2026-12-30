@@ -156,7 +156,7 @@ public final class SerialPortBlock extends BaseEntityBlock {
         if (!player.isSecondaryUseActive()) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (!(level.getBlockEntity(pos) instanceof SerialPortBlockEntity port) || port.computer() == null) return InteractionResult.PASS;
-        if (!level.isLoaded(port.computer()) || !(level.getBlockEntity(port.computer()) instanceof DeskBlockEntity computer)) {
+        if (!level.isLoaded(port.computer()) || !(level.getBlockEntity(port.computer()) instanceof ComputerBlockEntity computer)) {
             port.setComputer(null);
             return InteractionResult.CONSUME;
         }
@@ -170,7 +170,7 @@ public final class SerialPortBlock extends BaseEntityBlock {
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
             if (level.getBlockEntity(pos) instanceof SerialPortBlockEntity port && port.computer() != null
-                    && level.isLoaded(port.computer()) && level.getBlockEntity(port.computer()) instanceof DeskBlockEntity computer) {
+                    && level.isLoaded(port.computer()) && level.getBlockEntity(port.computer()) instanceof ComputerBlockEntity computer) {
                 computer.unplug(pos);
             }
             if (state.getValue(POWER) > 0) level.updateNeighborsAt(support(pos, state), this);

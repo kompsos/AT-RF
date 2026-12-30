@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "QE",
+    "OO"
+  ],
+  "key": {
+    "E": {
+      "tag": "c:dyes/red"
+    },
+    "O": {
+      "tag": "c:ingots/gold"
+    },
+    "Q": {
+      "tag": "c:gems/quartz"
+    }
+  },
+  "result": {
+    "id": "atrf:kingstone_slim_16",
+    "count": 1
+  }
+}

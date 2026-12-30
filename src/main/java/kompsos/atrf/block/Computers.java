@@ -20,13 +20,13 @@ import java.util.concurrent.TimeUnit;
  */
 public final class Computers {
     private static final Logger LOG = LogUtils.getLogger();
-    private static final Map<UUID, DeskBlockEntity> OPEN = new HashMap<>();
+    private static final Map<UUID, ComputerBlockEntity> OPEN = new HashMap<>();
     private static final Map<UUID, CompletableFuture<Void>> CLOSING = new HashMap<>();
 
     private Computers() {}
 
     /** Reserves a disk. Returns the wanted one, or a new one when it is already in use. */
-    static UUID claim(UUID wanted, DeskBlockEntity computer) {
+    static UUID claim(UUID wanted, ComputerBlockEntity computer) {
         final UUID disk = wanted == null || OPEN.getOrDefault(wanted, computer) != computer ? UUID.randomUUID() : wanted;
         OPEN.put(disk, computer);
         return disk;
@@ -41,7 +41,7 @@ public final class Computers {
     }
 
     /** Gives back every disk of a computer once it has shut down. */
-    static void release(DeskBlockEntity computer) {
+    static void release(ComputerBlockEntity computer) {
         final CompletableFuture<Void> off = computer.shutDown();
         OPEN.entrySet().removeIf(e -> {
             if (e.getValue() != computer) return false;

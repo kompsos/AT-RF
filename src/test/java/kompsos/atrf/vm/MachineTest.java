@@ -117,6 +117,22 @@ class MachineTest {
         machine.close().get();
     }
 
+    @Test
+    void laptopStarts() throws Exception {
+        machine = new Machine(MachineSpec.laptop(dir.resolve("laptop.img")), ports);
+        ports.keyboard = ports.mouse = true;
+        ports.battery = "Toshibamboo PA24 40 min, 80 %";
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("PA24"), "battery in the BIOS");
+        assertTrue(machine.terminal().text().contains("i486SL 25 MHz") && machine.terminal().text().contains("Toshibamboo BIOS"));
+        await(() -> machine.terminal().text().contains("minestone:~#"), "boot");
+        run("hardware; driver list", "com2  nothing plugged in");
+        run("driver install lamp; driver attach lamp com3", "there is no port called com3");
+        machine.pullPlug();
+        for (int i = 0; i < 100 && machine.isOn(); i++) ticks(1);
+        assertTrue(!machine.isOn(), "it stops without power");
+    }
+
     private void ticks(int count) throws InterruptedException {
         for (int i = 0; i < count; i++) {
             machine.tick();

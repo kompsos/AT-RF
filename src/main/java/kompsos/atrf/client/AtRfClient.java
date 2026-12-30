@@ -1,13 +1,13 @@
 package kompsos.atrf.client;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.dev.TestWorldClient;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -21,6 +21,8 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
+import java.util.List;
+
 @Mod(value = AtRf.ID, dist = Dist.CLIENT)
 public final class AtRfClient {
     private static final Minecraft GAME = Minecraft.getInstance();
@@ -29,7 +31,10 @@ public final class AtRfClient {
         DeskBlock.onUse = AtRfClient::use;
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(AtRf.DESK_ENTITY.get(), DeskRenderer::new));
-        bus.addListener((ModelEvent.RegisterAdditional event) -> event.register(DeskRenderer.LID));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerBlockEntityRenderer(AtRf.LAPTOP_ENTITY.get(), LaptopRenderer::new));
+        bus.addListener((ModelEvent.RegisterAdditional event) ->
+                List.of(DeskRenderer.LID, DeskRenderer.MONITOR, LaptopRenderer.BASE, LaptopRenderer.SCREEN, LaptopRenderer.COVER).forEach(event::register));
 
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> {
             if (GAME.screen instanceof DeskScreen desk && GAME.player != null) desk.look(GAME.player, event.getPartialTick().getGameTimeDeltaPartialTick(true));
@@ -51,20 +56,19 @@ public final class AtRfClient {
     }
 
     /** A player used a piece: lean in to the monitor, or open the close-up view. */
-    private static void use(DeskBlockEntity desk, Piece piece, boolean closeUp) {
-        final DeskBlockEntity computer = desk.computerOf(piece);
+    private static void use(ComputerBlockEntity seat, Piece piece, boolean closeUp) {
+        final ComputerBlockEntity computer = seat instanceof DeskBlockEntity desk ? desk.computerOf(piece) : seat;
         if (computer == null) {
             say("message.atrf.use.not_plugged." + piece.property.getName());
             return;
         }
-        final BlockPos at = computer.cable(DeskBlockEntity.DISPLAY);
-        final DeskBlockEntity monitor = at != null && computer.getLevel().getBlockEntity(at) instanceof DeskBlockEntity m ? m : null;
+        final ComputerBlockEntity monitor = computer.shownOn();
         if (closeUp) {
             if (monitor == null) say("message.atrf.use.no_monitor");
-            else GAME.setScreen(new ComputerScreen(computer, desk));
+            else GAME.setScreen(new ComputerScreen(computer, seat));
         } else if (!computer.getBlockState().getValue(DeskBlock.ON)) say("message.atrf.use.off");
         else if (monitor == null && piece != Piece.KEYBOARD) say("message.atrf.use.no_monitor");
-        else GAME.setScreen(new DeskScreen(computer, desk, monitor, GAME.player));
+        else GAME.setScreen(new DeskScreen(computer, seat, monitor, GAME.player));
     }
 
     private static void say(String key) {

@@ -2,12 +2,12 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.2.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.3.0.
 
 ## Try it
 
 Double-click `Play AT-RF.bat`, or run `.\gradlew.bat runTestWorld`. The game opens in a test world with a
-compact setup on a bench, a setup with every piece in its own block, and a computer to take apart. The book in
+compact setup on a bench, a setup with every piece in its own block, a computer to take apart, and a laptop. The book in
 the hotbar has the steps. Every version makes a new
 test world of its own, in `run/saves`.
 
@@ -29,9 +29,12 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Dellslate System 433D**: a pre-built PC with an Inblock i486DX at 33 MHz, 32 MB of Kingstone memory and
   a 40 MB Seagravel disk. It boots real Linux, called Microbloc Minestone. Files stay on the disk when the
   world closes and when the computer is picked up.
+- **Toshibamboo Stalklite 425**: a laptop with an Inblock i486SL at 25 MHz, a flat screen, a keyboard with a
+  pointer in it, and a battery that lasts 40 minutes. A redstone signal at the laptop charges it. It keeps
+  running when it is shut. Turn it over with a screwdriver to swap its memory, disk and battery.
 - **ViewSculk 14 monitor, Dellslate keyboard and mouse**: separate pieces. Put them in blocks of their own, or
   click them onto the computer to share its block. Either way they need a **Display Cable** or a
-  **Peripheral Cable** (8 blocks) to work.
+  **Peripheral Cable** (8 blocks) to work. A monitor faces you when you place it, in 16 directions like a sign.
 - **Using it**: click the monitor or keyboard to use the computer in the world. Sneak and click for the full
   screen.
 - **Parts**: loosen the two screws with a screwdriver, lift the lid, and swap the processor, memory, disks,

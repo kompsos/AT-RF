@@ -51,6 +51,7 @@ public final class Machine {
     private volatile Power power = Power.OFF;
     private volatile boolean switchedOn;
     private volatile boolean askPowerOff;
+    private volatile boolean pulled;
     private volatile long diskAccesses;
     private Board board;
     private int postTick;
@@ -79,11 +80,12 @@ public final class Machine {
                 .text("hardware/video", () -> spec.video() == null ? "none" : spec.video().label())
                 .text("hardware/disk", () -> spec.disks().getFirst().part().label())
                 .text("hardware/disk2", () -> spec.disks().size() > 1 ? spec.disks().get(1).part().label() : "none")
-                .text("hardware/keyboard", () -> ports.keyboard ? "plugged in" : "none")
-                .text("hardware/mouse", () -> ports.mouse ? "plugged in" : "none")
+                .text("hardware/keyboard", () -> spec.model().portable() ? "built in" : ports.keyboard ? "plugged in" : "none")
+                .text("hardware/mouse", () -> spec.model().portable() ? "built-in pointer" : ports.mouse ? "plugged in" : "none")
+                .text("hardware/battery", () -> ports.battery)
                 .text("hardware/cpuinfo", () -> "processor\t: 0\nmodel name\t: " + spec.cpu().brand + " " + spec.cpu().model
                         + "\ncpu MHz\t\t: " + spec.cpu().amount + ".000\nisa\t\t: rv64imafdc");
-        for (int i = 0; i < Ports.COUNT; i++) {
+        for (int i = 0; i < spec.model().serialPorts(); i++) {
             final int port = i;
             final String dir = "ports/com" + (i + 1) + "/";
             files.text(dir + "device", () -> ports.device(port) == null ? "empty" : "analog serial port");
@@ -122,12 +124,19 @@ public final class Machine {
     }
 
     public void switchOn() {
-        if (power == Power.OFF) switchedOn = true;
+        if (power != Power.OFF) return;
+        pulled = false;
+        switchedOn = true;
     }
 
     /** Asks the system to shut down properly, or cuts the power when it isn't listening. */
     public void switchOff() {
         if (power != Power.OFF) askPowerOff = true;
+    }
+
+    /** The power is gone, so everything stops at once. */
+    public void pullPlug() {
+        if (isOn()) pulled = true;
     }
 
     public void tick() {
@@ -146,6 +155,11 @@ public final class Machine {
     }
 
     private void slice() throws IOException {
+        if (pulled) {
+            pulled = switchedOn = false;
+            cutPower();
+            return;
+        }
         if (switchedOn) {
             askPowerOff = false;
             postTick = 0;
@@ -235,7 +249,7 @@ public final class Machine {
         if (t == 10) {
             terminal.print("\u001b[1;33m" + spec.model().bios() + "\u001b[0m\r\n");
             terminal.print(spec.model() + "\r\n");
-            terminal.print("(C) 1989 " + spec.model().brand() + " Computer Corporation\r\n\r\n");
+            terminal.print("(C) " + spec.model().year() + " " + spec.model().brand() + " Computer Corporation\r\n\r\n");
         } else if (t == 16) report("Board", spec.model().board());
         else if (t == 20) report("Processor", spec.cpu().label());
         else if (t >= memoryStart && t < memoryStart + memoryTicks) {
@@ -246,6 +260,7 @@ public final class Machine {
         } else if (t == 58) report("Video", spec.video() == null ? "none" : spec.video().label());
         else if (t == 62) report("Keyboard", ports.keyboard ? "found" : "\u001b[31mnot plugged in");
         else if (t == 64) report("Mouse", ports.mouse ? "found" : "none");
+        else if (t == 66 && spec.model().portable()) report("Battery", ports.battery);
         else if (t == 68) {
             prepareDisks();
             bootDisk = findBootDisk();
@@ -253,7 +268,7 @@ public final class Machine {
         } else if (t == 74) {
             int used = 0;
             for (int i = 0; i < Ports.COUNT; i++) if (ports.device(i) != null) used++;
-            report("Serial ports", Ports.COUNT + " found, " + used + " in use");
+            report("Serial ports", spec.model().serialPorts() + " found, " + used + " in use");
         } else if (t == 80) {
             if (bootDisk >= 0) terminal.print("\r\n\u001b[1;32mStarting Microbloc Minestone\u001b[0m\r\n\u0007");
             else terminal.print("\r\n\u001b[1;31m" + (spec.disks().isEmpty() ? "No disk found." : "No system found on any disk.")

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.Piece;
@@ -39,20 +40,21 @@ import java.util.function.Function;
 
 /** Everything on a computer that moves or glows: picture, power button, lights and cables. */
 public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
-    private static final ResourceLocation WHITE = AtRf.id("textures/white.png");
+    static final ResourceLocation WHITE = AtRf.id("textures/white.png");
     // The glass in model units, for a computer facing north. Seen from the front, x runs right to left.
     private static final float LEFT = 13, RIGHT = 3, TOP = 10, BOTTOM = 3, GLASS = 5.97F;
     private static final int PLUG_TICKS = 10, SEGMENTS = 14;
-    static final ModelResourceLocation LID = ModelResourceLocation.standalone(AtRf.id("block/dellslate_433d_lid"));
+    static final ModelResourceLocation LID = ModelResourceLocation.standalone(AtRf.id("block/dellslate_433d_lid")),
+            MONITOR = ModelResourceLocation.standalone(AtRf.id("block/viewsculk_14"));
     private static final int PLUG = 0x9FA3AA, STEEL = 0xD9DCE0;
 
-    private static final Function<ResourceLocation, RenderType> PICTURE = Util.memoize(id -> RenderType.create("atrf_picture",
+    static final Function<ResourceLocation, RenderType> PICTURE = Util.memoize(id -> RenderType.create("atrf_picture",
             DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
             RenderType.CompositeState.builder()
                     .setShaderState(new RenderType.ShaderStateShard(GameRenderer::getPositionTexColorShader))
                     .setTextureState(new RenderType.TextureStateShard(id, true, true))
                     .createCompositeState(false)));
-    private static final RenderType PLAIN_GLOW = RenderType.create("atrf_glow",
+    static final RenderType PLAIN_GLOW = RenderType.create("atrf_glow",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536, false, false,
             RenderType.CompositeState.builder()
                     .setShaderState(new RenderType.ShaderStateShard(GameRenderer::getPositionColorShader))
@@ -67,14 +69,14 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final int frontLight = LevelRenderer.getLightColor(desk.getLevel(), desk.getBlockPos().relative(facing));
 
         stack.pushPose();
-        stack.translate(0.5, 0, 0.5);
-        stack.mulPose(Axis.YP.rotationDegrees(180 - facing.toYRot()));
-        stack.translate(-0.5, 0, -0.5);
-        stack.scale(1 / 16F, 1 / 16F, 1 / 16F);
+        toModel(stack, facing);
         if (Piece.CASE.in(state)) computer(desk, state, partial, stack, buffers, Math.max(light, frontLight), frontLight);
         if (Piece.MONITOR.in(state)) {
             stack.pushPose();
-            if (Piece.CASE.in(state)) stack.translate(0, Piece.RAISED, 0);
+            stack.translate(8, Piece.CASE.in(state) ? Piece.RAISED : 0, Piece.pivot(state, desk.turn()));
+            stack.mulPose(Axis.YP.rotationDegrees(-22.5F * desk.turn()));
+            stack.translate(-8, 0, -Piece.MIDDLE);
+            model(MONITOR, stack, buffers, light);
             final VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
             Shapes3d.box(stack.last(), solid, 3, 1.6F, 5.2F, 3.8F, 2.1F, 5.5F, desk.lit ? 0x9DFF5A : 0x24401A, desk.lit ? Shapes3d.GLOW : frontLight);
             picture(desk, partial, stack.last(), buffers);
@@ -83,6 +85,14 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.popPose();
 
         for (int i = 0; i < DeskBlockEntity.CABLES; i++) if (desk.cable(i) != null) cable(desk, i, facing, partial, stack, buffers);
+    }
+
+    /** From the space of the block to model units, with the front to the north. */
+    static void toModel(PoseStack stack, Direction facing) {
+        stack.translate(0.5, 0, 0.5);
+        stack.mulPose(Axis.YP.rotationDegrees(180 - facing.toYRot()));
+        stack.translate(-0.5, 0, -0.5);
+        stack.scale(1 / 16F, 1 / 16F, 1 / 16F);
     }
 
     private static void computer(DeskBlockEntity desk, BlockState state, float partial, PoseStack stack, MultiBufferSource buffers, int light, int frontLight) {
@@ -94,18 +104,10 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         light(stack.last(), solid, 4.1F, 1.1F, on && desk.screen.diskBusy, 0xFFB52E, 0x4A3410, frontLight);
 
         final boolean open = state.getValue(DeskBlock.OPEN);
-        for (Slot slot : Slot.values()) {
-            if (!open && slot.kind != kompsos.atrf.vm.Part.Kind.CARD) continue; // Only cards show, through the back.
-            final int i = slot.ordinal();
-            final float t = (desk.partTicks[i] + partial) / DeskBlockEntity.PART_TICKS;
-            if (t < 1 && !desk.leaving[i].isEmpty()) part(desk.leaving[i], slot, t * t * 7, stack, buffers, light);
-            // A new part glides down, stops just above its socket and clicks in.
-            final float height = t >= 1 ? 0 : t < 0.7F ? 0.8F + 6 * (1 - t / 0.7F) * (1 - t / 0.7F) : 0.8F * (1 - (t - 0.7F) / 0.3F);
-            if (!desk.part(slot).isEmpty()) part(desk.part(slot), slot, height, stack, buffers, light);
-        }
+        for (Slot slot : desk.slots()) if (open || slot.kind == kompsos.atrf.vm.Part.Kind.CARD) part(desk, slot, partial, stack, buffers, light); // Cards also show through the back.
         solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
         if (open) { // The lever of the processor socket stands up while the socket is empty.
-            final float t = Mth.clamp((desk.partTicks[Slot.CPU.ordinal()] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
+            final float t = Mth.clamp((desk.partTicks[Slot.CPU.index] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
             stack.pushPose();
             stack.translate(9.75, 1.1, 9.4);
             stack.mulPose(Axis.XP.rotationDegrees(80 * (desk.part(Slot.CPU).isEmpty() ? t : 1 - t)));
@@ -119,9 +121,19 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.translate(0, 4, 16);
         stack.mulPose(Axis.XP.rotationDegrees(90 * (desk.lidOpen() ? eased : 1 - eased)));
         stack.translate(0, -4, -16);
-        if (open) model(Minecraft.getInstance().getModelManager().getModel(LID), stack, buffers, light);
-        if (!Piece.MONITOR.in(state)) for (int i = 0; i < DeskBlockEntity.SCREWS; i++) screw(desk, i, partial, stack, buffers, light);
+        if (open) model(LID, stack, buffers, light);
+        if (!Piece.MONITOR.in(state)) for (int i = 0; i < DeskBlockEntity.SCREWS; i++) screw(desk, i, DeskBlock.SCREWS[i], partial, stack, buffers, light);
         stack.popPose();
+    }
+
+    /** The part in a slot, and one that is on its way out. */
+    static void part(ComputerBlockEntity desk, Slot slot, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
+        final int i = slot.index;
+        final float t = (desk.partTicks[i] + partial) / DeskBlockEntity.PART_TICKS;
+        if (t < 1 && !desk.leaving[i].isEmpty()) part(desk.leaving[i], slot, t * t * 7, stack, buffers, light);
+        // A new part glides down, stops just above its socket and clicks in.
+        final float height = t >= 1 ? 0 : t < 0.7F ? 0.8F + 6 * (1 - t / 0.7F) * (1 - t / 0.7F) : 0.8F * (1 - (t - 0.7F) / 0.3F);
+        if (!desk.part(slot).isEmpty()) part(desk.part(slot), slot, height, stack, buffers, light);
     }
 
     private static void part(ItemStack item, Slot slot, float height, PoseStack stack, MultiBufferSource buffers, int light) {
@@ -130,6 +142,10 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.translate(center.x - 8, center.y - 8 + height, center.z - 8);
         model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
         stack.popPose();
+    }
+
+    static void model(ModelResourceLocation model, PoseStack stack, MultiBufferSource buffers, int light) {
+        model(Minecraft.getInstance().getModelManager().getModel(model), stack, buffers, light);
     }
 
     /** Draws a model with its own units, so sixteen to a block. */
@@ -142,10 +158,9 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
     }
 
     /** A screw follows its thread while a screwdriver turns it. */
-    private static void screw(DeskBlockEntity desk, int i, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
+    static void screw(ComputerBlockEntity desk, int i, Vec3 at, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
         final float time = desk.screwTicks[i] + partial, t = Mth.clamp((time - 2) / (DeskBlockEntity.SCREW_TICKS - 4), 0, 1);
         final float out = desk.screwOut(i) ? t : 1 - t, turn = out * 900;
-        final Vec3 at = DeskBlock.SCREWS[i];
         final VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
         stack.pushPose();
         stack.translate(at.x, at.y + out * 0.9, at.z);
@@ -180,7 +195,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
             glow(pose, buffers, center + reach, middle + height, center - reach, middle - height, 0xFF000000 | v << 16 | v << 8 | v);
             return;
         }
-        final DeskBlockEntity computer = desk.computerOf(Piece.MONITOR);
+        final ComputerBlockEntity computer = desk.computerOf(Piece.MONITOR);
         if (computer == null) return;
         final float open = Mth.clamp((t - 3) / 5, 0.02F, 1), bright = Mth.clamp((t - 3) / 22, 0, 1);
         final int v = (int) (255 * (0.25F + 0.75F * bright)), color = 0xFF000000 | v << 16 | v << 8 | v;
@@ -211,16 +226,8 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         out.addVertex(pose, right, top, z).setColor(argb);
     }
 
-    /** Where each cable leaves the back of the computer, and its color. */
-    private static Vec3 socket(DeskBlockEntity computer, int cable) {
-        if (cable < DeskBlockEntity.DISPLAY) return new Vec3(4 + cable * 3, 1.5, 16);
-        if (cable == DeskBlockEntity.KEYBOARD) return new Vec3(13.5, 3.3, 16);
-        if (cable == DeskBlockEntity.MOUSE) return new Vec3(11.5, 3.3, 16);
-        final Slot card = computer.videoSlot();
-        return new Vec3((card == null ? Slot.CARD1 : card).box.getCenter().x, 2.9, 16);
-    }
-
-    private static void cable(DeskBlockEntity computer, int cable, Direction facing, float partial, PoseStack stack, MultiBufferSource buffers) {
+    /** Draws one cable, from its socket on the computer to whatever it goes to. */
+    static void cable(ComputerBlockEntity computer, int cable, Direction facing, float partial, PoseStack stack, MultiBufferSource buffers) {
         final BlockPos here = computer.getBlockPos(), there = computer.cable(cable);
         final Piece piece = DeskBlockEntity.pieceOn(cable);
         final BlockState other = computer.getLevel().getBlockState(there);
@@ -234,8 +241,16 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
             if (!(other.getBlock() instanceof DeskBlock) || !piece.in(other)) return;
             final Direction way = other.getValue(DeskBlock.FACING);
             final AABB box = piece.box(other);
-            outwards = Vec3.atLowerCornerOf(way.getOpposite().getNormal());
-            end = offset.add(DeskBlock.toWorld(way, box.getCenter().x, piece == Piece.MONITOR ? box.minY + 3 : 0.5, box.maxZ));
+            if (piece == Piece.MONITOR) {
+                final int turn = computer.getLevel().getBlockEntity(there) instanceof DeskBlockEntity desk ? desk.turn() : 0;
+                final Vec3 plug = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ)), behind = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ + 16));
+                final Vec3 at = DeskBlock.toWorld(way, plug.x, plug.y, plug.z);
+                end = offset.add(at);
+                outwards = DeskBlock.toWorld(way, behind.x, behind.y, behind.z).subtract(at);
+            } else {
+                end = offset.add(DeskBlock.toWorld(way, box.getCenter().x, 0.5, box.maxZ));
+                outwards = Vec3.atLowerCornerOf(way.getOpposite().getNormal());
+            }
         }
 
         // The plugs slide the last bit into their sockets, then the cable drops into its curve.
@@ -243,7 +258,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final float in = 1 - (1 - t) * (1 - t);
         final boolean serial = piece == null, small = piece == Piece.KEYBOARD || piece == Piece.MOUSE;
         final Vec3 backwards = Vec3.atLowerCornerOf(facing.getOpposite().getNormal());
-        final Vec3 from = socket(computer, cable);
+        final Vec3 from = computer.socket(cable);
         final Vec3 a = DeskBlock.toWorld(facing, from.x, from.y, from.z).add(backwards.scale((1 - in) * 0.35));
         final Vec3 b = small ? end : end.add(outwards.scale((1 - in) * 0.35));
         final VertexConsumer out = buffers.getBuffer(RenderType.entitySolid(WHITE));
@@ -259,13 +274,13 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final List<Vec3> route = new ArrayList<>(List.of(a1));
         Vec3 last = a1, lastWay = backwards;
         final Vec3 forward = backwards.scale(-1);
-        if (Piece.CASE.box(computer.getBlockState()).maxZ / 16 - 0.35 > along(b1, facing)) {
+        if (computer.back() / 16 - 0.35 > along(b1, facing)) {
             final double middle = DeskBlock.toWorld(facing, 8, 0, 8).dot(side(facing)), at = b1.dot(side(facing));
             final double x = piece == Piece.MOUSE || piece != Piece.KEYBOARD && at < middle ? 0.55 : 15.45;
             if (piece != Piece.MONITOR || !there.equals(here)) {
-                route.add(DeskBlock.toWorld(facing, from.x, from.y - 1.2, 17.6));
-                route.add(DeskBlock.toWorld(facing, x, 0.35, 16.8));
-                last = DeskBlock.toWorld(facing, x, 0.35, 4.7);
+                route.add(DeskBlock.toWorld(facing, from.x, Math.max(0.4, from.y - 1.2), computer.back() + 1.6));
+                route.add(DeskBlock.toWorld(facing, x, 0.35, computer.back() + 0.8));
+                last = DeskBlock.toWorld(facing, x, 0.35, computer.front() - 0.3);
                 lastWay = forward;
                 route.add(last);
             }
@@ -296,12 +311,16 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         return DeskBlock.toWorld(facing, 16, 0, 0).subtract(DeskBlock.toWorld(facing, 0, 0, 0));
     }
 
-    private static int lightAt(DeskBlockEntity computer, Vec3 p) {
+    private static int lightAt(ComputerBlockEntity computer, Vec3 p) {
         return LevelRenderer.getLightColor(computer.getLevel(), BlockPos.containing(p.add(Vec3.atLowerCornerOf(computer.getBlockPos()))));
     }
 
     @Override
     public AABB getRenderBoundingBox(DeskBlockEntity computer) {
+        return bounds(computer);
+    }
+
+    static AABB bounds(ComputerBlockEntity computer) {
         AABB box = new AABB(computer.getBlockPos());
         for (int i = 0; i < DeskBlockEntity.CABLES; i++) {
             if (computer.cable(i) != null) box = box.minmax(new AABB(computer.cable(i)).inflate(1));

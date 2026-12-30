@@ -1,12 +1,17 @@
 package kompsos.atrf.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.LaptopBlock;
+import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.Slot;
+import kompsos.atrf.vm.Part;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
@@ -26,7 +31,16 @@ import java.util.Locale;
 final class CaseHints {
     private static final Minecraft GAME = Minecraft.getInstance();
 
-    private record Aim(BlockState state, AABB box, Component name) {}
+    /** @param turned the desk, when the box is a monitor on it that doesn't look straight ahead */
+    private record Aim(BlockState state, AABB box, Component name, DeskBlockEntity turned) {
+        Aim(BlockState state, AABB box, Component name) {
+            this(state, box, name, null);
+        }
+
+        Aim(BlockState state, AABB box, String key) {
+            this(state, box, Component.translatable("hint.atrf." + key));
+        }
+    }
 
     private CaseHints() {}
 
@@ -34,39 +48,102 @@ final class CaseHints {
         if (!(target instanceof BlockHitResult hit) || hit.getType() == HitResult.Type.MISS || GAME.level == null) return null;
         final BlockPos pos = hit.getBlockPos();
         final BlockState state = GAME.level.getBlockState(pos);
+        if (GAME.level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) return laptop(laptop, state, DeskBlock.toModel(state, pos, hit.getLocation()));
         if (!(state.getBlock() instanceof DeskBlock) || !(GAME.level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return null;
         final Vec3 point = DeskBlock.toModel(state, pos, hit.getLocation());
         if (state.getValue(DeskBlock.OPEN) && DeskBlock.LID.inflate(0.1).contains(point)) return new Aim(state, DeskBlock.LID, Component.translatable("hint.atrf.close"));
-        final Piece piece = Piece.at(state, point);
+        final Piece piece = Piece.at(desk, point);
         if (piece == null) return null;
         final AABB box = piece.box(state);
-        if (piece != Piece.CASE || Piece.MONITOR.in(state)) return new Aim(state, box, null);
+        if (piece == Piece.MONITOR && desk.turn() != 0) return new Aim(state, box, null, desk);
+        if (piece != Piece.CASE || Piece.MONITOR.in(state)) return new Aim(state, box, (Component) null);
         if (state.getValue(DeskBlock.OPEN)) {
             final Slot slot = DeskBlock.aimedPart(desk, point);
-            if (slot == null) return new Aim(state, box, null);
-            final PartItem part = desk.part(slot).getItem() instanceof PartItem item ? item : null;
-            return new Aim(state, slot.box, part != null ? Component.literal(part.part.label())
-                    : Component.translatable("hint.atrf.empty." + slot.kind.name().toLowerCase(Locale.ROOT)));
+            if (slot == null) return new Aim(state, box, (Component) null);
+            return new Aim(state, slot.box, name(desk, slot));
         }
         if (GAME.player.getMainHandItem().is(AtRf.SCREWDRIVER)) {
             final int screw = DeskBlock.nearestScrew(point);
-            final Vec3 at = DeskBlock.SCREWS[screw];
-            return new Aim(state, new AABB(at, at).inflate(0.6, 0, 0.6).expandTowards(0, desk.screwOut(screw) ? 1.2 : 0.3, 0),
-                    Component.translatable(desk.screwOut(screw) ? "hint.atrf.tighten" : "hint.atrf.loosen"));
+            return screw(desk, state, screw, DeskBlock.SCREWS[screw]);
         }
         if (point.y > 3.9) return new Aim(state, box, Component.translatable(desk.screwsOut() ? "hint.atrf.open" : "hint.atrf.screws"));
-        return new Aim(state, box, null);
+        return new Aim(state, box, (Component) null);
+    }
+
+    private static Component name(ComputerBlockEntity computer, Slot slot) {
+        final Part part = PartItem.of(computer.part(slot));
+        return part != null ? Component.literal(part.label()) : Component.translatable("hint.atrf.empty." + slot.kind.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static Aim screw(ComputerBlockEntity computer, BlockState state, int screw, Vec3 at) {
+        final boolean out = computer.screwOut(screw);
+        return new Aim(state, new AABB(at, at).inflate(0.6, 0, 0.6).expandTowards(0, out ? 1.2 : 0.3, 0), out ? "tighten" : "loosen");
+    }
+
+    private static Aim laptop(LaptopBlockEntity laptop, BlockState state, Vec3 point) {
+        final boolean tool = GAME.player.getMainHandItem().is(AtRf.SCREWDRIVER), open = state.getValue(LaptopBlock.COVER_OPEN);
+        return switch (LaptopBlock.aim(laptop, point)) {
+            case SCREEN, KEYS -> null; // The usual outline.
+            case BUTTON -> new Aim(state, LaptopBlock.BUTTON, "power");
+            case EDGE -> new Aim(state, null, "shut_laptop");
+            case SHUT -> new Aim(state, LaptopBlock.BODY, tool ? "turn_over" : "open_laptop");
+            case SCREW, COVER -> {
+                if (open) yield new Aim(state, LaptopBlock.COVER_UP, "close_cover");
+                final int screw = point.x < 8 ? 0 : 1;
+                yield tool ? screw(laptop, state, screw, LaptopBlock.SCREWS[screw]) : new Aim(state, LaptopBlock.COVER, laptop.screwsOut() ? "open_cover" : "cover_screws");
+            }
+            case PART -> {
+                final Slot slot = Slot.at(Slot.LAPTOP, point);
+                if (slot != Slot.LAPTOP_BATTERY || laptop.part(slot).isEmpty()) yield new Aim(state, slot.box, name(laptop, slot));
+                yield new Aim(state, slot.box, Component.translatable("hint.atrf.battery", name(laptop, slot), laptop.percent()));
+            }
+            case BOTTOM -> new Aim(state, LaptopBlock.BODY, open ? "close_first" : laptop.screwOut(0) || laptop.screwOut(1) ? "tighten_first" : "turn_back");
+        };
     }
 
     static void onHighlight(RenderHighlightEvent.Block event) {
+        if (GAME.screen instanceof KeyboardScreen) { // Nothing between the eye and the picture.
+            event.setCanceled(true);
+            return;
+        }
         final Aim aim = aim(event.getTarget());
-        if (aim == null) return;
+        if (aim == null || aim.box == null) {
+            if (GAME.level.getBlockEntity(event.getTarget().getBlockPos()) instanceof LaptopBlockEntity laptop) openLaptop(laptop, event);
+            return;
+        }
         event.setCanceled(true);
         final BlockPos pos = event.getTarget().getBlockPos();
         final Vec3 offset = Vec3.atLowerCornerOf(pos).subtract(event.getCamera().getPosition());
         final PoseStack stack = event.getPoseStack();
+        if (aim.turned != null) {
+            stack.pushPose();
+            stack.translate(offset.x, offset.y, offset.z);
+            DeskRenderer.toModel(stack, aim.state.getValue(DeskBlock.FACING));
+            stack.translate(8, 0, Piece.pivot(aim.state, aim.turned.turn()));
+            stack.mulPose(Axis.YP.rotationDegrees(-22.5F * aim.turned.turn()));
+            stack.translate(-8, 0, -Piece.MIDDLE);
+            LevelRenderer.renderLineBox(stack, event.getMultiBufferSource().getBuffer(RenderType.lines()), aim.box.inflate(0.03), 0, 0, 0, 0.4F);
+            stack.popPose();
+            return;
+        }
         LevelRenderer.renderLineBox(stack, event.getMultiBufferSource().getBuffer(RenderType.lines()),
                 DeskBlock.toWorld(aim.state.getValue(DeskBlock.FACING), aim.box).inflate(0.002).move(offset), 0, 0, 0, aim.name == null ? 0.4F : 0.8F);
+    }
+
+    /** The base, and the screen at its angle. */
+    private static void openLaptop(LaptopBlockEntity laptop, RenderHighlightEvent.Block event) {
+        event.setCanceled(true);
+        final Vec3 offset = Vec3.atLowerCornerOf(laptop.getBlockPos()).subtract(event.getCamera().getPosition());
+        final PoseStack stack = event.getPoseStack();
+        final var lines = event.getMultiBufferSource().getBuffer(RenderType.lines());
+        stack.pushPose();
+        stack.translate(offset.x, offset.y, offset.z);
+        DeskRenderer.toModel(stack, laptop.getBlockState().getValue(DeskBlock.FACING));
+        LevelRenderer.renderLineBox(stack, lines, LaptopBlock.LOWER.inflate(0.03), 0, 0, 0, 0.4F);
+        stack.translate(0, LaptopBlock.BASE, LaptopBlock.HINGE_Z);
+        stack.mulPose(Axis.XP.rotationDegrees((float) LaptopBlock.ANGLE));
+        LevelRenderer.renderLineBox(stack, lines, new AABB(1, 0, -LaptopBlock.SCREEN, 15, 1, 0).inflate(0.03), 0, 0, 0, 0.4F);
+        stack.popPose();
     }
 
     static void onGui(RenderGuiEvent.Post event) {

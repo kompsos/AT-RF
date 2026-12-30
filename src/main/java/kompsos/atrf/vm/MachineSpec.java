@@ -7,11 +7,21 @@ import java.util.stream.Collectors;
 /** What a computer is made of right now. Parts that aren't fitted are null or missing from their list. */
 public record MachineSpec(Model model, Part cpu, List<Part> ram, List<Disk> disks, Part video) {
 
-    /** The things about a computer that the player can't change. */
-    public record Model(String brand, String name, String bios, String board, int maxRamMb) {
+    /**
+     * The things about a computer that the player can't change.
+     *
+     * @param cpu the processor when it is soldered to the board, or null
+     * @param video the same for the graphics chip
+     * @param portable the keyboard and pointer are built in, and it runs on a battery
+     */
+    public record Model(String brand, String name, String bios, int year, String board, int maxRamMb, int serialPorts, Part cpu, Part video, boolean portable) {
         /** The first computer in the mod: a 486-class pre-built home PC. */
         public static final Model DELLSLATE_433D = new Model(
-                "Dellslate", "System 433D", "Dellslate BIOS A04", "Dellslate D433 system board", 128);
+                "Dellslate", "System 433D", "Dellslate BIOS A04", 1989, "Dellslate D433 system board", 128, 4, null, null, false);
+        /** The first laptop: slower than the Dellslate, with a color screen. */
+        public static final Model TOSHIBAMBOO_425 = new Model(
+                "Toshibamboo", "Stalklite 425", "Toshibamboo BIOS V1.30", 1993, "Toshibamboo T425 main board", 64, 2,
+                Part.INBLOCK_I486SL_25, Part.MVIDIBLOC_LCD, true);
 
         @Override
         public String toString() {
@@ -33,6 +43,12 @@ public record MachineSpec(Model model, Part cpu, List<Part> ram, List<Disk> disk
             final long count = ram.stream().filter(q -> q == p).count();
             return (count > 1 ? count + " x " : "") + p.label();
         }).collect(Collectors.joining(", "));
+    }
+
+    /** The Toshibamboo the way it leaves the factory. */
+    public static MachineSpec laptop(Path disk) {
+        final Model model = Model.TOSHIBAMBOO_425;
+        return new MachineSpec(model, model.cpu, List.of(Part.KINGSTONE_SLIM_16), List.of(new Disk(Part.SEAGRAVEL_PEBBLE_40, disk, true)), model.video);
     }
 
     /** The Dellslate the way it leaves the factory. */

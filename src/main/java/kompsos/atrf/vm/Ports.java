@@ -6,6 +6,8 @@ import java.util.concurrent.atomic.AtomicIntegerArray;
 public final class Ports {
     /** Whether these are plugged in. */
     public volatile boolean keyboard, mouse;
+    /** What the battery of a laptop is doing, in words. */
+    public volatile String battery = "none";
 
     public static final int COUNT = 4;
 

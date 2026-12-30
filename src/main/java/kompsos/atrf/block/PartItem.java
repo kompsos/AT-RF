@@ -25,9 +25,30 @@ public final class PartItem extends Item {
         return stack.getItem() instanceof PartItem item ? item.part : null;
     }
 
+    /** How full a battery is, from 0 to 100. */
+    static int percent(ItemStack battery) {
+        return (int) Math.ceilDiv(LaptopBlockEntity.charge(battery) * 100L, LaptopBlockEntity.capacity(battery));
+    }
+
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return part.kind == Part.Kind.BATTERY && percent(stack) < 100;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        return Math.round(percent(stack) * 13 / 100F);
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return percent(stack) > 10 ? 0x7DE05A : 0xE0503A;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("tooltip.atrf.kind." + part.kind.name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.atrf.kind." + (part.fit == Part.Fit.LAPTOP ? "laptop." : "") + part.kind.name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GRAY));
+        if (part.kind == Part.Kind.BATTERY) lines.add(Component.translatable("tooltip.atrf.charge", percent(stack)).withStyle(ChatFormatting.DARK_GREEN));
         if (part.kind == Part.Kind.DISK) {
             final String state = stack.has(AtRf.WITH_SYSTEM) ? "system" : stack.has(AtRf.DISK) ? "used" : "blank";
             lines.add(Component.translatable("tooltip.atrf.disk." + state).withStyle(ChatFormatting.DARK_GREEN));

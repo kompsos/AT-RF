@@ -42,6 +42,9 @@ public final class TestBench {
     /** A computer on the floor to work on, and a barrel with parts for it. */
     public static final BlockPos WORKSHOP = new BlockPos(-5, -60, -4), BARREL = new BlockPos(-5, -60, -2);
 
+    /** A shut laptop on a table. The lever brings redstone power through the table. */
+    public static final BlockPos LAPTOP = new BlockPos(0, -59, -5), LAPTOP_LEVER = new BlockPos(0, -60, -4);
+
     private TestBench() {}
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
@@ -77,16 +80,20 @@ public final class TestBench {
         put(level, SPREAD_KEYBOARD, desk(Direction.WEST, Piece.KEYBOARD));
         put(level, SPREAD_MOUSE, desk(Direction.WEST, Piece.MOUSE));
 
+        for (int x = -1; x <= 1; x++) put(level, new BlockPos(x, -60, -5), Blocks.SPRUCE_PLANKS.defaultBlockState());
+        put(level, LAPTOP, AtRf.LAPTOP.get().defaultBlockState().setValue(DeskBlock.FACING, Direction.SOUTH));
+        put(level, LAPTOP_LEVER, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACING, Direction.SOUTH));
+
         put(level, WORKSHOP, desk(Direction.EAST, Piece.CASE));
         put(level, BARREL, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
         if (level.getBlockEntity(BARREL) instanceof BarrelBlockEntity barrel) {
             int slot = 0;
-            for (Part part : Part.values()) {
+            for (Part part : AtRf.PARTS.keySet()) {
                 final ItemStack stack = AtRf.stack(part);
                 stack.setCount(Math.min(4, stack.getMaxStackSize()));
                 barrel.setItem(slot++, stack);
             }
-            for (var item : Arrays.asList(AtRf.COMPUTER_ITEM, AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM)) barrel.setItem(slot++, new ItemStack(item.get()));
+            for (var item : Arrays.asList(AtRf.COMPUTER_ITEM, AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM, AtRf.LAPTOP_ITEM)) barrel.setItem(slot++, new ItemStack(item.get()));
         }
 
         player.teleportTo(level, 0.5, -60, -2.2, 0, 12);
@@ -118,12 +125,15 @@ public final class TestBench {
     private static ItemStack guide() {
         final ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         final List<Filterable<Component>> pages = java.util.stream.Stream.of(
-                "AT/RF test bench\n\nIn front of you: a setup in one block, already plugged in.\n\nOn your left: the same pieces in blocks of their own, not plugged in.\n\nOn your right: a computer to open, and a barrel of parts.",
+                "AT/RF test bench\n\nIn front of you: a setup in one block, already plugged in.\n\nOn your left: the same pieces in blocks of their own, not plugged in.\n\nOn your right: a computer to open, and a barrel of parts.\n\nBehind you: a laptop.",
                 "Start it\n\n1. Click the power button on the case.\n\n2. Click the monitor or the keyboard to use it. Esc steps away.\n\n3. Sneak and click for the close-up screen.\n\nThe prompt takes about 20 seconds.",
                 "Redstone\n\nWith a serial cable, click the port on the lamp, then the case. That is com1. Do the same for the port on the iron block, which gets com2. Then type:\n\ndriver install lamp\ndriver attach lamp com1\nlamp on",
                 "driver install lever\ndriver attach lever com2\nlever\n\nPull the lever and run lever again.\n\nminestone-help lists the other commands. poweroff shuts down.",
                 "Plug in the setup on your left\n\nDisplay cable: click the monitor, then the case.\n\nPeripheral cable: click the keyboard, then the case. The mouse works the same way.\n\nClick a plugged-in piece with the cable to unplug it.",
                 "Open the case\n\n1. Click the lid near each screw with the screwdriver.\n\n2. Click the lid.\n\n3. Click a part with an empty hand to take it out. Click with a part to fit it.\n\nThe computer has to be off, and no monitor on top.",
+                "The laptop\n\nClick it to open it, then click the power button beside the keyboard. Click the keys or the screen to use it. Click the edge of the screen to shut it.\n\nThe lever on its table brings redstone power, which charges it.",
+                "Inside the laptop\n\n1. Shut it and click it with the screwdriver to turn it over.\n\n2. Loosen both screws of the cover and click the cover.\n\n3. Swap memory and disk by hand. The battery lifts right out.",
+                "Aim a monitor\n\nA monitor looks at you when you place it, in 16 directions like a sign. That also works on top of a computer.",
                 "Second disk\n\nFit one from the barrel, start the computer and type:\n\ndisk list\ndisk format\n\nIt then opens at /disk2.\n\nPieces can share a block: click a computer with a monitor, keyboard or mouse in hand."
         ).map(text -> Filterable.passThrough((Component) Component.literal(text))).toList();
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("AT/RF test bench"), "Kompsos", 0, pages, true));

@@ -7,6 +7,8 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -42,8 +44,51 @@ public enum Piece {
     }
 
     /** The piece at a point in model units, or null. */
-    public static Piece at(BlockState desk, Vec3 point) {
-        for (Piece piece : values()) if (piece.in(desk) && piece.box(desk).inflate(0.1).contains(point)) return piece;
-        return null;
+    public static Piece at(DeskBlockEntity desk, Vec3 point) {
+        final BlockState state = desk.getBlockState();
+        final Vec3 turned = toMonitor(state, desk.turn(), point);
+        for (Piece piece : values()) if (piece.in(state) && piece.box(state).inflate(0.1).contains(piece == MONITOR ? turned : point)) return piece;
+        // The outline of a turned monitor has small steps in it, so its corners reach a little further.
+        return MONITOR.in(state) && MONITOR.box(state).inflate(0.8, 0.1, 0.8).contains(turned) ? MONITOR : null;
+    }
+
+    // ---------------------------------------------------------------- turned monitors
+
+    /** Middle of the monitor from front to back, before it is turned. */
+    public static final double MIDDLE = 10.2;
+
+    /** The point a turned monitor turns around. It stays clear of a keyboard, and otherwise stands in the middle. */
+    public static double pivot(BlockState desk, int turn) {
+        return turn == 0 || !CASE.in(desk) && (KEYBOARD.in(desk) || MOUSE.in(desk)) ? MIDDLE : 8;
+    }
+
+    /** From model units of the block to those of the monitor in it. */
+    public static Vec3 toMonitor(BlockState desk, int turn, Vec3 p) {
+        final double a = Math.toRadians(turn * 22.5), x = p.x - 8, z = p.z - pivot(desk, turn);
+        return new Vec3(8 + x * Math.cos(a) + z * Math.sin(a), p.y, MIDDLE - x * Math.sin(a) + z * Math.cos(a));
+    }
+
+    /** The other way around. */
+    public static Vec3 fromMonitor(BlockState desk, int turn, Vec3 p) {
+        final double a = Math.toRadians(turn * 22.5), x = p.x - 8, z = p.z - MIDDLE;
+        return new Vec3(8 + x * Math.cos(a) - z * Math.sin(a), p.y, pivot(desk, turn) + x * Math.sin(a) + z * Math.cos(a));
+    }
+
+    /** Upright boxes that together follow the outline of a turned monitor. */
+    static List<AABB> monitorBoxes(BlockState desk, int turn) {
+        final AABB box = MONITOR.box(desk);
+        if (turn % 4 == 0) return List.of(new AABB(fromMonitor(desk, turn, box.getMinPosition()), fromMonitor(desk, turn, box.getMaxPosition())));
+        final double a = Math.toRadians(turn * 22.5), cos = Math.cos(a), sin = Math.sin(a), w = box.getXsize() / 2, d = box.getZsize() / 2, z = pivot(desk, turn);
+        final double reach = w * Math.abs(cos) + d * Math.abs(sin);
+        final int count = 12;
+        final List<AABB> boxes = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            final double x0 = -reach + 2 * reach * i / count, x1 = x0 + 2 * reach / count, x = (x0 + x1) / 2;
+            // Where the line at x crosses the four sides.
+            final double s0 = (-w - x * cos) / sin, s1 = (w - x * cos) / sin, t0 = (-d + x * sin) / cos, t1 = (d + x * sin) / cos;
+            final double from = Math.max(Math.min(s0, s1), Math.min(t0, t1)), to = Math.min(Math.max(s0, s1), Math.max(t0, t1));
+            if (to > from) boxes.add(new AABB(8 + x0, box.minY, z + from, 8 + x1, box.maxY, z + to));
+        }
+        return boxes;
     }
 }

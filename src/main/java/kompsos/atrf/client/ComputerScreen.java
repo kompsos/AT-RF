@@ -1,26 +1,32 @@
 package kompsos.atrf.client;
 
-import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.net.PowerPayload;
 import kompsos.atrf.block.DeskBlock;
-import kompsos.atrf.block.Piece;
+import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.vm.Terminal;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** The close-up view: the monitor fills the screen. Opens when a player sneaks and clicks. */
 public final class ComputerScreen extends KeyboardScreen {
-    private static final int CASE = 0xFFC9C6B6, LIGHT = 0xFFDEDBCD, SHADE = 0xFF9D9A8C, INNER = 0xFF2E2E33;
+    private static final int INNER = 0xFF2E2E33;
     private static final int W = ScreenPicture.WIDTH, H = ScreenPicture.HEIGHT;
     /** Frame around the picture, and the strip with the power button below it, in screen pixels. */
     private static final int FRAME = 28, INSET = 8, STRIP = 34, BUTTON = 22;
 
+    /** A cream monitor, or the dark frame of a laptop. */
+    private final boolean laptop;
+    private final int body, bright, shade;
     private double scale; // Window pixels per computer pixel.
     private double left, top; // Of the picture, in window pixels.
 
-    public ComputerScreen(DeskBlockEntity computer, DeskBlockEntity seat) {
+    public ComputerScreen(ComputerBlockEntity computer, ComputerBlockEntity seat) {
         super(computer, seat);
+        laptop = computer.shownOn() instanceof LaptopBlockEntity;
+        body = laptop ? 0xFF55585F : 0xFFC9C6B6;
+        bright = laptop ? 0xFF6E727A : 0xFFDEDBCD;
+        shade = laptop ? 0xFF3B3D43 : 0xFF9D9A8C;
     }
 
     @Override
@@ -44,10 +50,10 @@ public final class ComputerScreen extends KeyboardScreen {
 
         // Monitor
         final int bottom = H + FRAME + STRIP;
-        g.fill(-FRAME, -FRAME, W + FRAME, bottom, SHADE);
-        g.fill(-FRAME, -FRAME, W + FRAME - 4, bottom - 4, LIGHT);
-        g.fill(-FRAME + 4, -FRAME + 4, W + FRAME - 4, bottom - 4, CASE);
-        g.fill(-INSET, -INSET, W + INSET, H + INSET, SHADE);
+        g.fill(-FRAME, -FRAME, W + FRAME, bottom, shade);
+        g.fill(-FRAME, -FRAME, W + FRAME - 4, bottom - 4, bright);
+        g.fill(-FRAME + 4, -FRAME + 4, W + FRAME - 4, bottom - 4, body);
+        g.fill(-INSET, -INSET, W + INSET, H + INSET, shade);
         g.fill(-INSET, -INSET, W + INSET - 3, H + INSET - 3, INNER);
 
         // Badge, button and lights
@@ -55,10 +61,10 @@ public final class ComputerScreen extends KeyboardScreen {
         g.pose().pushPose();
         g.pose().translate(4, middle - 7, 0);
         g.pose().scale(2, 2, 1);
-        g.drawString(font, "VIEWSCULK", 0, 0, 0xFF2F5FA8, false);
+        g.drawString(font, laptop ? "TOSHIBAMBOO" : "VIEWSCULK", 0, 0, laptop ? 0xFFC9CCD2 : 0xFF2F5FA8, false);
         g.pose().popPose();
         final boolean on = computer.getBlockState().getValue(DeskBlock.ON);
-        final DeskBlockEntity monitor = monitor();
+        final ComputerBlockEntity monitor = computer.shownOn();
         final boolean pressed = computer.buttonTicks < 4;
         final int bx = W - BUTTON - 4, by = middle - BUTTON / 2;
         g.fill(bx, by, bx + BUTTON, by + BUTTON, 0xFF6E6C62);
@@ -73,18 +79,13 @@ public final class ComputerScreen extends KeyboardScreen {
         g.drawCenteredString(font, hint(), width / 2, height - 12, 0xFFB8B8B8);
     }
 
-    private static void light(GuiGraphics g, int x, int middle, boolean on, int bright, int dark) {
-        g.fill(x, middle - 4, x + 12, middle + 4, SHADE);
+    private void light(GuiGraphics g, int x, int middle, boolean on, int bright, int dark) {
+        g.fill(x, middle - 4, x + 12, middle + 4, shade);
         g.fill(x + 1, middle - 3, x + 11, middle + 3, on ? bright : dark);
     }
 
-    private DeskBlockEntity monitor() {
-        final BlockPos at = computer.cable(DeskBlockEntity.DISPLAY);
-        return at != null && computer.getLevel().getBlockEntity(at) instanceof DeskBlockEntity desk && Piece.MONITOR.in(desk.getBlockState()) ? desk : null;
-    }
-
-    private void picture(GuiGraphics g, DeskBlockEntity monitor, float partial) {
-        final float t = monitor.tubeTicks + partial, open = Math.clamp((t - 3) / 5, 0.01F, 1), bright = Math.clamp((t - 3) / 22, 0, 1);
+    private void picture(GuiGraphics g, ComputerBlockEntity monitor, float partial) {
+        final float t = monitor.tubeTicks + partial, open = laptop ? 1 : Math.clamp((t - 3) / 5, 0.01F, 1), bright = Math.clamp((t - 3) / 22, 0, 1);
         final ScreenPicture picture = ScreenPicture.of(computer.screen);
         picture.setFilter(scale % 1 != 0, false);
         g.pose().pushPose();

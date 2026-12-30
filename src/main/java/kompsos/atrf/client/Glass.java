@@ -1,0 +1,35 @@
+package kompsos.atrf.client;
+
+import kompsos.atrf.block.ComputerBlockEntity;
+import kompsos.atrf.block.DeskBlock;
+import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.LaptopBlock;
+import kompsos.atrf.block.Piece;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** Where the picture of a monitor or laptop is in the world, which way it looks, and its size in blocks. */
+record Glass(Vec3 middle, Vec3 way, double width, double height) {
+    static Glass of(ComputerBlockEntity shown) {
+        final BlockState state = shown.getBlockState();
+        final Vec3 middle, front;
+        final double width, height;
+        if (shown instanceof DeskBlockEntity desk) {
+            final double y = Piece.MONITOR.box(state).minY + 6.5;
+            middle = Piece.fromMonitor(state, desk.turn(), new Vec3(8, y, 6));
+            front = Piece.fromMonitor(state, desk.turn(), new Vec3(8, y, 5));
+            width = 10;
+            height = 7;
+        } else {
+            final double up = (LaptopRenderer.TOP + LaptopRenderer.BOTTOM) / 2;
+            middle = LaptopBlock.onScreen(8, up, 0);
+            front = LaptopBlock.onScreen(8, up, 1);
+            width = LaptopRenderer.LEFT - LaptopRenderer.RIGHT;
+            height = LaptopRenderer.TOP - LaptopRenderer.BOTTOM;
+        }
+        final Direction facing = state.getValue(DeskBlock.FACING);
+        final Vec3 a = DeskBlock.toWorld(facing, middle.x, middle.y, middle.z), b = DeskBlock.toWorld(facing, front.x, front.y, front.z);
+        return new Glass(a.add(Vec3.atLowerCornerOf(shown.getBlockPos())), b.subtract(a).normalize(), width / 16, height / 16);
+    }
+}

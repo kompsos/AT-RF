@@ -182,7 +182,6 @@ def monitor():
     a.box([13, 3, 5.4], [14, 10, 6], skip=("south", "up", "down"))
     a.box([3, 2, 10], [13, 11, 15], (190, 187, 171), paint={"up": vents, "south": vents}, skip=("north",))
     a.save()
-    a.model("block/viewsculk_14_raised", (0, 4, 0))
     a.model("item/viewsculk_14", (0, 2, -2), display={
         "gui": {"rotation": [30, 45, 0], "scale": [0.68] * 3},
         "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
@@ -217,10 +216,113 @@ def mouse():
     a.model("item/dellslate_mouse", (5.8, 7.4, 5.6), display={**big(3.6), "gui": {"rotation": [40, 25, 0], "scale": [4] * 3}})
 
 
+GREY, GREY_SHADE, KEY = (84, 87, 94), (62, 64, 71), (52, 54, 60)
+
+
+def laptop():
+    """Drawn shut and the right way up. The bottom is open where the parts go."""
+    H = 2.8
+    a = Atlas("toshibamboo_425", 128, 2)
+
+    def deck(put, w, h):  # Seen from the front, x runs right to left. Rows count from the front edge.
+        for x in range(w):
+            for y in range(8, 17):
+                if 1 < x < w - 2: put(x, y, (40, 42, 47))
+        for y in range(8, 17):
+            for x in range(2, w - 2):
+                if y % 2 == 0 or y == 8: put(x, y, KEY if (x + y // 2) % 2 else (66, 68, 75))
+        for x in range(9, 19): put(x, 8, (74, 76, 84))
+        put(w // 2, 12, (208, 58, 46))
+        for x in range(10, 14): put(x, 5, (112, 116, 124)); put(x + 4, 5, (98, 102, 110))
+        for x in range(9, 25, 1): put(x, 19, GREY_SHADE if x % 2 else GREY)
+
+    def back(put, w, h):  # com1 on the left, seen from behind
+        for x0, n, c in ((3, 3, BLUE), (8, 3, BLUE), (13, 4, (47, 95, 168)), (20, 2, (138, 95, 192))):
+            for x in range(n): put(x0 + 1 + x, 1, c if x % 2 else STEEL)
+
+    def front(put, w, h):
+        for x in range(2, 9): put(x, 1, GREY_SHADE)
+
+    def side(put, w, h):
+        for x in range(5, 13, 2): put(x, 1, GREY_SHADE)
+
+    a.box([1, 1.6, 2], [15, 1.8, 12.6], GREY, paint={"up": deck})
+    a.box([1, 0, 2], [15, 1.6, 2.6], GREY, paint={"north": front})
+    a.box([1, 0, 12.2], [15, 1.6, 12.6], GREY, paint={"south": back})
+    a.box([1, 0, 2.6], [2, 1.6, 12.2], GREY, paint={"west": side}, skip=("north", "south"))
+    a.box([14, 0, 2.6], [15, 1.6, 12.2], GREY, paint={"east": side}, skip=("north", "south"))
+
+    def under(p, q, color, **kw):
+        """A box given for the laptop upside down."""
+        a.box([16 - q[0], round(H - q[1], 3), p[2]], [16 - p[0], round(H - p[1], 3), q[2]], color, **kw)
+
+    def traces(put, w, h):
+        for y in range(h):
+            for x in range(w):
+                if (x * 3 + y * 5) % 7 == 0: put(x, y, (74, 158, 96))
+
+    under([2, 1.2, 6], [14, 2.8, 6.6], GREY)
+    under([2, 1.2, 2.6], [8.4, 2.8, 6], GREY)
+    under([8.4, 1.2, 2.6], [14, 1.4, 6], (40, 42, 47))
+    under([13.95, 1.2, 2.6], [14.2, 1.4, 6], (40, 42, 47))
+    under([2, 1.2, 6.6], [14, 1.3, 12.2], GREEN, paint={"down": traces})
+    for z in (7.3, 9.7):
+        under([2.3, 1.3, z - 0.1], [2.8, 2, z + 1.7], CREAM)
+    under([7.2, 1.3, 8], [9, 1.6, 9.8], (92, 86, 98), paint={"down": label((150, 152, 158), (92, 86, 98))})
+    under([7.3, 1.3, 10.5], [8.7, 1.5, 11.7], CHIP)
+    under([9.4, 1.3, 7.2], [9.9, 1.9, 11.4], CHIP)
+    for x, z in ((2, 3), (7.4, 3)): under([x + 0.2, 2.8, z - 0.2], [x + 1, 2.9, z + 0.6], CHIP)
+    a.save_texture()
+    a.model("block/toshibamboo_425_base")
+
+    s = Atlas("toshibamboo_425_screen", 128, 2)
+
+    def cover(put, w, h):
+        for x in range(w):
+            put(x, 2, GREY_SHADE)
+        for i, x in enumerate(range(10, 18)): put(x, 9, (176, 180, 188) if i % 2 else (140, 144, 152))
+
+    def glass(put, w, h):
+        for y in range(h):
+            for x in range(w): put(x, y, (30, 34, 38) if (x + y) % 9 else (40, 45, 50))
+
+    s.box([1, 2, 2], [15, 2.8, 12.4], GREY, paint={"up": cover})
+    s.box([2.2, 1.99, 3.2], [13.8, 2, 10.6], (30, 34, 38), skip=("up", "north", "south", "east", "west"), paint={"down": glass})
+    s.box([1, 1.8, 2], [15, 2, 3.2], GREY, skip=("up",))
+    s.box([1, 1.8, 10.6], [15, 2, 12.4], GREY, skip=("up",))
+    s.box([1, 1.8, 3.2], [2.2, 2, 10.6], GREY, skip=("up", "north", "south"))
+    s.box([13.8, 1.8, 3.2], [15, 2, 10.6], GREY, skip=("up", "north", "south"))
+    s.save_texture()
+    s.model("block/toshibamboo_425_screen")
+
+    c = Atlas("toshibamboo_425_cover", 64, 2)
+
+    def ribs(put, w, h):
+        for y in range(4, h - 1, 2):
+            for x in range(4, w - 4): put(x, y, GREY_SHADE)
+
+    c.box([2.02, 2.5, 6.62], [13.98, 2.8, 12.18], (92, 95, 102), paint={"up": ribs, "down": lambda put, w, h: [put(x, y, (150, 154, 160)) for x in range(1, w - 1) for y in range(1, h - 1)]})
+    c.save_texture()
+    c.model("block/toshibamboo_425_cover")
+
+    # As an item it stands open. The screen is turned a quarter around its hinge.
+    up = []
+    for e in s.elements:
+        (x0, y0, z0), (x1, y1, z1) = e["from"], e["to"]
+        f = dict(e["faces"])
+        turned = {new: {**f[old], "texture": "#screen"} for old, new in (("down", "north"), ("up", "south"), ("north", "up"), ("south", "down"), ("east", "east"), ("west", "west")) if old in f}
+        up.append({"from": [x0, round(1.8 + 12.4 - z1, 3), round(12.4 + y0 - 1.8, 3)], "to": [x1, round(1.8 + 12.4 - z0, 3), round(12.4 + y1 - 1.8, 3)], "faces": turned})
+    tex = {"all": "atrf:block/toshibamboo_425", "screen": "atrf:block/toshibamboo_425_screen", "particle": "atrf:block/toshibamboo_425"}
+    write(ASSETS / "models/item/toshibamboo_425.json", {"parent": "block/block", "textures": tex, "elements": a.elements + up, "display": {
+        "gui": {"rotation": [25, 35, 0], "translation": [0, 0.5, 0], "scale": [0.72] * 3},
+        "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.4] * 3}}})
+    write(ASSETS / "models/block/toshibamboo_425.json", {"textures": {"particle": tex["all"]}})
+    write(ASSETS / "blockstates/toshibamboo_425.json", {"variants": {"": {"model": "atrf:block/toshibamboo_425"}}})
+
+
 def desk():
     parts = []
     for model, when in (("dellslate_433d_case", {"case": "true"}), ("dellslate_433d_lid", {"case": "true", "open": "false"}),
-                        ("viewsculk_14_raised", {"monitor": "true", "case": "true"}), ("viewsculk_14", {"monitor": "true", "case": "false"}),
                         ("dellslate_keyboard", {"keyboard": "true"}), ("dellslate_mouse", {"mouse": "true"})):
         for f, y in FACINGS:
             parts.append({"when": {"facing": f, **when}, "apply": {"model": f"atrf:block/{model}", **({"y": y} if y else {})}})
@@ -304,6 +406,33 @@ def parts():
         box([0, 0, 0], [3.9, 2.9, 4.4], (164, 167, 173), paint={"up": label((240, 226, 150)), "north": fan, "south": fan})
 
     part("dellslate_145w", (3.9, 2.9, 4.4), 2.6, supply)
+
+    # The small parts of laptops
+    def slim(color, chips):
+        def draw(box):
+            box([0, 0.1, 0], [3.6, 0.25, 1.4], color)
+            box([0.1, 0.12, 1.4], [3.5, 0.23, 1.6], GOLD)
+            for i in range(chips): box([0.2 + i * 3.3 / chips, 0.25, 0.3], [0.2 + (i + 0.75) * 3.3 / chips, 0.4, 1.1], CHIP)
+        return draw
+
+    part("kingstone_slim_16", (3.6, 0.4, 1.6), 3.6, slim((176, 52, 40), 3))
+    part("minecron_slim_32", (3.6, 0.4, 1.6), 3.6, slim((52, 104, 186), 4))
+
+    def small_disk(color):
+        def draw(box):
+            box([0, 0.2, 0], [3.2, 0.9, 4.4], (150, 154, 160), paint={"up": label(color)})
+            box([0.15, 0, 0.2], [3.05, 0.2, 4.2], GREEN)
+            box([0.6, 0.1, 4.2], [2.6, 0.5, 4.4], CHIP)
+        return draw
+
+    part("seagravel_pebble_40", (3.2, 0.9, 4.4), 3, small_disk((206, 204, 196)))
+    part("western_diggital_burrow_120", (3.2, 0.9, 4.4), 3, small_disk((90, 160, 210)))
+
+    def battery(box):
+        box([0, 0, 0], [5.8, 1.4, 3.4], (58, 60, 67), paint={"up": label((188, 62, 48), (236, 226, 206))})
+        for i in range(3): box([1.6 + i, 0.3, 3.4], [2.1 + i, 0.8, 3.42], GOLD)
+
+    part("toshibamboo_pa24", (5.8, 1.4, 3.4), 2.4, battery)
 
 
 def port():
@@ -422,7 +551,13 @@ def data():
     shaped("ocs_flint_mga", 1, "IFQ", "IYR", " O ")
     shaped("ocs_basalt_vga", 1, "IVQ", "ILR", " O ")
     shaped("dellslate_145w", 1, "ICI", "CRC", "ICI")
-    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:serial_port"]})
+    shaped("toshibamboo_425", 1, "IGI", "RMR", "IBI")
+    shaped("kingstone_slim_16", 1, "QE", "OO")
+    shaped("minecron_slim_32", 1, "QU", "OO")
+    shaped("seagravel_pebble_40", 1, "II", "XR", "II")
+    shaped("western_diggital_burrow_120", 1, "II", "LR", "II")
+    shaped("toshibamboo_pa24", 1, "ICI", "RRR", "III")
+    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:serial_port"]})
 
 
 def font(bdf):
@@ -441,5 +576,5 @@ def font(bdf):
     print("font:", len(out) // 18, "characters")
 
 
-case(); monitor(); keyboard(); mouse(); desk(); parts(); port(); flat(); data()
+case(); monitor(); keyboard(); mouse(); laptop(); desk(); parts(); port(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])

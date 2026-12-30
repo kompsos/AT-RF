@@ -4,6 +4,8 @@ import kompsos.atrf.vm.Part;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 /** Places for parts inside a computer. Boxes are where the part sits, in sixteenths, with the front to the north. */
 public enum Slot {
     CPU(Part.Kind.CPU, 6.2, 0.9, 6.2, 9.4, 2.5, 9.4, 0.2),
@@ -16,20 +18,36 @@ public enum Slot {
     CARD3(Part.Kind.CARD, 2.9, 0.9, 11, 3.3, 3.4, 15.5, 0.9),
     DISK1(Part.Kind.DISK, 10.7, 0.5, 5.8, 14.1, 1.9, 10.2, 0.1),
     DISK2(Part.Kind.DISK, 10.7, 2, 5.8, 14.1, 3.4, 10.2, 0.1),
-    POWER(Part.Kind.POWER, 10.5, 0.5, 11, 14.4, 3.4, 15.4, 0.1);
+    POWER(Part.Kind.POWER, 10.5, 0.5, 11, 14.4, 3.4, 15.4, 0.1),
+
+    // In the bottom of the laptop. The boxes are for a laptop that lies on its closed screen.
+    LAPTOP_RAM1(Part.Kind.RAM, 2.8, 1.5, 7.3, 6.4, 1.9, 8.9, 0.2),
+    LAPTOP_RAM2(Part.Kind.RAM, 2.8, 1.5, 9.7, 6.4, 1.9, 11.3, 0.2),
+    LAPTOP_DISK(Part.Kind.DISK, 10, 1.3, 7.2, 13.2, 2.2, 11.6, 0.2),
+    LAPTOP_BATTERY(Part.Kind.BATTERY, 8.4, 1.4, 2.6, 14.2, 2.8, 6, 0);
+
+    /** The slots of each kind of computer. */
+    public static final List<Slot> DESKTOP = List.of(values()).subList(0, POWER.ordinal() + 1), LAPTOP = List.of(values()).subList(POWER.ordinal() + 1, values().length);
 
     public final Part.Kind kind;
     public final AABB box, reach;
+    /** Number of this slot in its own computer. */
+    public final int index;
 
     Slot(Part.Kind kind, double x0, double y0, double z0, double x1, double y1, double z1, double grow) {
         this.kind = kind;
+        index = name().startsWith("LAPTOP") ? ordinal() - 11 : ordinal(); // Eleven slots belong to the desktop.
         box = new AABB(x0, y0, z0, x1, y1, z1);
         reach = box.inflate(grow, 0, kind == Part.Kind.CARD ? 0 : grow);
     }
 
+    public boolean fits(Part part) {
+        return part.kind == kind && (part.fit == Part.Fit.LAPTOP) == (index != ordinal());
+    }
+
     /** The slot at a point in model units, or null. */
-    static Slot at(Vec3 point) {
-        for (Slot slot : values()) if (slot.reach.inflate(0.05).contains(point)) return slot;
+    public static Slot at(List<Slot> slots, Vec3 point) {
+        for (Slot slot : slots) if (slot.reach.inflate(0.05).contains(point)) return slot;
         return null;
     }
 }

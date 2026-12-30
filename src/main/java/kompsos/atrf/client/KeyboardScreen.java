@@ -2,7 +2,7 @@ package kompsos.atrf.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import kompsos.atrf.block.DeskBlock;
-import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.net.KeysPayload;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -16,9 +16,9 @@ import java.util.Arrays;
 /** Sends what the player types to the keyboard of a computer. */
 public abstract class KeyboardScreen extends Screen {
     /** The computer, and the space with the piece the player clicked. */
-    protected final DeskBlockEntity computer, seat;
+    protected final ComputerBlockEntity computer, seat;
 
-    protected KeyboardScreen(DeskBlockEntity computer, DeskBlockEntity seat) {
+    protected KeyboardScreen(ComputerBlockEntity computer, ComputerBlockEntity seat) {
         super(Component.translatable("item.atrf.dellslate_433d"));
         this.computer = computer;
         this.seat = seat;
@@ -35,12 +35,12 @@ public abstract class KeyboardScreen extends Screen {
     }
 
     protected boolean canType() {
-        return computer.getBlockState().getValue(DeskBlock.ON) && computer.cable(DeskBlockEntity.KEYBOARD) != null;
+        return computer.getBlockState().getValue(DeskBlock.ON) && computer.keyboardAt() != null;
     }
 
     protected Component hint() {
         if (!computer.getBlockState().getValue(DeskBlock.ON)) return Component.translatable("screen.atrf.off");
-        return Component.translatable(computer.cable(DeskBlockEntity.KEYBOARD) == null ? "screen.atrf.no_keyboard" : "screen.atrf.keys");
+        return Component.translatable(computer.keyboardAt() == null ? "screen.atrf.no_keyboard" : "screen.atrf.keys");
     }
 
     @Override
@@ -96,7 +96,7 @@ public abstract class KeyboardScreen extends Screen {
     }
 
     private void send(String text) {
-        final BlockPos keyboard = computer.cable(DeskBlockEntity.KEYBOARD);
+        final BlockPos keyboard = computer.keyboardAt();
         if (keyboard == null) return;
         final byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         for (int i = 0; i < bytes.length; i += KeysPayload.MAX) {

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Lists the parts of this computer by name.
 cd /mnt/atrf/hardware || exit 1
-for part in computer bios board cpu memory video disk disk2 keyboard mouse; do
-	[ -f $part ] && printf '%-9s %s\n' "$part" "$(cat $part)"
+for part in computer bios board cpu memory video disk disk2 keyboard mouse battery; do
+	[ -f $part ] || continue
+	[ $part = battery ] && [ "$(cat battery)" = none ] && continue
+	printf '%-9s %s\n' "$part" "$(cat $part)"
 done

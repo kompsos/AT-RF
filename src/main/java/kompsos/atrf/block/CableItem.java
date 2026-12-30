@@ -72,7 +72,10 @@ public final class CableItem extends Item {
         final BlockPos pos = context.getClickedPos();
         final Player player = context.getPlayer();
         final Piece piece;
-        if (level.getBlockEntity(pos) instanceof DeskBlockEntity desk) piece = Piece.at(desk.getBlockState(), DeskBlock.toModel(desk.getBlockState(), pos, context.getClickLocation()));
+        if (level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) {
+            if (laptop.getBlockState().getValue(LaptopBlock.FLIPPED)) return say(player, "upside_down");
+            piece = Piece.CASE;
+        } else if (level.getBlockEntity(pos) instanceof DeskBlockEntity desk) piece = Piece.at(desk, DeskBlock.toModel(desk.getBlockState(), pos, context.getClickLocation()));
         else if (level.getBlockEntity(pos) instanceof SerialPortBlockEntity) piece = null;
         else return InteractionResult.PASS;
         if (level.isClientSide || player == null) return InteractionResult.SUCCESS;
@@ -96,10 +99,10 @@ public final class CableItem extends Item {
         if (!start.at.pos().closerThan(pos, kind.length + 0.5)) return say(player, "too_far", kind.length);
 
         final End computer = piece == Piece.CASE ? here : start, other = piece == Piece.CASE ? start : here;
-        final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(computer.at.pos());
-        if (kind == Kind.DISPLAY && desk.videoSlot() == null) return say(player, "no_card");
+        final ComputerBlockEntity desk = (ComputerBlockEntity) level.getBlockEntity(computer.at.pos());
+        if (kind == Kind.DISPLAY && desk.video() == null) return say(player, "no_card");
         final int port = desk.freePort(kind, other.desk());
-        if (port < 0) return say(player, "full." + (kind == Kind.PERIPHERAL ? other.desk().property.getName() : kind.key()));
+        if (port < 0) return say(player, "full." + (kind == Kind.SERIAL ? "serial" : desk instanceof LaptopBlockEntity ? "laptop" : kind == Kind.PERIPHERAL ? other.desk().property.getName() : kind.key()));
         desk.plug(port, other.at.pos());
         stack.remove(AtRf.CABLE_START);
         stack.consume(1, player);
@@ -110,7 +113,7 @@ public final class CableItem extends Item {
     private static boolean exists(Level level, End end) {
         if (!level.isLoaded(end.at.pos())) return false;
         final var entity = level.getBlockEntity(end.at.pos());
-        return end.desk() == null ? entity instanceof SerialPortBlockEntity : entity instanceof DeskBlockEntity desk && end.desk().in(desk.getBlockState());
+        return end.desk() == null ? entity instanceof SerialPortBlockEntity : entity instanceof ComputerBlockEntity desk && desk.has(end.desk());
     }
 
     /** True when this end can't take another cable. Computers have several ports, so they never count. */
@@ -129,6 +132,7 @@ public final class CableItem extends Item {
     }
 
     private static InteractionResult say(Player player, String key, Object... args) {
+        if (player == null || player.level().isClientSide) return InteractionResult.SUCCESS;
         player.displayClientMessage(Component.translatable("message.atrf.cable." + key, args), true);
         return InteractionResult.CONSUME;
     }

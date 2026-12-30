@@ -2,8 +2,11 @@ package kompsos.atrf.selftest;
 
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.CableItem;
+import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.LaptopBlock;
+import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.Slot;
@@ -20,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -84,6 +88,11 @@ public final class SelfTest {
         step("world is ready", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null
                 && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT), 2400);
         step("every recipe works", () -> server(SelfTest::checkRecipes), () -> "ok".equals(recipes), 60);
+        if ("laptop".equals(System.getenv("ATRF_ONLY"))) { // To try just this part while working on it.
+            aimedMonitors();
+            laptop();
+            return;
+        }
         pause(40);
         picture("01-bench-off");
         view(0.5, -58.6, -4.6, 0, 20);
@@ -189,6 +198,10 @@ public final class SelfTest {
 
         separatePieces();
         workshop();
+        aimedMonitors();
+        laptop();
+        step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
+        view(0.5, -60, -2.2, 0, 12);
 
         step("clear the floor", () -> server(level -> level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(16)).forEach(ItemEntity::discard)), null, 10);
         step("break the first computer", () -> server(level -> level.destroyBlock(TestBench.COMPUTER, true)),
@@ -331,12 +344,215 @@ public final class SelfTest {
         pause(12);
         picture("39-green-screen");
         leave();
-        step("switch it off by hand", () -> use(TestBench.WORKSHOP, BUTTON), () -> !computer().getBlockState().getValue(DeskBlock.ON), 60);
+        step("switch it off by hand", () -> use(TestBench.WORKSHOP, BUTTON), () -> !computer().getBlockState().getValue(DeskBlock.ON), 200);
         step("take only the monitor away", () -> GAME.gameMode.startDestroyBlock(TestBench.WORKSHOP, Direction.EAST),
                 () -> !Piece.MONITOR.in(computer().getBlockState()) && Piece.CASE.in(computer().getBlockState()) && Piece.KEYBOARD.in(computer().getBlockState()), 60);
         step("its cable came loose", () -> {}, () -> computer().cable(DeskBlockEntity.DISPLAY) == null, 40);
         step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
         view(0.5, -60, -2.2, 0, 12);
+    }
+
+    private static final BlockPos AIMED = new BlockPos(3, -60, -6), AIMED_CASE = new BlockPos(-3, -60, -6);
+
+    /** Monitors look at the player who places them, in sixteen directions. */
+    private static void aimedMonitors() {
+        view(0.6, -60, -3.6, -135, 25);
+        place("a monitor by itself", new ItemStack(AtRf.MONITOR_ITEM.get()), AIMED);
+        step("it looks at the player", () -> {}, () -> GAME.level.getBlockEntity(AIMED) instanceof DeskBlockEntity desk
+                && Mth.degreesDifferenceAbs(desk.getBlockState().getValue(DeskBlock.FACING).toYRot() + desk.turn() * 22.5F, 45) < 1, 40);
+        for (int turn = 0; turn < 16; turn++) {
+            final int t = turn;
+            step("a click on the front of a monitor turned " + t + " finds it", () -> {}, () -> {
+                final BlockState state = GAME.level.getBlockState(AIMED);
+                final Vec3 front = Piece.fromMonitor(state, t, new Vec3(4, 6, 6)), back = Piece.toMonitor(state, t, front);
+                return back.distanceTo(new Vec3(4, 6, 6)) < 1.0E-6;
+            }, 2);
+        }
+        view(-1.2, -60, -4.6, 112.5F, 25);
+        place("a computer", new ItemStack(AtRf.COMPUTER_ITEM.get()), AIMED_CASE);
+        view(-1.6, -60, -4.1, 140, 25);
+        step("aim a monitor on top of it", () -> {
+            take(new ItemStack(AtRf.MONITOR_ITEM.get()));
+            use(AIMED_CASE, CASE_TOP);
+        }, () -> GAME.level.getBlockEntity(AIMED_CASE) instanceof DeskBlockEntity desk && desk.has(Piece.MONITOR) && desk.turn() != 0, 40);
+        step("use this computer", () -> subject = AIMED_CASE, null, 1);
+        hold(new ItemStack(AtRf.DISPLAY_CABLE.get()));
+        step("a cable in the aimed monitor", () -> use(AIMED_CASE, turned(new Vec3(6, 10, 5.5))), null, 5);
+        step("and in the computer", () -> use(AIMED_CASE, CASE_FRONT), () -> AIMED_CASE.equals(computer().cable(ComputerBlockEntity.DISPLAY)), 40);
+        emptyHand();
+        step("start it", () -> use(AIMED_CASE, BUTTON), () -> computer().lit && text().contains("Memory"), 200);
+        view(-1.4, -59.6, -4.2, 135, 20);
+        pause(20);
+        picture("40-aimed-monitors");
+        view(-4.6, -58.6, -4.6, -60, 25);
+        picture("40b-aimed-from-behind");
+        view(-1.4, -59.6, -4.2, 135, 20);
+        step("click the aimed picture", () -> use(AIMED_CASE, turned(new Vec3(9, 10.5, 5.5))), () -> GAME.screen instanceof DeskScreen, 40);
+        pause(14);
+        picture("41-aimed-in-use");
+        leave();
+        step("switch it off", () -> use(AIMED_CASE, BUTTON), () -> !computer().getBlockState().getValue(DeskBlock.ON), 200);
+        step("look at the monitor", () -> {
+            final Vec3 eye = GAME.player.getEyePosition(), at = DeskBlock.toWorld(computer().getBlockState().getValue(DeskBlock.FACING), 8, 11, 8).add(Vec3.atLowerCornerOf(AIMED_CASE)).subtract(eye);
+            GAME.player.moveTo(GAME.player.getX(), GAME.player.getY(), GAME.player.getZ(), (float) Math.toDegrees(Math.atan2(-at.x, at.z)), (float) -Math.toDegrees(Math.atan2(at.y, at.horizontalDistance())));
+        }, null, 12);
+        step("take the aimed monitor away", () -> GAME.gameMode.startDestroyBlock(AIMED_CASE, Direction.UP), () -> !computer().has(Piece.MONITOR) && computer().has(Piece.CASE), 60);
+    }
+
+    private static Vec3 turned(Vec3 point) {
+        return Piece.fromMonitor(computer().getBlockState(), ((DeskBlockEntity) computer()).turn(), point);
+    }
+
+    private static void place(String name, ItemStack stack, BlockPos at) {
+        hold(stack);
+        step("place " + name, () -> click(at.below(), new Vec3(0.5, 1, 0.5), Direction.UP), () -> !GAME.level.getBlockState(at).isAir(), 40);
+    }
+
+    private static final Vec3 SHUT_TOP = new Vec3(8, LaptopBlock.HEIGHT, 7), LAPTOP_BUTTON = LaptopBlock.BUTTON.getCenter().with(Direction.Axis.Y, LaptopBlock.BASE),
+            LAPTOP_KEYS = new Vec3(8, LaptopBlock.BASE, 8), LAPTOP_SCREEN = LaptopBlock.onScreen(8, 5, 0), LAPTOP_EDGE = LaptopBlock.onScreen(8, 10, 0), COVER = new Vec3(8, LaptopBlock.HEIGHT, 10.5),
+            BOTTOM = new Vec3(4, LaptopBlock.HEIGHT, 4);
+
+    private static boolean laptopIs(net.minecraft.world.level.block.state.properties.BooleanProperty property) {
+        return is(TestBench.LAPTOP, property);
+    }
+
+    private static void laptop() {
+        step("go to the laptop", () -> subject = TestBench.LAPTOP, null, 1);
+        view(0.5, -60, -2.9, 180, 25);
+        emptyHand();
+        picture("60-laptop-shut");
+        step("open the laptop", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN), 40);
+        picture("61-laptop-opening");
+        pause(14);
+        view(0.5, -60, -3.3, 180, 38);
+        picture("61b-laptop-open");
+        view(0.5, -60, -2.9, 180, 25);
+        step("click the keys while it is off", () -> use(TestBench.LAPTOP, LAPTOP_KEYS), null, 5);
+        step("no screen opens", () -> {}, () -> GAME.screen == null, 2);
+        step("press its power button", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), () -> computer().lit && text().contains("Battery"), 300);
+        picture("62-laptop-bios");
+        step("prompt on the laptop", () -> {}, () -> text().contains("minestone:~#"), 1600);
+        step("click its keys", () -> use(TestBench.LAPTOP, LAPTOP_KEYS), () -> GAME.screen instanceof DeskScreen, 40);
+        command("clear; hardware; driver list");
+        pause(6);
+        picture("63-laptop-in-use");
+        step("it knows its parts and has two ports", () -> {}, () -> text().contains("i486SL") && text().contains("PA24") && text().contains("com2") && !text().contains("com3"), 40);
+        leave();
+        step("click its screen", () -> use(TestBench.LAPTOP, LAPTOP_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
+        leave();
+        sneak(true);
+        step("sneak and click it for the full screen", () -> use(TestBench.LAPTOP, LAPTOP_KEYS), () -> GAME.screen instanceof ComputerScreen, 40);
+        pause(5);
+        picture("64-laptop-full-screen");
+        leave();
+        sneak(false);
+
+        // Shut, it runs on.
+        step("shut it while it runs", () -> use(TestBench.LAPTOP, LAPTOP_EDGE), () -> !laptopIs(LaptopBlock.OPEN) && !computer().lit && laptopIs(DeskBlock.ON), 60);
+        pause(12);
+        step("open it again", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> computer().lit, 60);
+        command("clear; echo laptop-files > /root/note; echo still here");
+        step("it kept running", () -> {}, () -> text().contains("still here"), 40);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("the screwdriver does nothing while it is open", () -> use(TestBench.LAPTOP, LAPTOP_KEYS), null, 6);
+        step("not turned over", () -> {}, () -> !laptopIs(LaptopBlock.FLIPPED), 2);
+
+        // Battery
+        step("run the battery down to 5 %", () -> server(level -> battery(level).set(AtRf.CHARGE, 2400)), () -> ((LaptopBlockEntity) computer()).batteryLow(), 60);
+        step("pull the lever for redstone power", () -> click(TestBench.LAPTOP_LEVER, Direction.SOUTH), () -> ((LaptopBlockEntity) computer()).charging(), 60);
+        step("it charges", () -> {}, () -> ((LaptopBlockEntity) computer()).percent() > 8, 400);
+        picture("65-charging");
+        step("lever off again", () -> click(TestBench.LAPTOP_LEVER, Direction.SOUTH), () -> !((LaptopBlockEntity) computer()).onMains(), 60);
+        step("nearly empty, so it shuts down by itself", () -> server(level -> battery(level).set(AtRf.CHARGE, 1300)), () -> !laptopIs(DeskBlock.ON), 900);
+        step("empty", () -> server(level -> battery(level).set(AtRf.CHARGE, 0)), () -> ((LaptopBlockEntity) computer()).percent() == 0, 60);
+        emptyHand();
+        step("it doesn't start without power", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), null, 20);
+        step("still off", () -> {}, () -> !laptopIs(DeskBlock.ON), 2);
+        step("shut it", () -> use(TestBench.LAPTOP, LAPTOP_EDGE), () -> !laptopIs(LaptopBlock.OPEN), 40);
+
+        // Inside
+        pause(12);
+        view(0.5, -59.6, -3.6, 180, 50);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("turn it over", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.FLIPPED), 40);
+        pause(3);
+        picture("66-turning-over");
+        pause(14);
+        picture("67-bottom");
+        emptyHand();
+        step("the cover is held by screws", () -> use(TestBench.LAPTOP, COVER), null, 6);
+        step("shut", () -> {}, () -> !laptopIs(LaptopBlock.COVER_OPEN), 2);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("loosen its left screw", () -> use(TestBench.LAPTOP, LaptopBlock.SCREWS[0]), () -> computer().screwOut(0), 40);
+        step("loosen its right screw", () -> use(TestBench.LAPTOP, LaptopBlock.SCREWS[1]), () -> computer().screwsOut(), 40);
+        pause(5);
+        picture("68-laptop-screws");
+        emptyHand();
+        step("open the cover", () -> use(TestBench.LAPTOP, COVER), () -> laptopIs(LaptopBlock.COVER_OPEN), 40);
+        pause(14);
+        picture("69-inside-laptop");
+        step("take the battery", () -> use(TestBench.LAPTOP, top(Slot.LAPTOP_BATTERY)), () -> computer().part(Slot.LAPTOP_BATTERY).isEmpty(), 40);
+        emptyHand();
+        step("take the disk", () -> use(TestBench.LAPTOP, top(Slot.LAPTOP_DISK)), () -> computer().part(Slot.LAPTOP_DISK).isEmpty() && GAME.player.getMainHandItem().is(item(Part.SEAGRAVEL_PEBBLE_40)), 40);
+        picture("70-laptop-part-leaving");
+        pause(10);
+        picture("71-laptop-empty");
+        step("put the disk back", () -> use(TestBench.LAPTOP, top(Slot.LAPTOP_DISK)), () -> !computer().part(Slot.LAPTOP_DISK).isEmpty(), 40);
+        hold(AtRf.stack(Part.KINGSTONE_32));
+        step("desktop memory doesn't fit", () -> use(TestBench.LAPTOP, top(Slot.LAPTOP_RAM2)), null, 6);
+        step("slot is empty", () -> {}, () -> computer().part(Slot.LAPTOP_RAM2).isEmpty(), 2);
+        hold(AtRf.stack(Part.MINECRON_SLIM_32));
+        step("laptop memory does", () -> use(TestBench.LAPTOP, top(Slot.LAPTOP_RAM2)), () -> computer().part(Slot.LAPTOP_RAM2).is(item(Part.MINECRON_SLIM_32)), 40);
+        hold(AtRf.stack(Part.TOSHIBAMBOO_PA24));
+        step("fit a full battery", () -> use(TestBench.LAPTOP, top(Slot.LAPTOP_BATTERY)), () -> ((LaptopBlockEntity) computer()).percent() == 100, 40);
+        emptyHand();
+        step("close the cover", () -> use(TestBench.LAPTOP, LaptopBlock.COVER_UP.getCenter()), () -> !laptopIs(LaptopBlock.COVER_OPEN), 40);
+        step("it stays over while the screws are loose", () -> use(TestBench.LAPTOP, BOTTOM), null, 6);
+        step("still over", () -> {}, () -> laptopIs(LaptopBlock.FLIPPED), 2);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("tighten its left screw", () -> use(TestBench.LAPTOP, LaptopBlock.SCREWS[0]), () -> !computer().screwOut(0), 40);
+        step("tighten its right screw", () -> use(TestBench.LAPTOP, LaptopBlock.SCREWS[1]), () -> !computer().screwOut(1), 40);
+        emptyHand();
+        step("turn it back", () -> use(TestBench.LAPTOP, BOTTOM), () -> !laptopIs(LaptopBlock.FLIPPED), 40);
+        pause(16);
+        view(0.5, -60, -2.9, 180, 25);
+        step("open it once more", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN), 40);
+
+        // Cables
+        plug("a monitor for the laptop", AtRf.DISPLAY_CABLE.get(), AIMED, new Vec3(8, 6, 8), TestBench.LAPTOP, LAPTOP_KEYS, () -> AIMED.equals(computer().cable(ComputerBlockEntity.DISPLAY)));
+        emptyHand();
+        step("start it on the new battery", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), () -> text().contains("49152 KB"), 400);
+        step("prompt with more memory", () -> {}, () -> text().contains("minestone:~#"), 1600);
+        command("clear; cat note");
+        step("its files are still there", () -> {}, () -> text().contains("laptop-files"), 40);
+        view(1.2, -59.2, -2.6, 200, 20);
+        picture("72-laptop-and-monitor");
+        view(1.9, -60, -4.6, -141, 40);
+        picture("72b-external-monitor");
+        view(-1.6, -58.4, -7.2, -25, 35);
+        picture("73-laptop-behind");
+        view(0.5, -60, -2.9, 180, 25);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("shut it with a cable in", () -> {
+            take(ItemStack.EMPTY);
+            use(TestBench.LAPTOP, LAPTOP_EDGE);
+        }, () -> !laptopIs(LaptopBlock.OPEN), 40);
+        step("the monitor still shows it", () -> {}, () -> GAME.level.getBlockEntity(AIMED) instanceof DeskBlockEntity desk && desk.lit, 40);
+        step("break the running laptop", () -> server(level -> level.destroyBlock(TestBench.LAPTOP, true)), () -> dropped(AtRf.LAPTOP_ITEM.get()) == 1, 60);
+        step("put it back", () -> {
+            take(GAME.level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.LAPTOP).inflate(6)).stream().map(ItemEntity::getItem).filter(i -> i.is(AtRf.LAPTOP_ITEM)).findFirst().orElseThrow().copy());
+            click(TestBench.LAPTOP.below(), new Vec3(0.5, 1, 0.5), Direction.UP);
+        }, () -> computer() != null, 60);
+        emptyHand();
+        step("open the moved laptop", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN), 40);
+        step("start the moved laptop", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), () -> text().contains("minestone:~#"), 1600);
+        command("clear; cat note; free -m");
+        step("its files came along", () -> {}, () -> text().contains("laptop-files"), 40);
+        step("take the battery out while it runs", () -> server(level -> ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).part(Slot.LAPTOP_BATTERY).setCount(0)), () -> !laptopIs(DeskBlock.ON), 60);
+    }
+
+    private static ItemStack battery(ServerLevel level) {
+        return ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).part(Slot.LAPTOP_BATTERY);
     }
 
     private static void tick(ClientTickEvent.Post event) {
@@ -526,8 +742,8 @@ public final class SelfTest {
                 .stream().map(ItemEntity::getItem).filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
     }
 
-    private static DeskBlockEntity computer() {
-        return GAME.level.getBlockEntity(subject) instanceof DeskBlockEntity computer ? computer : null;
+    private static ComputerBlockEntity computer() {
+        return GAME.level.getBlockEntity(subject) instanceof ComputerBlockEntity computer ? computer : null;
     }
 
     private static DeskBlockEntity keyboard() {

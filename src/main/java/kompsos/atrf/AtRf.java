@@ -4,6 +4,9 @@ import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.Computers;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.LaptopBlock;
+import kompsos.atrf.block.LaptopBlockEntity;
+import kompsos.atrf.block.LaptopItem;
 import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.PieceItem;
@@ -16,8 +19,10 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Unit;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -52,16 +57,21 @@ public final class AtRf {
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ID);
 
     public static final DeferredBlock<DeskBlock> DESK = BLOCKS.registerBlock("desk", DeskBlock::new,
-            BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(1.5F, 6).sound(SoundType.METAL).noOcclusion()
+            BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(1.5F, 6).sound(SoundType.METAL).noOcclusion().dynamicShape()
                     .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(DeskBlock.LIT) ? 5 : 0));
     public static final DeferredBlock<SerialPortBlock> SERIAL_PORT = BLOCKS.registerBlock("serial_port", SerialPortBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.5F).sound(SoundType.METAL).noOcclusion()
                     .noCollission().pushReaction(PushReaction.DESTROY));
 
+    public static final DeferredBlock<LaptopBlock> LAPTOP = BLOCKS.registerBlock("toshibamboo_425", LaptopBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1, 6).sound(SoundType.METAL).noOcclusion()
+                    .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(DeskBlock.LIT) ? 4 : 0));
+
     public static final DeferredItem<PieceItem> COMPUTER_ITEM = piece("dellslate_433d", Piece.CASE);
     public static final DeferredItem<PieceItem> MONITOR_ITEM = piece("viewsculk_14", Piece.MONITOR);
     public static final DeferredItem<PieceItem> KEYBOARD_ITEM = piece("dellslate_keyboard", Piece.KEYBOARD);
     public static final DeferredItem<PieceItem> MOUSE_ITEM = piece("dellslate_mouse", Piece.MOUSE);
+    public static final DeferredItem<LaptopItem> LAPTOP_ITEM = ITEMS.registerItem("toshibamboo_425", p -> new LaptopItem(LAPTOP.get(), p), new Item.Properties().stacksTo(1));
     public static final DeferredItem<BlockItem> SERIAL_PORT_ITEM = ITEMS.registerSimpleBlockItem(SERIAL_PORT);
     public static final DeferredItem<CableItem> SERIAL_CABLE = cable("serial_cable", CableItem.Kind.SERIAL);
     public static final DeferredItem<CableItem> DISPLAY_CABLE = cable("display_cable", CableItem.Kind.DISPLAY);
@@ -71,6 +81,8 @@ public final class AtRf {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DeskBlockEntity>> DESK_ENTITY = BLOCK_ENTITIES.register(
             "computer", () -> BlockEntityType.Builder.of(DeskBlockEntity::new, DESK.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaptopBlockEntity>> LAPTOP_ENTITY = BLOCK_ENTITIES.register(
+            "laptop", () -> BlockEntityType.Builder.of(LaptopBlockEntity::new, LAPTOP.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SerialPortBlockEntity>> SERIAL_PORT_ENTITY = BLOCK_ENTITIES.register(
             "serial_port", () -> BlockEntityType.Builder.of(SerialPortBlockEntity::new, SERIAL_PORT.get()).build(null));
 
@@ -80,18 +92,21 @@ public final class AtRf {
     /** On disks that leave the factory with Microbloc Minestone. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> WITH_SYSTEM = COMPONENTS.registerComponentType(
             "with_system", b -> b.persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)));
+    /** How many ticks a battery still lasts. Missing on a new one, which is full. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CHARGE = COMPONENTS.registerComponentType(
+            "charge", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
     /** Where the first end of a cable is plugged in. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CableItem.End>> CABLE_START = COMPONENTS.registerComponentType(
             "cable_end", b -> b.persistent(CableItem.End.CODEC).networkSynchronized(CableItem.End.STREAM_CODEC));
 
     static {
-        for (Part part : Part.values()) PARTS.put(part, ITEMS.registerItem(part.id(), p -> new PartItem(part, p), new Item.Properties().stacksTo(part.kind == Part.Kind.RAM ? 16 : 1)));
+        for (Part part : Part.values()) if (part.fit != Part.Fit.SOLDERED) PARTS.put(part, ITEMS.registerItem(part.id(), p -> new PartItem(part, p), new Item.Properties().stacksTo(part.kind == Part.Kind.RAM ? 16 : 1)));
         BLOCKS.addAlias(id("dellslate_433d"), id("desk")); // Its name in 0.1.0.
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.atrf"))
                 .icon(() -> COMPUTER_ITEM.get().getDefaultInstance())
                 .displayItems((parameters, output) -> {
-                    for (var item : List.of(COMPUTER_ITEM, MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
+                    for (var item : List.of(COMPUTER_ITEM, MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, LAPTOP_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
                             SERIAL_PORT_ITEM, SERIAL_CABLE, SCREWDRIVER)) output.accept(item);
                     PARTS.values().forEach(output::accept);
                     final ItemStack system = stack(Part.SEAGRAVEL_ROCK_40);

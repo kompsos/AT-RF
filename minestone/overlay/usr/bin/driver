@@ -12,7 +12,7 @@ ATTACHED=/etc/drivers/attached
 mkdir -p $ATTACHED
 
 fail() { echo "driver: $*" >&2; exit 1; }
-port_ok() { case "$1" in com[1-4]) ;; *) fail "there is no port called $1 (try com1 to com4)" ;; esac; }
+port_ok() { [ -n "$1" ] && [ -f "/ports/$1/device" ] || fail "there is no port called $1 (this computer has: $(ls /ports | tr '\n' ' '))"; }
 
 # detach PORT: forget the driver on a port and remove its command.
 detach() {
@@ -24,7 +24,7 @@ detach() {
 
 case "$1" in
 list|"")
-	for port in com1 com2 com3 com4; do
+	for port in $(ls /ports); do
 		state=$(cat /ports/$port/device)
 		if [ -f $ATTACHED/$port ]; then
 			read -r drv cmd < $ATTACHED/$port

@@ -42,7 +42,7 @@ public final class PieceItem extends BlockItem {
 
     @Override
     protected boolean updateCustomBlockEntityTag(BlockPos pos, Level level, Player player, ItemStack stack, BlockState state) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof DeskBlockEntity desk) desk.put(piece, stack);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof DeskBlockEntity desk) desk.put(piece, stack, player);
         return true;
     }
 
