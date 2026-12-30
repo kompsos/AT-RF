@@ -1,9 +1,11 @@
-package kompsos.atrf.dev;
+package kompsos.atrf.selftest;
 
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.ComputerBlock;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.client.ComputerScreen;
+import kompsos.atrf.dev.TestBench;
+import kompsos.atrf.dev.TestWorldClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -18,6 +20,8 @@ import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
@@ -31,7 +35,8 @@ import java.util.Queue;
 import java.util.function.BooleanSupplier;
 
 /** Plays through the test bench the way a player does, checks every result, takes pictures and quits. */
-final class SelfTest {
+@Mod(value = "atrf_selftest", dist = Dist.CLIENT)
+public final class SelfTest {
     private record Step(String name, Runnable action, BooleanSupplier done, int timeout) {}
 
     private static final Queue<Step> STEPS = new ArrayDeque<>();
@@ -42,9 +47,7 @@ final class SelfTest {
     private static String marker = "";
     private static int commands;
 
-    private SelfTest() {}
-
-    static void start() {
+    public SelfTest() {
         GAME.options.pauseOnLostFocus = false;
         plan();
         NeoForge.EVENT_BUS.addListener(SelfTest::tick);

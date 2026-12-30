@@ -25,10 +25,10 @@ public final class TestWorldClient {
 
     public static void start() {
         NeoForge.EVENT_BUS.addListener(TestWorldClient::tick);
-        if (Boolean.getBoolean("atrf.selftest")) SelfTest.start();
     }
 
-    static void reopen() {
+    /** Opens the test world again the next time the title screen shows. */
+    public static void reopen() {
         opened = false;
     }
 

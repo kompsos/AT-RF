@@ -1,0 +1,38 @@
+# Other people's work in AT/RF
+
+| What | Used for | License |
+| --- | --- | --- |
+| [Sedna](https://github.com/fnuecke/sedna) 5.4.1 by Florian Nücke | The emulated processor and devices. Inside the mod jar, unchanged. | MIT |
+| [Ceres](https://github.com/fnuecke/ceres) 0.0.7 by Florian Nücke | Library that Sedna needs. Inside the mod jar, unchanged. | MIT |
+| Linux 6.6.32, BusyBox and the other programs on the Minestone disk | The operating system. Taken from [sedna-buildroot](https://github.com/fnuecke/buildroot) 0.2.12, then changed by `minestone/build.sh` and `minestone/overlay`. | GPL-2.0 for Linux and BusyBox. The other programs keep their own licenses. |
+| [Spleen](https://github.com/fcambus/spleen) 2.3.0 by Frederic Cambus | The letters on the monitor. | BSD 2-Clause, text below |
+
+The source code of Linux, BusyBox and the other programs is available from the sedna-buildroot link above.
+A public release of AT/RF has to come with that source or a lasting offer of it.
+
+## Spleen license
+
+Copyright (c) 2018-2026, Frederic Cambus
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in the
+    documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
+BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.

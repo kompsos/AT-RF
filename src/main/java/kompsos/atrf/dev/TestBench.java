@@ -26,9 +26,9 @@ import java.util.List;
 public final class TestBench {
     public static final boolean ENABLED = Boolean.getBoolean("atrf.testworld");
 
-    static final BlockPos COMPUTER = new BlockPos(0, -59, 0);
-    static final BlockPos LAMP = new BlockPos(3, -59, 0), LAMP_PORT = LAMP.west();
-    static final BlockPos LEVER_BLOCK = new BlockPos(-3, -59, 0), LEVER = LEVER_BLOCK.north(), LEVER_PORT = LEVER_BLOCK.east();
+    public static final BlockPos COMPUTER = new BlockPos(0, -59, 0);
+    public static final BlockPos LAMP = new BlockPos(3, -59, 0), LAMP_PORT = LAMP.west();
+    public static final BlockPos LEVER_BLOCK = new BlockPos(-3, -59, 0), LEVER = LEVER_BLOCK.north(), LEVER_PORT = LEVER_BLOCK.east();
 
     private TestBench() {}
 

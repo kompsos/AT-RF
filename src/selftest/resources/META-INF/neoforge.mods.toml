@@ -1,0 +1,17 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="atrf_selftest"
+version="1"
+displayName="AT/RF self-test"
+authors="Kompsos"
+
+[[mixins]]
+config="atrf_selftest.mixins.json"
+
+[[dependencies.atrf_selftest]]
+    modId="atrf"
+    type="required"
+    ordering="AFTER"

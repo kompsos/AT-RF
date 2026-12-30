@@ -18,12 +18,19 @@ repositories {
     }
 }
 
+sourceSets { selftest } // Drives the game by itself. Never part of the mod jar.
+
 neoForge {
     version = project.neo_version
 
     parchment {
         mappingsVersion = project.parchment_mappings_version
         minecraftVersion = project.parchment_minecraft_version
+    }
+
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+        atrf_selftest { sourceSet(sourceSets.selftest) }
     }
 
     runs {
@@ -41,7 +48,14 @@ neoForge {
             client()
             gameDirectory = project.file('run-selftest')
             systemProperty 'atrf.testworld', 'true'
-            systemProperty 'atrf.selftest', 'true'
+            loadedMods = [mods."${mod_id}", mods.atrf_selftest]
+        }
+        // The same test with the finished jar in the mods folder, the way players get it.
+        jarTest {
+            client()
+            gameDirectory = project.file('run-jartest')
+            systemProperty 'atrf.testworld', 'true'
+            loadedMods = [mods.atrf_selftest]
         }
         server {
             server()
@@ -53,23 +67,24 @@ neoForge {
             gameDirectory = project.file('run-selftest/server')
         }
         configureEach {
+            if (!(name in ['selfTest', 'jarTest'])) loadedMods = [mods."${mod_id}"]
             logLevel = org.slf4j.event.Level.INFO
         }
     }
 
-    mods {
-        "${mod_id}" { sourceSet(sourceSets.main) }
-    }
-
     addModdingDependenciesTo(sourceSets.test)
+    addModdingDependenciesTo(sourceSets.selftest)
 }
 
 dependencies {
+    selftestImplementation sourceSets.main.output
     // The RISC-V emulator. Shipped inside the mod jar.
     ["li.cil.sedna:sedna:${sedna_version}", "li.cil.ceres:ceres:${ceres_version}"].each { dep ->
         implementation(dep) { transitive = false }
         jarJar(dep) { transitive = false }
-        additionalRuntimeClasspath(dep) { transitive = false }
+        ['client', 'testWorld', 'selfTest', 'server', 'serverCheck'].each { run ->
+            add("${run}AdditionalRuntimeClasspath", dep) { transitive = false }
+        }
     }
 
     // The stock Linux image. Only needed to build Microbloc Minestone, never shipped as is.
@@ -82,6 +97,14 @@ test {
     useJUnitPlatform()
     testLogging { events 'passed', 'failed'; showStandardStreams = true; exceptionFormat = 'full' }
 }
+
+tasks.named('jar') { from('THIRD-PARTY.md') { into 'META-INF' } }
+
+tasks.register('installJar', Sync) {
+    from tasks.named('jar')
+    into 'run-jartest/mods'
+}
+tasks.matching { it.name == 'runJarTest' }.configureEach { dependsOn 'installJar' }
 
 // Builds the Microbloc Minestone disk image from the stock Linux image and minestone/overlay.
 tasks.register('buildMinestone', JavaExec) {

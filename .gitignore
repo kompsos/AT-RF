@@ -6,3 +6,4 @@ run-selftest/
 out/
 *.iml
 logs/
+run-jartest/
