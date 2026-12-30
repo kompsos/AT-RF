@@ -1243,12 +1243,16 @@ public final class SelfTest {
     /** Looks through the creative tab, where a banner stands above the items of each brand. */
     /** Looks straight at a plug, a little from above. */
     private static void lookAt(String name, java.util.function.Supplier<CableRoute.Plug> plug) {
+        lookAt(name, plug, 8);
+    }
+
+    private static void lookAt(String name, java.util.function.Supplier<CableRoute.Plug> plug, int ticks) {
         step("look at " + name, () -> {
             final var at = plug.get();
             final Vec3 middle = at.at().add(at.way().scale(0.05)), eye = middle.add(at.way().scale(0.2)).add(0, 0.9, 1.1), way = middle.subtract(eye);
             GAME.player.getAbilities().flying = true;
             GAME.player.moveTo(eye.x, eye.y - GAME.player.getEyeHeight(), eye.z, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z))));
-        }, null, 8);
+        }, null, ticks);
     }
 
     private static void rightClick() {
@@ -1282,8 +1286,8 @@ public final class SelfTest {
         step("click it", SelfTest::rightClick, () -> computer().cable(0) == null && GAME.player.getMainHandItem().has(AtRf.CABLE_START), 40);
         step("plug it in again", () -> use(TestBench.COMPUTER, CASE_FRONT), () -> TestBench.LAMP_PORT.equals(computer().cable(0)), 40);
         emptyHand();
-        lookAt("the plug in the lamp port", () -> computer().farEnd(0));
         sneak(true);
+        lookAt("the plug in the lamp port", () -> computer().farEnd(0), 1); // Sneaking goes down while flying.
         step("sneak and click it", SelfTest::rightClick, () -> computer().cable(0) == null, 40);
         step("the cable is whole again", () -> {}, () -> !GAME.player.getMainHandItem().has(AtRf.CABLE_START), 10);
         sneak(false);
