@@ -44,10 +44,11 @@ final class Converter {
         if (Files.size(file) > MOST) return null;
         final byte[] data;
         switch (end) {
-            case "ogg", "flac", "wav" -> {
+            case "mp3", "ogg", "flac", "wav" -> {
                 final byte[] all = Files.readAllBytes(file);
                 final Mix mix = new Mix();
                 if (end.equals("ogg")) ogg(all, mix);
+                else if (end.equals("mp3")) Mp3.read(all, mix::floats);
                 else if (end.equals("flac")) Flac.read(all, mix::block);
                 else if (!wav(all, mix)) return null;
                 data = mix.file(room);
@@ -95,6 +96,15 @@ final class Converter {
                 for (int[] channel : channels) all += channel[i];
                 add(all / full, rate);
             }
+        }
+
+        boolean floats(float[] samples, int length, int channels, int rate) {
+            for (int i = 0; i < length; i++) {
+                float all = 0;
+                for (int c = 0; c < channels; c++) all += samples[i * channels + c];
+                add(all / channels, rate);
+            }
+            return count < LONGEST;
         }
 
         /** The whole WAV file. It gets 8 bits when it doesn't fit otherwise. */

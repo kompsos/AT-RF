@@ -340,6 +340,37 @@ class MachineTest {
         usb.close();
     }
 
+    /** The converter of the system gives the same sound for every kind of file, and as much of it as there is. */
+    @Test
+    void turnsSoundIntoWav() throws Exception {
+        final Medium cd = new Medium(dir.resolve("cd"), 20_000_000, n -> true), usb = new Medium(dir.resolve("usb"), 20_000_000, n -> true);
+        final String extra = System.getenv("ATRF_SOUNDS"); // A folder with others, to see how fast it is.
+        final List<String> names = extra == null ? List.of("a.mp3", "low.mp3", "a.ogg", "a.flac") : List.of(new java.io.File(extra).list());
+        for (String name : names) {
+            try (var in = extra == null ? getClass().getResourceAsStream("/sounds/" + name) : java.nio.file.Files.newInputStream(java.nio.file.Path.of(extra, name))) {
+                store(cd, name.replace('.', '-') + name.substring(name.lastIndexOf('.')), in.readAllBytes());
+            }
+        }
+        ports.cd = cd;
+        ports.usb = usb;
+        machine = new Machine(MachineSpec.factory(dir.resolve("disk.img")), ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+        run("cd /drives/usb; for f in /drives/cd/*; do time towav $f; done 2>&1 | grep real; cd; sync", "real");
+        if (extra == null) run("open /drives/cd/a-ogg.ogg; ls *.wav", "a-ogg.wav");
+        machine.close().get();
+        for (String name : names) {
+            final byte[] wav = read(usb, name.replace('.', '-') + ".wav");
+            java.nio.file.Files.write(java.nio.file.Files.createDirectories(java.nio.file.Path.of("build/towav")).resolve(name + ".wav"), wav);
+            assertEquals(wav.length - 44, java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(40), name);
+            long loud = 0;
+            for (int i = 44; i < wav.length; i += 2) loud += Math.abs((short) (wav[i] & 255 | wav[i + 1] << 8));
+            assertTrue(wav.length > 5000 && loud / (wav.length / 2) > 100, name + " " + wav.length + " " + loud);
+        }
+        usb.close();
+        cd.close();
+    }
+
     private static final int FILES_X = 140, FILES_Y = 96;
 
     /** Pictures and zips as other computers make them, and damaged ones. */
@@ -390,7 +421,7 @@ class MachineTest {
         run("view size short.png; echo r$?", "it is damaged");
         run("open b.zip | grep -c deep", "1");
         run("open none.txt", "there is no file called none.txt");
-        run("echo x > /root/a.mp3; open /root/a.mp3", "Turn it into a .wav file first");
+        run("echo xyzxyz > /root/a.mp3; towav /root/a.mp3; ls /root/a.wav", "no sound in it");
         run("mkdir /root/z; unzip b.zip /root/z; echo r$?", "r1");
         run("cat /root/z/in/deep/text.txt | wc -c; ls /root /", "55000");
         run("ls /root/out.txt /out.txt 2>&1 | grep -c 'No such'", "2");
@@ -457,6 +488,14 @@ class MachineTest {
         assertEquals(0, gaps);
         machine.close().get();
         usb.close();
+    }
+
+    private static byte[] read(Medium medium, String name) throws java.io.IOException {
+        try (Medium.Open file = medium.open(name)) {
+            final var to = java.nio.ByteBuffer.allocate(10_000_000);
+            while (file.read(to.position(), to) > 0) ;
+            return java.util.Arrays.copyOf(to.array(), to.position());
+        }
     }
 
     private static void store(Medium medium, String name, byte[] bytes) throws java.io.IOException {

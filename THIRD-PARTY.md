@@ -5,6 +5,9 @@
 | [Sedna](https://github.com/fnuecke/sedna) 5.4.1 by Florian Nücke | The emulated processor and devices. Inside the mod jar, unchanged. | MIT |
 | [Ceres](https://github.com/fnuecke/ceres) 0.0.7 by Florian Nücke | Library that Sedna needs. Inside the mod jar, unchanged. | MIT |
 | Linux 6.6.32, BusyBox and the other programs on the Minestone disk | The operating system. Taken from [sedna-buildroot](https://github.com/fnuecke/buildroot) 0.2.12, then changed by `minestone/build.sh` and `minestone/overlay`. | GPL-2.0 for Linux and BusyBox. The other programs keep their own licenses. |
+| [minimp3](https://github.com/lieff/minimp3) by lieff | Reads MP3 files: `Mp3.java` is a Java version of it, and `towav` in Minestone uses it with one small change. | CC0 1.0 (public domain) |
+| [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett | Reads OGG files in `towav`. Unchanged. | Public domain or MIT |
+| [dr_flac](https://github.com/mackron/dr_libs) by David Reid | Reads FLAC files in `towav`. Unchanged. | Public domain or MIT-0 |
 | [Spleen](https://github.com/fcambus/spleen) 2.3.0 by Frederic Cambus | The letters on the monitor. | BSD 2-Clause, text below |
 
 The source code of Linux, BusyBox and the other programs is available from the sedna-buildroot link above.

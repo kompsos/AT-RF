@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.11.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.11.1.
 
 ## Try it
 
@@ -81,9 +81,10 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Your own files**: use a Sandstone Cruiser USB drive (64 MB), a Verbatlith CD-RW (650 MB) or a Maxshell floppy disc (1.4 MB) in the air, and pick files
   from your real computer or drop them on the window. A USB drive goes into the socket in the front of a PC or the side of a laptop, a CD into the disc
   drive, and a floppy disc into the Iomegalith Slab, an external drive with a **USB Cable**. The computer finds them in `/drives`, and with the
-  Drives button in Files. It can write to USB drives and floppy discs, and only read CDs. OGG, FLAC and WAV sounds become WAV files that the
-  computers can play, and large pictures get smaller. Switch Convert off to keep files as they are. MP3 files can be stored but not played yet.
-  Computers from before 0.11.0 need their system installed again from the disc.
+  Drives button in Files. It can write to USB drives and floppy discs, and only read CDs. MP3, OGG, FLAC and WAV sounds become WAV files that the
+  computers can play, and large pictures get smaller. Switch Convert off to keep files as they are. Then
+  `towav song.mp3` makes a WAV file of it on the computer itself, which takes about twice as long as the sound. So does opening it in Files.
+  Computers from before 0.11.1 only get this when their system is installed again from the disc.
 - **USB receiver**: the Netherelec SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
   socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.

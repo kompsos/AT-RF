@@ -247,7 +247,7 @@ def flat_case():
         f.rect(40, 1, 41, -1, tint(CASE, -36)); f.rect(41, 1, 42, -1, tint(CASE, 14))
         f.rect(2, 2, 13, 7, BLUE); f.rect(2, 6, 13, 7, tint(BLUE, -30))
         for x in (3, 5, 8, 10): f.rect(x, 3, x + 2, 5, (226, 232, 240))
-        slits(f, 2, 9, 14, 13, CASE, 2)
+        # The USB socket is under the badge. See Chassis.usb.
         recess(f, 46, 2, 54, 10, CASE)
 
     side = lambda f: slits(f, 5, 4, f.w - 5, 11, CASE)

@@ -26,6 +26,8 @@ chroot /new /usr/bin/tcc -o /usr/lib/atrf/tv-screen /usr/share/desktop/tv.c
 chroot /new /usr/bin/tcc -o /usr/bin/caves /usr/share/desktop/caves.c
 chroot /new /usr/bin/tcc -o /usr/bin/play /usr/share/songs/play.c
 chroot /new /usr/bin/tcc -o /usr/bin/view /usr/share/desktop/view.c
+chroot /new /usr/bin/tcc -I/usr/share/towav -o /usr/bin/towav /usr/share/towav/towav.c
+rm -r /new/usr/share/towav # Large, and only needed here.
 rm -f /new/usr/bin/unzip /new/usr/bin/zip
 chroot /new /usr/bin/tcc -o /usr/bin/unzip /usr/share/desktop/zip.c
 ln -s unzip /new/usr/bin/zip

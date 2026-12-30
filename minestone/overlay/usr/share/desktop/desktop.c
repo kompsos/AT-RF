@@ -466,7 +466,7 @@ static void quoted(char *to, const char *name) {
 /* Starts the program for a picture, a sound or a zip. Returns 0 for any other file. */
 static int opens_with(const char *full) {
 	static const char *KINDS[][2] = {{".png", "view"}, {".jpg", "view"}, {".jpeg", "view"}, {".gif", "view"}, {".bmp", "view"}, {".ppm", "view"}, {".pgm", "view"},
-		{".wav", "play"}, {".song", "play"}, {".zip", "unzip list"}, {".tar", "tar -tvf"}};
+		{".wav", "play"}, {".mp3", "open"}, {".ogg", "open"}, {".flac", "open"}, {".song", "play"}, {".zip", "unzip list"}, {".tar", "tar -tvf"}};
 	char name[1700], command[1800];
 	int i, n = strlen(full), k;
 	for (i = 0; i < sizeof KINDS / sizeof *KINDS; i++) {

@@ -10,6 +10,12 @@ case $(echo "$1" | tr A-Z a-z) in
 	*.tar) exec tar -tvf "$1" ;;
 	*.tar.gz | *.tgz) gunzip -c "$1" | tar -tvf - ;;
 	*.gz) gunzip -c "$1" | less ;;
-	*.mp3 | *.ogg | *.flac | *.m4a) echo "open: Minestone can't play this kind of sound. Turn it into a .wav file first" >&2; exit 1 ;;
+	*.mp3 | *.ogg | *.flac)
+		wav="${1%.*}.wav"
+		[ -f "$wav" ] || wav=$(basename "$wav")
+		[ -f "$wav" ] && exec play "$wav"
+		echo "Making a .wav file of it first. It takes about twice as long as the sound itself. Ctrl+C stops."
+		wav=$(towav "$1" | tr '\r' '\n' | tail -n 1) && [ -f "$wav" ] && exec play "$wav" ;;
+	*.m4a | *.aac | *.wma) echo "open: Minestone can't play this kind of sound" >&2; exit 1 ;;
 	*) if [ "$(head -c 512 "$1" | tr -d '\000' | wc -c)" = "$(head -c 512 "$1" | wc -c)" ]; then exec less "$1"; else hexdump -C "$1" | less; fi ;;
 esac

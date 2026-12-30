@@ -55,6 +55,28 @@ class ConverterTest {
         assertEquals(44 + wav.length, Converter.convert(sound("a.flac"), 6000).data().length, 1); // 8 bits when there is little room.
     }
 
+    /** An MP3 starts a little later than what it was made from, so the best match counts. */
+    @Test
+    void mp3SoundsTheSame() throws IOException {
+        final short[] wav = samples(Converter.convert(sound("a.wav"), 1 << 30).data());
+        for (String name : List.of("a.mp3", "low.mp3")) {
+            final Converter.Ready ready = Converter.convert(sound(name), 1 << 30);
+            assertEquals(name.replace("mp3", "wav"), ready.name());
+            final short[] other = samples(ready.data());
+            double best = 1;
+            for (int late = 0; late < 1500; late++) {
+                double both = 0, one = 0, two = 0;
+                for (int i = 0; i < wav.length && i + late < other.length; i++) {
+                    both += wav[i] * (double) other[i + late];
+                    one += wav[i] * (double) wav[i];
+                    two += other[i + late] * (double) other[i + late];
+                }
+                best = Math.min(best, 1 - both / Math.sqrt(one * two));
+            }
+            assertTrue(best < 0.1, name + " is off by " + best);
+        }
+    }
+
     @Test
     void picturesGetSmaller() throws IOException {
         for (String kind : List.of("png", "jpg", "bmp")) {
@@ -75,7 +97,7 @@ class ConverterTest {
     @Test
     void damagedFilesDoNoHarm() throws IOException {
         final Random random = new Random(5);
-        for (String name : List.of("a.flac", "mono.flac", "a.ogg", "a.wav")) {
+        for (String name : List.of("a.flac", "mono.flac", "a.ogg", "a.wav", "a.mp3", "low.mp3")) {
             final byte[] good = Files.readAllBytes(sound(name));
             for (int round = 0; round < 60; round++) {
                 final byte[] bad = round % 3 == 0 ? java.util.Arrays.copyOf(good, random.nextInt(good.length)) : good.clone();

@@ -361,7 +361,7 @@
   "screen.atrf.disc.add": "Add files...",
   "screen.atrf.disc.convert.on": "Convert: on",
   "screen.atrf.disc.convert.off": "Convert: off",
-  "screen.atrf.disc.convert.what": "Turns OGG, FLAC and WAV sound into WAV files that the computers and radios can play, and makes large pictures fit their screens. Your own files stay as they are.",
+  "screen.atrf.disc.convert.what": "Turns MP3, OGG, FLAC and WAV sound into WAV files that the computers and radios can play, and makes large pictures fit their screens. Your own files stay as they are.",
   "screen.atrf.disc.pick": "Files for the disc",
   "screen.atrf.disc.used": "%s of %s used",
   "screen.atrf.disc.empty": "Nothing on it yet. Add files, or drop them on this window",

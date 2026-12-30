@@ -68,7 +68,7 @@ public enum Chassis implements StringRepresentable {
             box = new AABB(1, 0, 5, 15, 4 + lift, 16);
             button = new AABB(1.7, 1.1, 4.5, 3.3, 2.7, 5.1).move(0, lift, 0);
             disc = new AABB(5.9, 2.05, 4.7, 9.7, 3.45, 5.1).move(0, lift, 0);
-            usb = new AABB(4, 2.5, 4.8, 5.1, 3, 5.1).move(0, lift, 0);
+            usb = new AABB(12.6, 0.45, 4.8, 13.7, 0.95, 5.1).move(0, lift, 0);
         }
     }
 

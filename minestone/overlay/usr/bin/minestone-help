@@ -32,6 +32,7 @@ open FILE                    open a picture, sound, zip or text
 view photo.png               show a picture
 unzip things.zip             unpack a zip, zip NEW.zip FILES makes one
 play lantern                 play a song or a .wav file, for a sound card
+towav song.mp3               turn an MP3, OGG or FLAC file into a .wav file
 caves                        a small world of blocks, for a 3D card
 To draw with a program of your own: /usr/lib/tcc/include/minestone.h
 Also here: nano, vi, lua, micropython, tcc, top, less, awk
