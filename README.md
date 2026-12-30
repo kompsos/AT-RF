@@ -2,18 +2,20 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.13.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.13.1.
 
 ## Try it
 
-Double-click `Play AT-RF.bat`, or run `.\gradlew.bat runTestWorld`. The game opens in a test world with a
+To play with the mod, put its file in the `mods` folder of a Minecraft 1.21.1 with NeoForge.
+
+To run it from this folder, with Java 21 installed, double-click `Play AT-RF.bat`, or run `.\gradlew.bat runTestWorld`. The game opens in a test world with a
 compact setup on a bench, a setup with every piece in its own block, a computer to take apart, a laptop, an
 empty case with a barrel of parts to build your own, and two radio stations behind it all. The book in
 the hotbar has the steps. Every version makes a new
 test world of its own, in `run/saves`.
 
 `Play AT-RF.bat` starts the last version that passed every check. `Play AT-RF untested.bat` starts the newest
-work, from the `untested` folder. That one compiles and nothing more is promised. It has its own worlds and
+work, from an `untested` folder that is not on GitHub. That one compiles and nothing more is promised. It has its own worlds and
 settings in `untested/run`, so it can't harm the stable ones.
 
 | Command | What it does |
@@ -138,3 +140,8 @@ supply. A computer that is picked up keeps its parts, and its item looks the way
 | `tools/make_assets.py` | Draws the textures and writes the models and recipes |
 
 Other people's work is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## License
+
+AT/RF is Copyright (c) 2026 Kompsos, all rights reserved. The parts by other people keep their own licenses, listed in
+[THIRD-PARTY.md](THIRD-PARTY.md).

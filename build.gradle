@@ -98,7 +98,10 @@ test {
     testLogging { events 'passed', 'failed'; showStandardStreams = true; exceptionFormat = 'full' }
 }
 
-tasks.named('jar') { from('THIRD-PARTY.md') { into 'META-INF' } }
+tasks.named('jar') {
+    from('THIRD-PARTY.md') { into 'META-INF' }
+    from('minestone/licenses') { into 'META-INF/licenses' }
+}
 
 tasks.register('installJar', Sync) {
     from tasks.named('jar')

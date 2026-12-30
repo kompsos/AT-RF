@@ -10,8 +10,12 @@
 | [dr_flac](https://github.com/mackron/dr_libs) by David Reid | Reads FLAC files in `towav`. Unchanged. | Public domain or MIT-0 |
 | [Spleen](https://github.com/fcambus/spleen) 2.3.0 by Frederic Cambus | The letters on the monitor. | BSD 2-Clause, text below |
 
-The source code of Linux, BusyBox and the other programs is available from the sedna-buildroot link above.
-A public release of AT/RF has to come with that source or a lasting offer of it.
+The license texts of Linux, BusyBox and the other programs are in `minestone/licenses`, and in `META-INF/licenses` in
+the mod file.
+
+Their source code is attached to the [release called "Minestone source"](https://github.com/kompsos/AT-RF/releases/tag/minestone-source)
+on GitHub: the exact versions, with the build recipe and patches of sedna-buildroot 0.2.12. What AT/RF changes and adds
+is in the `minestone` folder of this repository.
 
 ## Spleen license
 

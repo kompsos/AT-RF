@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="Kompsos"
 description='''
-Real Linux computers from the age of beige boxes, wired to Minecraft over serial cables.
+Retro computers that run real Linux, and radios that send sound, text, photos and live television.
 '''
 
 [[mixins]]
