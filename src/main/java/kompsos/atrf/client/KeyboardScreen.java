@@ -131,6 +131,9 @@ public abstract class KeyboardScreen extends Screen {
         return computer.getBlockState().getValue(DeskBlock.ON) && computer.keyboardAt() != null;
     }
 
+    /** Escape went to the computer. */
+    protected void escaped() {}
+
     protected Component hint() {
         if (!computer.getBlockState().getValue(DeskBlock.ON)) return Component.translatable("screen.atrf.off");
         return Component.translatable(computer.keyboardAt() == null ? "screen.atrf.no_keyboard" : "screen.atrf.keys");
@@ -145,8 +148,12 @@ public abstract class KeyboardScreen extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            if (hasShiftDown()) send("\u001b");
-            else onClose();
+            // Programs get plain Escape. When there is nothing to type on it steps away too.
+            if ((modifiers & GLFW.GLFW_MOD_SHIFT) != 0 || !canType()) onClose();
+            else {
+                send("\u001b");
+                escaped();
+            }
             return true;
         }
         if (hasControlDown() && hasShiftDown() && key == GLFW.GLFW_KEY_V) {

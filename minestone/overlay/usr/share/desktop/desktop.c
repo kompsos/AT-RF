@@ -1095,6 +1095,39 @@ static void clock_text(char *to) {
 	struct tm *m = localtime(&t);
 	sprintf(to, "%02d:%02d", m->tm_hour, m->tm_min);
 }
+
+/* What the battery is doing, such as "Toshibamboo PA24, 80 %, charging". Empty without one. */
+static char battery[80];
+static int percent, charging;
+#define BATTERY_W (battery[0] ? 66 : 0)
+static void battery_look(void) {
+	static long next;
+	char line[80], *at;
+	if (now() < next) return;
+	next = now() + 2000;
+	read_line("/mnt/atrf/hardware/battery", line, sizeof line);
+	if (!strcmp(line, "none") || !strchr(line, '%')) line[0] = 0;
+	if (!strcmp(line, battery)) return;
+	strcpy(battery, line);
+	redraw = 1;
+	if (!line[0]) return;
+	at = strchr(line, '%') - 1;
+	while (at > line && at[-1] >= '0' && at[-1] <= '9') at--;
+	percent = atoi(at);
+	charging = !!strstr(line, "charging");
+}
+static void battery_draw(int by) {
+	int x = screen_w - 54 - BATTERY_W, n;
+	char t[16];
+	if (!battery[0]) return;
+	n = (percent * 14 + 99) / 100;
+	frame(x, by + 3, 64, 20, DARK, WHITE);
+	fill(x + 5, by + 8, 18, 10, BLACK); fill(x + 23, by + 11, 2, 4, BLACK); fill(x + 6, by + 9, 16, 8, PAPER);
+	fill(x + 7, by + 10, n, 6, charging ? ORANGE : percent <= 10 ? RED : GREEN);
+	if (charging) { line(x + 15, by + 8, x + 12, by + 13, BLACK); line(x + 12, by + 13, x + 16, by + 13, BLACK); line(x + 16, by + 13, x + 13, by + 18, BLACK); }
+	sprintf(t, "%d%%", percent);
+	text(x + 61 - strlen(t) * 8, by + 5, BLACK, CLEAR, t);
+}
 static void draw_window(struct window *w, int top) {
 	int color = top ? NAVY : SHADE;
 	fill(w->x, w->y, w->w, w->h, GRAY);
@@ -1108,7 +1141,7 @@ static void draw_window(struct window *w, int top) {
 	w->draw(w);
 	clip(0, 0, screen_w, screen_h);
 }
-static int bar_width(void) { int n = count ? (screen_w - 170) / count : 0; return n > 130 ? 130 : n; }
+static int bar_width(void) { int n = count ? (screen_w - 170 - BATTERY_W) / count : 0; return n > 130 ? 130 : n; }
 static void draw_all(void) {
 	int i, by = screen_h - BAR, w = bar_width();
 	char t[16];
@@ -1127,6 +1160,7 @@ static void draw_all(void) {
 		sprite(order[i]->icon, 114 + i * w, by + 5, 1);
 		text_max(133 + i * w, by + 5, BLACK, CLEAR, order[i]->title, (w - 28) / 8);
 	}
+	battery_draw(by);
 	frame(screen_w - 54, by + 3, 52, 20, DARK, WHITE);
 	clock_text(t);
 	text(screen_w - 48, by + 5, BLACK, CLEAR, t);
@@ -1177,6 +1211,7 @@ static void press(int x, int y) {
 	}
 	if (y >= by) {
 		if (x < 106) { menu_open = 1; redraw = 1; }
+		else if (battery[0] && x >= screen_w - 54 - BATTERY_W && x < screen_w - 56) tell(battery);
 		else if (w && x >= 110 && (x - 110) / w < count) raise_window(order[(x - 110) / w]);
 		return;
 	}
@@ -1251,6 +1286,7 @@ int main(int argc, char **argv) {
 		int did = 0, more = 0;
 		while (did < 40 && next_event(&e)) { did++; if (e.type == MOUSE) on_mouse(&e); else on_key(e.keys, e.n); }
 		for (i = count - 1; i >= 0; i--) if (i < count && order[i]->tick) order[i]->tick(order[i]);
+		battery_look();
 		clock_text(t);
 		if (strcmp(t, shown)) { strcpy(shown, t); redraw = 1; }
 		if (!access("/tmp/screen-taken", 0)) step_aside();

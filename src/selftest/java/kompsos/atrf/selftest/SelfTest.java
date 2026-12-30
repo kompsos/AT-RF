@@ -37,9 +37,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
@@ -130,6 +132,10 @@ public final class SelfTest {
         if ("film".equals(System.getenv("ATRF_ONLY"))) {
             films();
             typing();
+            return;
+        }
+        if ("fold".equals(System.getenv("ATRF_ONLY"))) {
+            folding();
             return;
         }
         if ("typing".equals(System.getenv("ATRF_ONLY"))) {
@@ -376,6 +382,25 @@ public final class SelfTest {
         film("i-turn-over", () -> use(laptop, SHUT_TOP), 24);
         film("j-laptop-screw", () -> use(laptop, LaptopBlock.SCREWS[0]), 30);
         film("k-laptop-screw", () -> use(laptop, LaptopBlock.SCREWS[1]), 30);
+        step("tighten", () -> use(laptop, LaptopBlock.SCREWS[0]), null, 30);
+        step("tighten", () -> use(laptop, LaptopBlock.SCREWS[1]), null, 30);
+        step("turn it back", () -> use(laptop, SHUT_TOP), () -> !laptopIs(LaptopBlock.FLIPPED), 40);
+        folding();
+    }
+
+    /** Opens and shuts the laptop, from the front and from the side. */
+    private static void folding() {
+        final BlockPos laptop = TestBench.LAPTOP;
+        step("go to the laptop", () -> subject = laptop, null, 1);
+        emptyHand();
+        view(0.5, -60, -2.9, 180, 25);
+        pause(20);
+        film("m-open", () -> use(laptop, SHUT_TOP), 22);
+        film("n-shut", () -> use(laptop, LAPTOP_EDGE), 22);
+        view(1.7, -60, -3.4, 145, 38);
+        pause(10);
+        film("o-open", () -> use(laptop, SHUT_TOP), 22);
+        film("p-shut", () -> use(laptop, LAPTOP_EDGE), 22);
     }
 
     private static void typing() {
@@ -783,6 +808,12 @@ public final class SelfTest {
         pause(6);
         picture("63-laptop-in-use");
         step("it knows its parts and has two ports", () -> {}, () -> text().contains("i486SL") && text().contains("PA24") && text().contains("com2") && !text().contains("com3"), 40);
+        step("start a program", () -> type("clear; head -n 1 | cat -v\r"), null, 10);
+        pause(10);
+        step("Escape goes to the program", () -> {
+            GAME.screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            type("esc\r");
+        }, () -> GAME.screen instanceof DeskScreen && text().contains("^[esc"), 60);
         leave();
         step("click its screen", () -> use(TestBench.LAPTOP, LAPTOP_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
         leave();
@@ -1157,7 +1188,6 @@ public final class SelfTest {
             ComputerSound.heard = 0;
             type("clear; play lantern\r");
         }, () -> ComputerSound.heard > 60, 300);
-        step("stop it", () -> type("\u0003"), null, 10);
         step("look at the server", () -> subject = server, null, 1);
         prompt("server", () -> {}, ":~#", 2400);
         command("clear; system name library; files share; echo the list of books > /srv/files/books");
@@ -1232,8 +1262,11 @@ public final class SelfTest {
             made.add(recipe.assemble(input, level.registryAccess()).getItem());
         }
         for (Item item : BuiltInRegistries.ITEM) {
-            if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item) && item != AtRf.BRAND_BANNER.get()) wrong.add(item + " can't be made");
-            if (Brand.of(item) == null && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && item != AtRf.BRAND_BANNER.get()) wrong.add(item + " has no brand");
+            if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item) && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " can't be made");
+            if (Brand.of(item) == null && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " has no brand");
+            for (Component line : new ItemStack(item).getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)) {
+                if (line.getString().contains("tooltip.atrf")) wrong.add(item + " says " + line.getString());
+            }
         }
         recipes = wrong.isEmpty() ? "ok" : wrong.toString();
         if (!wrong.isEmpty()) RESULTS.add("Recipes: " + recipes);
@@ -1267,7 +1300,7 @@ public final class SelfTest {
     }
 
     private static void leave() {
-        step("step away", () -> GAME.screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0), () -> GAME.screen == null, 20);
+        step("step away", () -> GAME.screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, GLFW.GLFW_MOD_SHIFT), () -> GAME.screen == null, 20);
     }
 
     private static void plugSerial(String name, BlockPos port, int com) {

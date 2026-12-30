@@ -871,6 +871,38 @@ def brands():
     write(ASSETS / "models/item/brand_banner.json", {"parent": "item/generated", "textures": {"layer0": "atrf:item/brand_banner"}})
 
 
+def tab_logo():
+    """The icon of the creative tab: a monitor that says AT/RF, with an antenna that sends."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    def box(x0, y0, x1, y1, c):
+        for x in range(x0, x1 + 1):
+            for y in range(y0, y1 + 1): img.putpixel((x, y), (*c, 255))
+    CREAM, LIGHT, DARK, GLASS, GREEN, AMBER = (201, 198, 182), (232, 229, 216), (142, 139, 126), (16, 34, 24), (125, 240, 110), (255, 181, 46)
+    # Antenna and waves
+    box(15, 4, 16, 9, (150, 154, 162)); box(16, 4, 16, 9, (104, 108, 118)); box(15, 2, 16, 3, (226, 62, 48)); box(16, 3, 16, 3, (166, 36, 28))
+    for distance, tall in ((4, 1), (7, 2), (10, 3)):
+        for side in (-1, 1):
+            at = (15 if side < 0 else 16) + side * distance
+            box(at, 3 - tall + 1, at, 3 + tall - 1, AMBER)
+            for y in (3 - tall, 3 + tall): box(at - side, y, at - side, y, AMBER)
+    # Monitor
+    box(1, 10, 30, 28, DARK); box(1, 10, 29, 27, LIGHT); box(2, 11, 29, 27, CREAM)
+    for x, y in ((1, 10), (30, 10), (1, 28), (30, 28)): img.putpixel((x, y), (0, 0, 0, 0))
+    box(3, 12, 28, 24, DARK); box(4, 13, 28, 24, LIGHT); box(4, 13, 27, 23, GLASS)
+    box(24, 26, 26, 26, GREEN); box(4, 26, 9, 26, DARK)
+    box(9, 29, 22, 29, DARK); box(6, 30, 25, 31, CREAM); box(6, 31, 25, 31, DARK)
+    letters = {"A": ("0110", "1001", "1001", "1111", "1001", "1001", "1001"), "T": ("111", "010", "010", "010", "010", "010", "010"), "/": ("001", "001", "010", "010", "010", "100", "100"),
+               "R": ("1110", "1001", "1001", "1110", "1010", "1001", "1001"), "F": ("1111", "1000", "1000", "1110", "1000", "1000", "1000")}
+    x = 5
+    for letter in "AT/RF":
+        for y, row in enumerate(letters[letter]):
+            for i, dot in enumerate(row):
+                if dot == "1": img.putpixel((x + i, 15 + y), (*(AMBER if letter in "RF" else GREEN if letter in "AT" else LIGHT), 255))
+        x += len(letters[letter][0]) + 1
+    img.save(ASSETS / "textures/item/logo.png")
+    write(ASSETS / "models/item/logo.json", {"parent": "item/generated", "textures": {"layer0": "atrf:item/logo"}})
+
+
 def data():
     # The desk block drops its pieces by itself, see DeskBlock.getDrops.
     write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
@@ -979,5 +1011,5 @@ def font(bdf):
 cases(); boards(); disc(); monitor(); keyboard(); mouse()
 laptop("toshibamboo_425", (84, 87, 94), (62, 64, 71), (52, 54, 60), (208, 58, 46), (176, 180, 188))
 laptop("compick_prismario", (44, 48, 54), (30, 33, 38), (70, 74, 80), (46, 160, 150), (214, 60, 50))
-desk(); parts(); port(); hub(); jack(); brands(); flat(); data()
+desk(); parts(); port(); hub(); jack(); brands(); tab_logo(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])

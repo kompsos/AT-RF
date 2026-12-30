@@ -17,6 +17,7 @@ public final class DeskScreen extends KeyboardScreen {
     private final Glass picture;
     private final float startYaw, startPitch;
     private int ticks;
+    private int hintUntil = HINT_TICKS, escapedAt = -100;
 
     public DeskScreen(ComputerBlockEntity computer, ComputerBlockEntity seat, ComputerBlockEntity monitor, LocalPlayer player) {
         super(computer, seat);
@@ -42,13 +43,20 @@ public final class DeskScreen extends KeyboardScreen {
         ticks++;
     }
 
+    /** Twice in a row, the player probably wants to leave. */
+    @Override
+    protected void escaped() {
+        if (ticks - escapedAt < 20) hintUntil = ticks + HINT_TICKS;
+        escapedAt = ticks;
+    }
+
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {} // The world stays in view.
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         super.render(g, mouseX, mouseY, partial);
-        if (ticks > HINT_TICKS && canType()) return; // By then the player knows.
+        if (ticks > hintUntil && canType()) return; // By then the player knows.
         final int w = font.width(hint());
         g.fill(width / 2 - w / 2 - 4, height - 16, width / 2 + w / 2 + 4, height - 3, 0x90000000);
         g.drawCenteredString(font, hint(), width / 2, height - 13, 0xFFD8D8D8);

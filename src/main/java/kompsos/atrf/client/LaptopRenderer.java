@@ -84,13 +84,15 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         Hands.one(laptop, stack, new Vec3(9, half, 2), new Vec3(0, 0, -1), 1, Hands.visit(laptop.flipTicks + partial, 3, LaptopBlockEntity.FLIP_TICKS, 4), 0, buffers, light);
         stack.pushPose();
         stack.translate(0, LaptopBlock.BASE, LaptopBlock.HINGE_Z);
-        stack.mulPose(Axis.XP.rotationDegrees((float) LaptopBlock.ANGLE * DeskRenderer.swing((laptop.screenTicks + partial) / FOLD_TICKS, up)));
+        final float open = DeskRenderer.swing((laptop.screenTicks + partial) / FOLD_TICKS, up);
+        stack.mulPose(Axis.XP.rotationDegrees((float) LaptopBlock.ANGLE * open));
         stack.pushPose();
         stack.translate(0, -LaptopBlock.BASE, -LaptopBlock.HINGE_Z);
         DeskRenderer.model(models.screen, stack, buffers, light);
         stack.popPose();
         picture(laptop, partial, stack.last(), buffers);
-        Hands.one(laptop, stack, new Vec3(8, TOP + 1, 0), top, 1, Hands.lid(laptop.screenTicks + partial, FOLD_TICKS, up), 0, buffers, light);
+        // The hand holds the free edge of the screen, and slides on top of it on the way down.
+        Hands.one(laptop, stack, new Vec3(8, Mth.lerp(open, 1.6, 0.5), Mth.lerp(open, 1.2, -0.8) - LaptopBlock.SCREEN), new Vec3(0, 1 - open, -open), 1, Hands.lid(laptop.screenTicks + partial, FOLD_TICKS, up), 0, buffers, light);
         stack.popPose();
 
         DeskRenderer.disc(laptop, new Vec3(2.5, 0.9, 8.2), new Vec3(-1, 0, 0), partial, stack, buffers, light);

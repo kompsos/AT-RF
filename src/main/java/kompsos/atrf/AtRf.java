@@ -110,6 +110,8 @@ public final class AtRf {
     public static final DeferredItem<BlockItem> JACK_ITEM = ITEMS.registerSimpleBlockItem(JACK);
     public static final DeferredItem<Item> SCREWDRIVER = ITEMS.registerSimpleItem("screwdriver", new Item.Properties().stacksTo(1));
     /** Only stands in the creative tab, see {@link BrandShelf}. */
+    /** Only the picture on the creative tab. */
+    public static final DeferredItem<Item> LOGO = ITEMS.registerSimpleItem("logo", new Item.Properties());
     public static final DeferredItem<Item> BRAND_BANNER = ITEMS.registerSimpleItem("brand_banner", BrandShelf.properties());
     public static final Map<Part, DeferredItem<PartItem>> PARTS = new EnumMap<>(Part.class);
 
@@ -152,7 +154,7 @@ public final class AtRf {
         BLOCKS.addAlias(id("dellslate_433d"), id("desk")); // Its name in 0.1.0.
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.atrf"))
-                .icon(() -> COMPUTER_ITEM.get().getDefaultInstance())
+                .icon(() -> LOGO.get().getDefaultInstance())
                 .displayItems((parameters, output) -> {
                     final List<ItemStack> all = new ArrayList<>();
                     CASES.values().forEach(item -> all.add(item.toStack()));

@@ -173,7 +173,7 @@ public final class TestBench {
         final ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         final List<Filterable<Component>> pages = java.util.stream.Stream.of(
                 "AT/RF test bench\n\nIn front of you: a setup in one block, already plugged in.\n\nOn your left: the same pieces in blocks of their own, not plugged in.\n\nOn your right: a computer to open, two barrels of parts and an empty case.\n\nBehind you: a laptop.",
-                "Start it\n\n1. Click the power button on the case.\n\n2. Click the monitor or the keyboard to use it. Esc steps away.\n\n3. Sneak and click for the close-up screen.\n\nThe prompt takes about 20 seconds.",
+                "Start it\n\n1. Click the power button on the case.\n\n2. Click the monitor or the keyboard to use it. Shift+Esc steps away.\n\n3. Sneak and click for the close-up screen.\n\nThe prompt takes about 20 seconds.",
                 "Redstone\n\nWith a serial cable, click the port on the lamp, then the case. That is com1. Do the same for the port on the iron block, which gets com2. Then type:\n\ndriver install lamp\ndriver attach lamp com1\nlamp on",
                 "driver install lever\ndriver attach lever com2\nlever\n\nPull the lever and run lever again.\n\nminestone-help lists the other commands. poweroff shuts down.",
                 "Plug in the setup on your left\n\nDisplay cable: click the monitor, then the case.\n\nPeripheral cable: click the keyboard, then the case. The mouse works the same way.\n\nClick a plugged-in piece with the cable to unplug it.",

@@ -49,7 +49,7 @@ public final class PartItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         final boolean own = part.kind == Part.Kind.POWER && MachineSpec.Model.values().stream().anyMatch(model -> model.preBuilt() && model.brand().equals(part.brand));
-        lines.add(Component.translatable("tooltip.atrf.kind." + (part.fit == Part.Fit.LAPTOP ? "laptop." : "") + part.kind.name().toLowerCase(Locale.ROOT)
+        lines.add(Component.translatable("tooltip.atrf.kind." + (part.fit == Part.Fit.LAPTOP ? "laptop." : "") + (part.kind == Part.Kind.CARD ? "card." + part.role.name() : part.kind.name()).toLowerCase(Locale.ROOT)
                 + (part.fit == Part.Fit.SOCKET_5 ? ".socket_5" : own ? ".own" : part.fit == Part.Fit.SERVER ? ".server" : ""), part.brand).withStyle(ChatFormatting.GRAY));
         if (part.kind == Part.Kind.BOARD && MachineSpec.Model.of(part).preBuilt()) lines.add(Component.translatable("tooltip.atrf.kind.board.own", part.brand).withStyle(ChatFormatting.GRAY));
         if (part.kind == Part.Kind.BATTERY) lines.add(Component.translatable("tooltip.atrf.charge", percent(stack)).withStyle(ChatFormatting.DARK_GREEN));
