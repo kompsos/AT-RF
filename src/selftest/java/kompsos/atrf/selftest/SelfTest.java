@@ -1398,6 +1398,14 @@ public final class SelfTest {
         step("it hears something", () -> use(paddle, new Vec3(10, 2, 10)), () -> ((RadioBlockEntity) gear(scanner)).needle > 5, 40);
         pause(30);
         picture("g4-all");
+        for (int i = 0; i < 2; i++) {
+            view(ROW.getX() + 1 + i * 5, -60.9 + 1, ROW.getZ() + 1.9, 180, 42);
+            step("a dash", () -> {
+                if (GAME.player.getX() < ROW.getX() + 3) use(paddle, new Vec3(10, 2, 10));
+            }, null, 5);
+            picture("g4-front-" + i);
+        }
+        view(ROW.getX() + 3.5, -60, ROW.getZ() + 2.4, 180, 0);
         for (BlockPos at : List.of(cb, scanner, mobile)) {
             step("open it", () -> GearBlock.onOpen.accept(gear(at)), () -> GAME.screen != null, 20);
             pause(10);
