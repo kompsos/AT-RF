@@ -110,7 +110,7 @@ public final class SelfTest {
     }
 
     private static final BlockPos DOOR = new BlockPos(1, -60, 3), PISTON = new BlockPos(-1, -60, 3), STONE = new BlockPos(-4, -60, 3), SENSOR = new BlockPos(4, -60, 3);
-    private static final Vec3 BUTTON = new Vec3(2.5, 1.9, 5), CASE_FRONT = new Vec3(12, 2, 5), CASE_TOP = new Vec3(8, 4, 10),
+    private static final Vec3 BUTTON = new Vec3(2.5, 1.9, 4), CASE_FRONT = new Vec3(10.5, 1, 4), CASE_TOP = new Vec3(8, 4, 10),
             LOW_SCREEN = new Vec3(8, 6.5, 5.5), HIGH_SCREEN = new Vec3(8, 10.5, 5.5), KEYBOARD = new Vec3(9, 1.4, 2), MOUSE = new Vec3(2, 1.1, 2);
 
     private static void plan() {
@@ -198,6 +198,36 @@ public final class SelfTest {
         }
         if ("radiocard".equals(System.getenv("ATRF_ONLY"))) {
             radioCards();
+            return;
+        }
+        if ("cables".equals(System.getenv("ATRF_ONLY"))) { // Only how they look and where they go. Nothing is started.
+            plugSerial("lamp", TestBench.LAMP_PORT, 0);
+            plugSerial("lever", TestBench.LEVER_PORT, 1);
+            view(3.2, -58.4, 3.2, 135, 30);
+            picture("02-cables");
+            step("look at the separate pieces", () -> subject = TestBench.SPREAD_CASE, null, 1);
+            view(1.4, -59.6, -3.2, -90, 22);
+            plugSeparate();
+            emptyHand();
+            view(3.2, -57.9, 0.6, -140, 35);
+            picture("22-separate-cables");
+            view(6.6, -58, -5.6, 40, 30);
+            picture("22b-separate-back");
+            networkCables();
+            clearWays();
+            step("fly through everything", () -> server(level -> level.players().getFirst().setGameMode(net.minecraft.world.level.GameType.SPECTATOR)), () -> GAME.player.isSpectator(), 40);
+            close("d0-back", 0.75, -58.3, 1.8, 0.45, -58.85, 0.9);
+            close("d1-hub", 1.7, -58.5, 1.3, 1.4, -59, 0.6);
+            close("d2-port", 1.4, -58.3, 1.4, 2, -58.6, 0.5);
+            close("d3-server", 5.9, -58.8, 2.7, 5.5, -59.4, 1.9);
+            close("d4-antenna", 1.9, -58.2, -4.6, 1.4, -58.9, -4.5);
+            close("d5-radio", 4.2, -57.9, -10.8, 4.6, -58.7, -9.5);
+            step("a wall behind the computers", () -> server(level -> {
+                for (BlockPos pos : new BlockPos[]{TestBench.COMPUTER, TestBench.SPREAD_CASE, TestBench.HUB}) level.setBlockAndUpdate(pos.relative(level.getBlockState(pos).getValue(DeskBlock.FACING).getOpposite()), net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState());
+            }), null, 30);
+            clearWays();
+            close("d6-wall", 0.9, -57.9, 2.3, 0.6, -58.9, 0.9);
+            close("d7-wall-side", -0.8, -58.2, 0.6, 0.3, -58.8, 0.95);
             return;
         }
         if ("network".equals(System.getenv("ATRF_ONLY"))) {
@@ -373,6 +403,46 @@ public final class SelfTest {
         picture("51-old-files");
     }
 
+    /** A picture from close by, from one point to another. */
+    private static void close(String name, double x, double y, double z, double atX, double atY, double atZ) {
+        final double dx = atX - x, dy = atY - y, dz = atZ - z;
+        view(x, y - 1.62, z, (float) Math.toDegrees(Math.atan2(-dx, dz)), (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+        step("without the rest", () -> GAME.options.hideGui = true, null, 3);
+        picture(name);
+        step("and back", () -> GAME.options.hideGui = false, null, 1);
+    }
+
+    private static void plugSeparate() {
+        plug("monitor", AtRf.DISPLAY_CABLE.get(), TestBench.SPREAD_MONITOR, LOW_SCREEN, TestBench.SPREAD_CASE, CASE_FRONT,
+                () -> TestBench.SPREAD_MONITOR.equals(computer().cable(DeskBlockEntity.DISPLAY)));
+        plug("keyboard", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_KEYBOARD, KEYBOARD, TestBench.SPREAD_CASE, CASE_FRONT,
+                () -> TestBench.SPREAD_KEYBOARD.equals(computer().cable(DeskBlockEntity.KEYBOARD)));
+        plug("mouse", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_CASE, CASE_FRONT, TestBench.SPREAD_MOUSE, MOUSE,
+                () -> TestBench.SPREAD_MOUSE.equals(computer().cable(DeskBlockEntity.MOUSE)));
+    }
+
+    /** No cable may go through a block. */
+    private static void clearWays() {
+        step("every cable goes around the blocks", () -> {}, () -> {
+            int count = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(TestBench.COMPUTER.offset(-12, -2, -12), TestBench.COMPUTER.offset(12, 6, 12))) {
+                if (!(GAME.level.getBlockEntity(pos) instanceof CabledBlockEntity from)) continue;
+                for (int i = 0; i < from.sockets(); i++) {
+                    final CableRoute.Plug end = from.owns(i) ? from.farEnd(i) : null;
+                    if (end == null) continue;
+                    count++;
+                    final var path = new kompsos.atrf.block.CablePath(GAME.level, it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET);
+                    final var route = from.route(i);
+                    final long start = System.nanoTime();
+                    final boolean clear = path.find(from.plug(i), 0.05, end, 0.05, route == null ? java.util.List.of() : route.points()).clear();
+                    com.mojang.logging.LogUtils.getLogger().info("[cables] {} socket {} to {}: {} in {} ms", pos.toShortString(), i, from.cable(i).toShortString(), clear ? "clear" : "BLOCKED", (System.nanoTime() - start) / 1_000_000);
+                    if (!clear) return false;
+                }
+            }
+            return count > 0;
+        }, 5);
+    }
+
     /** Monitor, keyboard, mouse and computer in spaces of their own. */
     private static void separatePieces() {
         step("look at the separate pieces", () -> subject = TestBench.SPREAD_CASE, null, 1);
@@ -383,12 +453,7 @@ public final class SelfTest {
         step("nothing opens", () -> {}, () -> GAME.screen == null, 2);
         plug("wrong cable", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_MONITOR, LOW_SCREEN, TestBench.SPREAD_CASE, CASE_FRONT, null);
         step("is refused", () -> {}, () -> computer().cable(DeskBlockEntity.DISPLAY) == null, 5);
-        plug("monitor", AtRf.DISPLAY_CABLE.get(), TestBench.SPREAD_MONITOR, LOW_SCREEN, TestBench.SPREAD_CASE, CASE_FRONT,
-                () -> TestBench.SPREAD_MONITOR.equals(computer().cable(DeskBlockEntity.DISPLAY)));
-        plug("keyboard", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_KEYBOARD, KEYBOARD, TestBench.SPREAD_CASE, CASE_FRONT,
-                () -> TestBench.SPREAD_KEYBOARD.equals(computer().cable(DeskBlockEntity.KEYBOARD)));
-        plug("mouse", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_CASE, CASE_FRONT, TestBench.SPREAD_MOUSE, MOUSE,
-                () -> TestBench.SPREAD_MOUSE.equals(computer().cable(DeskBlockEntity.MOUSE)));
+        plugSeparate();
         emptyHand();
         step("start the separate computer", () -> use(TestBench.SPREAD_CASE, BUTTON),
                 () -> GAME.level.getBlockEntity(TestBench.SPREAD_MONITOR) instanceof DeskBlockEntity monitor && monitor.lit, 60);
@@ -563,7 +628,7 @@ public final class SelfTest {
     /** Builds a computer from an empty case, installs the system from the disc, and looks at the other new computers. */
     private static void custom() {
         final BlockPos at = TestBench.CUSTOM, screen = at.south(), blockway = new BlockPos(2, -60, -2), compick = new BlockPos(-2, -60, -2);
-        final Vec3 drive = Chassis.CHESTEC_PALLET.disc.getCenter().with(Direction.Axis.Z, 5), button = Chassis.CHESTEC_PALLET.button.getCenter().with(Direction.Axis.Z, 5);
+        final Vec3 drive = Chassis.CHESTEC_PALLET.disc.getCenter().with(Direction.Axis.Z, 4), button = Chassis.CHESTEC_PALLET.button.getCenter().with(Direction.Axis.Z, 4);
         step("go to the empty case", () -> subject = at, null, 1);
         view(-3.6, -59.9, 2.6, 144, 38);
         picture("80-empty-case");
@@ -608,8 +673,8 @@ public final class SelfTest {
         place("the monitor", new ItemStack(AtRf.MONITOR_ITEM.get()), screen);
         hold(new ItemStack(AtRf.KEYBOARD_ITEM.get()));
         step("a keyboard does fit", () -> use(at, new Vec3(3, 14, 10)), () -> computer().has(Piece.KEYBOARD), 40);
-        plug("monitor of the tower", AtRf.DISPLAY_CABLE.get(), screen, new Vec3(8, 6, 8), at, new Vec3(3, 3, 5), () -> screen.equals(computer().cable(ComputerBlockEntity.DISPLAY)));
-        plug("keyboard of the tower", AtRf.PERIPHERAL_CABLE.get(), at, KEYBOARD, at, new Vec3(3, 3, 5), () -> at.equals(computer().cable(ComputerBlockEntity.KEYBOARD)));
+        plug("monitor of the tower", AtRf.DISPLAY_CABLE.get(), screen, new Vec3(8, 6, 8), at, new Vec3(3, 3, 4), () -> screen.equals(computer().cable(ComputerBlockEntity.DISPLAY)));
+        plug("keyboard of the tower", AtRf.PERIPHERAL_CABLE.get(), at, KEYBOARD, at, new Vec3(3, 3, 4), () -> at.equals(computer().cable(ComputerBlockEntity.KEYBOARD)));
         emptyHand();
         step("start it without a system", () -> use(at, button), () -> text().contains("No system found") && text().contains("Pentablock 133"), 400);
         picture("84-no-system");
@@ -657,7 +722,7 @@ public final class SelfTest {
         }, () -> text().contains("Compick ROM"), 200);
         step("start the Blockway", () -> {
             subject = blockway;
-            use(blockway, Chassis.BLOCKWAY_P5.button.getCenter().with(Direction.Axis.Z, 5));
+            use(blockway, Chassis.BLOCKWAY_P5.button.getCenter().with(Direction.Axis.Z, 4));
         }, () -> text().contains("Blockway BIOS"), 200);
         pause(40);
         picture("89e-others");
@@ -694,7 +759,7 @@ public final class SelfTest {
     /** Starts a server, swaps its disks from the front, and looks inside. */
     private static void servers() {
         final BlockPos at = TestBench.SERVER, sunflower = new BlockPos(2, -60, -2);
-        final Vec3 button = Chassis.NETHERSERVER_LC.button.getCenter().with(Direction.Axis.Z, 5);
+        final Vec3 button = Chassis.NETHERSERVER_LC.button.getCenter().with(Direction.Axis.Z, 4);
         step("go to the server", () -> subject = at, null, 1);
         view(2.6, -60, 1.4, -84, 28);
         emptyHand();
@@ -743,7 +808,7 @@ public final class SelfTest {
         emptyHand();
         step("start the Sunflower", () -> {
             subject = sunflower;
-            use(sunflower, Chassis.ULTRA_PETAL.button.getCenter().with(Direction.Axis.Z, 5));
+            use(sunflower, Chassis.ULTRA_PETAL.button.getCenter().with(Direction.Axis.Z, 4));
         }, () -> text().contains("Sunflower OpenBloom"), 200);
         view(1.7, -59.6, -3.6, -24, 35);
         picture("a6-sunflower");
@@ -1153,7 +1218,7 @@ public final class SelfTest {
 
     private static CableRoute route(BlockPos pos, int cable) {
         final CableRoute route = cabled(pos).route(cable);
-        return route == null ? CableRoute.HANGING : route;
+        return route == null ? CableRoute.AUTOMATIC : route;
     }
 
     /** Hub, phone, sound, and cables that find their way or go where the player says. */
@@ -1180,16 +1245,16 @@ public final class SelfTest {
         step("close it", () -> GAME.setScreen(null), null, 5);
     }
 
-    private static void network() {
+    private static void networkCables() {
         final BlockPos hub = TestBench.HUB, server = TestBench.SERVER, one = TestBench.COMPUTER, far = TestBench.SPREAD_CASE;
         step("look at the first computer", () -> subject = one, null, 1);
         view(1.5, -60, -2.6, 0, 20);
         plug("hub", AtRf.NETWORK_CABLE.get(), one, CASE_FRONT, hub, new Vec3(8, 3, 8), () -> hub.equals(computer().cable(ComputerBlockEntity.NETWORK)));
-        plug("server", AtRf.NETWORK_CABLE.get(), hub, new Vec3(8, 3, 8), server, new Vec3(12, 2, 5), () -> hub.equals(cabled(server).cable(ComputerBlockEntity.NETWORK)));
-        step("the cable found a way along the floor", () -> {}, () -> !route(server, ComputerBlockEntity.NETWORK).pins().isEmpty() && !route(server, ComputerBlockEntity.NETWORK).byHand(), 20);
-        plug("a second one to the same hub", AtRf.NETWORK_CABLE.get(), server, new Vec3(12, 2, 5), hub, new Vec3(8, 3, 8), null);
+        plug("server", AtRf.NETWORK_CABLE.get(), hub, new Vec3(8, 3, 8), server, new Vec3(12, 2, 4), () -> hub.equals(cabled(server).cable(ComputerBlockEntity.NETWORK)));
+        step("the cable finds its own way", () -> {}, () -> !route(server, ComputerBlockEntity.NETWORK).byHand(), 20);
+        plug("a second one to the same hub", AtRf.NETWORK_CABLE.get(), server, new Vec3(12, 2, 4), hub, new Vec3(8, 3, 8), null);
         step("pulls the first one out", () -> {}, () -> cabled(server).cable(ComputerBlockEntity.NETWORK) == null && cabled(hub).cable(1) == null, 20);
-        plug("server again", AtRf.NETWORK_CABLE.get(), hub, new Vec3(8, 3, 8), server, new Vec3(12, 2, 5), () -> hub.equals(cabled(server).cable(ComputerBlockEntity.NETWORK)));
+        plug("server again", AtRf.NETWORK_CABLE.get(), hub, new Vec3(8, 3, 8), server, new Vec3(12, 2, 4), () -> hub.equals(cabled(server).cable(ComputerBlockEntity.NETWORK)));
 
         hold(new ItemStack(AtRf.NETWORK_CABLE.get()));
         step("lay cables by hand", () -> GAME.gameMode.useItem(GAME.player, InteractionHand.MAIN_HAND), null, 5);
@@ -1209,7 +1274,7 @@ public final class SelfTest {
 
         plug("phone line", AtRf.PHONE_CABLE.get(), TestBench.JACK, new Vec3(8, 8, 15), far, CASE_FRONT, () -> TestBench.JACK.equals(cabled(far).cable(ComputerBlockEntity.PHONE)));
         view(3, -58.6, 1.6, -90, 40);
-        plug("phone line of the server", AtRf.PHONE_CABLE.get(), server, new Vec3(12, 2, 5), TestBench.SERVER_JACK, new Vec3(8, 8, 15), () -> TestBench.SERVER_JACK.equals(cabled(server).cable(ComputerBlockEntity.PHONE)));
+        plug("phone line of the server", AtRf.PHONE_CABLE.get(), server, new Vec3(12, 2, 4), TestBench.SERVER_JACK, new Vec3(8, 8, 15), () -> TestBench.SERVER_JACK.equals(cabled(server).cable(ComputerBlockEntity.PHONE)));
         emptyHand();
         view(3.4, -57.6, 4.2, 160, 38);
         picture("c1-cables-behind");
@@ -1220,12 +1285,17 @@ public final class SelfTest {
         view(1.4, -58.9, 1.5, 90, 28);
         picture("c4-close");
 
+    }
+
+    private static void network() {
+        networkCables();
+        final BlockPos hub = TestBench.HUB, server = TestBench.SERVER, one = TestBench.COMPUTER, far = TestBench.SPREAD_CASE;
         view(0.5, -60, -2.2, 0, 12);
         step("start the first computer", () -> {
             if (!is(one, DeskBlock.ON)) use(one, BUTTON);
         }, () -> is(one, DeskBlock.ON), 60);
         step("start the server", () -> {
-            if (!is(server, DeskBlock.ON)) use(server, Chassis.NETHERSERVER_LC.button.getCenter().with(Direction.Axis.Z, 5));
+            if (!is(server, DeskBlock.ON)) use(server, Chassis.NETHERSERVER_LC.button.getCenter().with(Direction.Axis.Z, 4));
         }, null, 10);
         prompt("first computer", () -> {}, "minestone:~#", 2000);
         step("start the server for sure", () -> {
@@ -1569,7 +1639,7 @@ public final class SelfTest {
         step("where it all is", SelfTest::look, () -> !folder.isEmpty(), 40);
         step("only numbers in one folder", () -> RESULTS.add(folder), () -> java.util.Arrays.stream(folder.split(" ")).allMatch(f -> f.matches("atrf/media/[0-9a-f-]{36}/(\\d+|list)")), 5);
 
-        step("into the USB socket", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 5)), () -> !computer().part(Slot.USB).isEmpty(), 40);
+        step("into the USB socket", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 4)), () -> !computer().part(Slot.USB).isEmpty(), 40);
         step("a floppy drive", () -> server(level -> {
             level.setBlockAndUpdate(FLOPPY, AtRf.GEAR.get(kompsos.atrf.block.Gear.IOMEGALITH_SLAB).get().defaultBlockState());
             ((ComputerBlockEntity) level.getBlockEntity(TestBench.COMPUTER)).plug(ComputerBlockEntity.USB, FLOPPY);
@@ -1580,7 +1650,7 @@ public final class SelfTest {
         step("its window", () -> GAME.gameMode.useItem(GAME.player, net.minecraft.world.InteractionHand.MAIN_HAND), () -> GAME.screen != null && "[]".equals(onDisc), 40);
         step("a file for it", () -> GAME.screen.onFilesDrop(List.of(files.resolve("hello.txt"))), () -> onDisc.contains("hello.txt"), 100);
         step("close it", () -> GAME.setScreen(null), null, 5);
-        step("in the CD drive", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.disc.getCenter().with(Direction.Axis.Z, 5)), () -> !computer().part(((DeskBlockEntity) computer()).discSlot()).isEmpty(), 40);
+        step("in the CD drive", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.disc.getCenter().with(Direction.Axis.Z, 4)), () -> !computer().part(((DeskBlockEntity) computer()).discSlot()).isEmpty(), 40);
         emptyHand();
         picture("d2-drives");
         view(2.6, -58.9, -1.2, 25, 35);
@@ -1603,7 +1673,7 @@ public final class SelfTest {
             upload(look, 0, "", 0, new byte[0]);
         }, () -> onDisc.contains("copy.txt"), 40);
         emptyHand();
-        step("the USB drive comes out while it runs", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 5)), () -> computer().part(Slot.USB).isEmpty(), 40);
+        step("the USB drive comes out while it runs", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 4)), () -> computer().part(Slot.USB).isEmpty(), 40);
         laptopDisc();
     }
 

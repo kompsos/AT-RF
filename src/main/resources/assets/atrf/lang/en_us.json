@@ -213,6 +213,7 @@
   "message.atrf.cable.no_pins": "There are no pins to take away",
   "message.atrf.cable.pinned": "Pin %s. Sneak and click to take the last one away",
   "message.atrf.cable.pin_gone": "%s pins left",
+  "message.atrf.cable.no_way": "There is no way for the cable. Leave a small gap between the blocks",
   "message.atrf.cable.too_long": "The cable isn't long enough for that way",
   "message.atrf.case.unplug_card": "Unplug the cable of this card first",
   "block.atrf.hollowcrafters_s38": "Hollowcrafters S-38 receiver",

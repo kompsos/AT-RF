@@ -211,6 +211,10 @@ public final class CableItem extends Item {
             if (holder.socketTo(kind, to.at.pos()) >= 0) return say(player, "already");
         }
         holder.plug(port, to.at.pos(), route);
+        if (!holder.fits(port)) {
+            holder.take(port);
+            return say(player, "no_way");
+        }
         forget(stack);
         stack.consume(1, player);
         click(level, pos);

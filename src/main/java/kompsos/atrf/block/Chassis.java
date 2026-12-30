@@ -38,6 +38,12 @@ public enum Chassis implements StringRepresentable {
 
     private enum Shape {FLAT, TOWER, SERVER}
 
+    /** How much room there is behind a case for its cables, so that it can stand against a wall. Inside a case everything is measured as if it reached the edge of the block. */
+    public static final double BEHIND = 1;
+
+    /** A case that lies flat, in its own units. */
+    static final AABB FLAT = new AABB(1, 0, 5, 15, 4, 16);
+
     /** How far a server lifts the part of the case with the board in it, to make room for the drive bays. */
     public static final double LIFT = 10;
 
@@ -59,16 +65,16 @@ public enum Chassis implements StringRepresentable {
         this.factory = factory;
         slots = Slot.DESKTOP.stream().filter(slot -> server ? slot != Slot.DISK1 && slot != Slot.DISK2 : !slot.bay()).toList();
         if (tower) {
-            box = new AABB(1, 0, 5, 5, 14, 16);
-            button = new AABB(2.1, 7, 4.5, 3.9, 8.6, 5.1);
-            disc = new AABB(1.2, 11, 4.7, 4.8, 12.5, 5.1);
-            usb = new AABB(2.3, 4.9, 4.8, 3.4, 5.4, 5.1);
+            box = new AABB(1, 0, 4, 5, 14, 15);
+            button = new AABB(2.1, 7, 3.5, 3.9, 8.6, 4.1);
+            disc = new AABB(1.2, 11, 3.7, 4.8, 12.5, 4.1);
+            usb = new AABB(2.3, 4.9, 3.8, 3.4, 5.4, 4.1);
         } else {
             final double lift = server ? LIFT : 0;
-            box = new AABB(1, 0, 5, 15, 4 + lift, 16);
-            button = new AABB(1.7, 1.1, 4.5, 3.3, 2.7, 5.1).move(0, lift, 0);
-            disc = new AABB(5.9, 2.05, 4.7, 9.7, 3.45, 5.1).move(0, lift, 0);
-            usb = new AABB(12.6, 0.45, 4.8, 13.7, 0.95, 5.1).move(0, lift, 0);
+            box = new AABB(1, 0, 4, 15, 4 + lift, 15);
+            button = new AABB(1.7, 1.1, 3.5, 3.3, 2.7, 4.1).move(0, lift, 0);
+            disc = new AABB(5.9, 2.05, 3.7, 9.7, 3.45, 4.1).move(0, lift, 0);
+            usb = new AABB(12.6, 1.45, 3.8, 13.7, 1.95, 4.1).move(0, lift, 0);
         }
     }
 
@@ -89,12 +95,12 @@ public enum Chassis implements StringRepresentable {
 
     /** From the units of the block to those of a case that lies flat. */
     public Vec3 toCase(Vec3 p) {
-        return tower ? new Vec3(15 - p.y, p.x - 1, p.z) : server ? p.subtract(0, LIFT, 0) : p;
+        return tower ? new Vec3(15 - p.y, p.x - 1, p.z + BEHIND) : p.add(0, server ? -LIFT : 0, BEHIND);
     }
 
     /** The other way around. */
     public Vec3 fromCase(Vec3 p) {
-        return tower ? new Vec3(p.y + 1, 15 - p.x, p.z) : server ? p.add(0, LIFT, 0) : p;
+        return tower ? new Vec3(p.y + 1, 15 - p.x, p.z - BEHIND) : p.add(0, server ? LIFT : 0, -BEHIND);
     }
 
     public AABB fromCase(AABB box) {

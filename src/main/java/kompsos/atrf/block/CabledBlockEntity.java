@@ -112,11 +112,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
     public final void plug(int cable, BlockPos other, CableRoute route) {
         cables[cable] = other.immutable();
         attach(cable, other);
-        if (route == null) {
-            final CableRoute.Plug end = farEnd(cable);
-            route = end == null ? CableRoute.HANGING : CableRoute.find(level, plug(cable), end, cable);
-        }
-        routes[cable] = route;
+        routes[cable] = route == null ? CableRoute.AUTOMATIC : route;
         changed();
     }
 
@@ -144,14 +140,25 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** Pulls a cable out. It drops here. */
     void unplug(int cable) {
+        if (take(cable)) Block.popResource(level, worldPosition, new ItemStack(kindOf(cable).item()));
+    }
+
+    /** Takes a cable away. Returns whether there was one. */
+    final boolean take(int cable) {
         final BlockPos at = cables[cable];
-        if (at == null) return;
-        final boolean near = level.isLoaded(at), drop = owns(cable) || near && peer(cable, at) != null && peer(cable, at).socketTo(kindOf(cable), worldPosition) >= 0;
+        if (at == null) return false;
+        final boolean near = level.isLoaded(at), whole = owns(cable) || near && peer(cable, at) != null && peer(cable, at).socketTo(kindOf(cable), worldPosition) >= 0;
         cables[cable] = null;
         routes[cable] = null;
         if (near) detach(cable, at);
-        if (drop) Block.popResource(level, worldPosition, new ItemStack(kindOf(cable).item()));
         changed();
+        return whole;
+    }
+
+    /** Whether there is any way for a cable that was just plugged in. */
+    final boolean fits(int cable) {
+        final CableRoute.Plug end = farEnd(cable);
+        return end == null || new CablePath(level, it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET).find(plug(cable), 0, end, 0, routes[cable] == null ? List.of() : routes[cable].points()).clear();
     }
 
     final void unplugComputer() {
@@ -163,7 +170,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
         return peer(cable, other) != null && peer(cable, other).socketTo(kindOf(cable), worldPosition) >= 0;
     }
 
-    /** Drops cables whose other end is gone, and lays the others again when something is in their way. */
+    /** Drops cables whose other end is gone, and pins that have nothing to hold on to. */
     final void checkCables() {
         final boolean look = (level.getGameTime() + worldPosition.hashCode()) % CHECK == 0;
         for (int i = 0; i < cables.length; i++) {
@@ -171,9 +178,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
             if (at == null || !level.isLoaded(at)) continue;
             if (!connected(i, at)) unplug(i);
             else if (look && owns(i)) {
-                final CableRoute.Plug end = farEnd(i);
-                if (end == null) continue;
-                final CableRoute route = routes[i] == null ? CableRoute.find(level, plug(i), end, i) : routes[i].check(level, plug(i), end, i);
+                final CableRoute route = routes[i] == null ? CableRoute.AUTOMATIC : routes[i].check(level);
                 if (route.equals(routes[i])) continue;
                 routes[i] = route;
                 changed();
@@ -266,7 +271,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
             final BlockPos before = cables[i];
             final CableRoute old = routes[i];
             cables[i] = at;
-            routes[i] = tag.contains("route" + (i + 1)) ? CableRoute.CODEC.parse(NbtOps.INSTANCE, tag.get("route" + (i + 1))).result().orElse(CableRoute.HANGING) : null;
+            routes[i] = tag.contains("route" + (i + 1)) ? CableRoute.CODEC.parse(NbtOps.INSTANCE, tag.get("route" + (i + 1))).result().orElse(CableRoute.AUTOMATIC) : null;
             if (!Objects.equals(before, at) || !Objects.equals(old, routes[i])) shapes[i] = null;
         }
         loaded = true;

@@ -42,11 +42,18 @@ final class Shapes3d {
         box(pose, out, p, rgb, light);
     }
 
-    /** One corner of a round shape, lit as if the surface were smooth there. */
-    static void vertex(PoseStack.Pose pose, VertexConsumer out, Vec3 middle, Vec3 outwards, int rgb, int light) {
-        final Vec3 n = outwards.normalize();
-        out.addVertex(pose, (float) (middle.x + outwards.x), (float) (middle.y + outwards.y), (float) (middle.z + outwards.z)).setColor(0xFF000000 | rgb).setUv(0.5F, 0.5F)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
+    /** The same with a height and a width of its own. The side is one step along its width. */
+    static void bar(PoseStack.Pose pose, VertexConsumer out, Vec3 a, Vec3 b, Vec3 side, double wide, double high, int rgb, int light) {
+        final Vec3 up = b.subtract(a).normalize().cross(side).scale(high), across = side.scale(wide);
+        final Vector3f[] p = new Vector3f[8];
+        for (int i = 0; i < 8; i++) p[i] = ((i & 4) == 0 ? a : b).add(across.scale((i & 1) == 0 ? -1 : 1)).add(up.scale((i & 2) == 0 ? -1 : 1)).toVector3f();
+        box(pose, out, p, rgb, light);
+    }
+
+    /** One corner of a flat side. */
+    static void flat(PoseStack.Pose pose, VertexConsumer out, Vec3 at, Vec3 normal, int rgb, int light) {
+        out.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setColor(0xFF000000 | rgb).setUv(0.5F, 0.5F)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z);
     }
 
     private static void quad(PoseStack.Pose pose, VertexConsumer out, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int rgb, int light) {

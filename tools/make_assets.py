@@ -177,6 +177,7 @@ def big(scale):
 
 
 INSIDE = (154, 157, 163)
+BEHIND = (0, 0, -1)  # Room for the cables behind a case, see Chassis.BEHIND
 HELD = {"thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375] * 3},
         "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.4] * 3},
         "firstperson_lefthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [0.4] * 3},
@@ -245,8 +246,8 @@ def flat_case():
     def front(f):
         f.rect(16, 1, 17, -1, tint(CASE, -36)); f.rect(17, 1, 18, -1, tint(CASE, 14))
         f.rect(40, 1, 41, -1, tint(CASE, -36)); f.rect(41, 1, 42, -1, tint(CASE, 14))
-        f.rect(2, 2, 13, 7, BLUE); f.rect(2, 6, 13, 7, tint(BLUE, -30))
-        for x in (3, 5, 8, 10): f.rect(x, 3, x + 2, 5, (226, 232, 240))
+        f.rect(2, 1, 13, 6, BLUE); f.rect(2, 5, 13, 6, tint(BLUE, -30))
+        for x in (3, 5, 8, 10): f.rect(x, 2, x + 2, 4, (226, 232, 240))
         # The USB socket is under the badge. See Chassis.usb.
         recess(f, 46, 2, 54, 10, CASE)
 
@@ -260,7 +261,7 @@ def flat_case():
     a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], INSIDE, skip=("north", "south", "east", "west"))
     cables_inside(a.box)
     a.save_texture()
-    a.model("block/dellslate_433d_case")
+    a.model("block/dellslate_433d_case", BEHIND)
     lid("dellslate_433d", CASE, lambda f: slits(f, 6, 30, 22, 38, CASE))
     live_item("dellslate_433d", "atrf:block/dellslate_433d", {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3})
 
@@ -314,7 +315,7 @@ def tower_case(name, color, front, lid_paint=None, side_paint=None, plate=None):
     a.box([1, 0.5, 5.5], [1.5, 13.5, 15.5], color, paint={"east": hollow, **({"west": side_paint} if side_paint else {})}, skip=("north", "south", "up", "down"))
     cables_inside(lambda p, q, c, skip, paint=None: box(p, q, c, skip=("west",), **({"paint": {"east": lambda f: [f.rect(x, 0, x + 1, f.h, (170, 172, 180)) for x in range(0, f.w, 2)]}} if paint else {})))
     a.save_texture()
-    a.model(f"block/{name}_case")
+    a.model(f"block/{name}_case", BEHIND)
     lid(name, color, lid_paint)
     live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [3, 0.5, 0], "scale": [0.72] * 3})
 
@@ -365,7 +366,7 @@ def server_case(name, color, grille, badge):
     for z in (5.8, 8.2): a.box([11, 10.5, z], [14, 12.8, z + 1], (58, 60, 66), paint={"north": fan, "south": fan}, skip=("down",))
     for i, c in enumerate(((240, 180, 41), (184, 58, 46), (36, 36, 40), (240, 180, 41))): a.box([10.1, 10.5, 11.3 + i * 0.35], [10.5, 11.3, 11.55 + i * 0.35], c, skip=("down",))
     a.save_texture()
-    a.model(f"block/{name}_case")
+    a.model(f"block/{name}_case", BEHIND)
     lid(name, color)
     live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [0, 0.3, 0], "scale": [0.6] * 3})
 

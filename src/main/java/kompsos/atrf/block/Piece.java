@@ -14,7 +14,7 @@ import java.util.function.Supplier;
 
 /** The separate things that can stand in one block space. Boxes are in sixteenths, with the front to the north. */
 public enum Piece {
-    CASE(new AABB(1, 0, 5, 15, 4, 16), () -> AtRf.COMPUTER_ITEM.get()),
+    CASE(new AABB(1, 0, 4, 15, 4, 15), () -> AtRf.COMPUTER_ITEM.get()),
     MONITOR(new AABB(2, 0, 5.4, 14, 12, 15), () -> AtRf.MONITOR_ITEM.get()),
     KEYBOARD(new AABB(4.5, 0, 0.2, 15, 1.4, 4), () -> AtRf.KEYBOARD_ITEM.get()),
     MOUSE(new AABB(1.2, 0, 1, 3.2, 1.1, 3.8), () -> AtRf.MOUSE_ITEM.get());

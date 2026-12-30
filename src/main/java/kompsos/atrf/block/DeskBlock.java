@@ -124,7 +124,7 @@ public final class DeskBlock extends BaseEntityBlock {
                 continue;
             }
             // An open case is hollow, so that players can reach the parts.
-            final AABB box = Chassis.DELLSLATE_433D.box;
+            final AABB box = Chassis.FLAT;
             final List<AABB> inside = new ArrayList<>();
             inside.add(new AABB(box.minX, 0, box.minZ, box.maxX, 0.9, box.maxZ));
             inside.add(new AABB(box.minX, 0, box.minZ, box.maxX, 4, box.minZ + 0.5));

@@ -74,7 +74,12 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
 
         stack.pushPose();
         toModel(stack, facing);
-        if (Piece.CASE.in(state)) computer(desk, state, partial, stack, buffers, Math.max(light, frontLight), frontLight);
+        if (Piece.CASE.in(state)) {
+            stack.pushPose();
+            stack.translate(0, 0, -Chassis.BEHIND); // The numbers in there are those inside a case.
+            computer(desk, state, partial, stack, buffers, Math.max(light, frontLight), frontLight);
+            stack.popPose();
+        }
         if (Piece.KEYBOARD.in(state)) Hands.typing(desk, stack, 14.4F, 5.1F, 0.9F, 3.3F, 1.4F, partial, buffers, light);
         if (Piece.MOUSE.in(state)) Hands.mouse(desk, stack, new Vec3(2.2, 1.1, 2.4), partial, buffers, light);
         if (Piece.MONITOR.in(state)) {
@@ -128,7 +133,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final float lift = kind.server ? (float) Chassis.LIFT : 0;
         light(stack.last(), solid, kind.tower ? 3.3F : 4.1F, kind.tower ? 6 : 2.3F + lift, on, 0x9DFF5A, 0x24401A, frontLight);
         light(stack.last(), solid, kind.tower ? 2.1F : 4.1F, kind.tower ? 6 : 1.1F + lift, on && desk.screen.diskBusy, 0xFFB52E, 0x4A3410, frontLight);
-        socket(stack.last(), solid, kind.usb, frontLight);
+        socket(stack.last(), solid, kind.usb.move(0, 0, Chassis.BEHIND), frontLight);
         disc(desk, desk.discSlot(), kind.disc.getCenter().with(Direction.Axis.Z, 6.2), OUT, partial, stack, buffers, frontLight);
         disc(desk, desk.usbSlot(), kind.usb.getCenter().with(Direction.Axis.Z, 3.7), OUT, partial, stack, buffers, frontLight);
 

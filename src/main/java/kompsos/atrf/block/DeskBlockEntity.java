@@ -125,12 +125,12 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
 
     @Override
     public double front() {
-        return 5;
+        return 4;
     }
 
     @Override
     public double back() {
-        return 16;
+        return 15;
     }
 
     public int turn() {
