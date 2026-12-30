@@ -60,6 +60,8 @@ final class CaseHints {
         final AABB box = piece.box(state);
         if (piece == Piece.MONITOR && desk.turn() != 0) return new Aim(state, box, null, desk);
         if (piece == Piece.CASE && kind.disc.inflate(0.3).contains(point)) return drive(desk, state, kind.disc);
+        final Slot bay = piece == Piece.CASE ? Slot.bayAt(desk.slots(), inCase) : null;
+        if (bay != null) return new Aim(state, kind.fromCase(bay.box.setMaxZ(bay.box.minZ + 0.4)), name(desk, bay));
         if (piece != Piece.CASE || Piece.MONITOR.in(state)) return new Aim(state, box, (Component) null);
         if (state.getValue(DeskBlock.OPEN)) {
             final Slot slot = DeskBlock.aimedPart(desk, inCase);

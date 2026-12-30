@@ -4,9 +4,12 @@ import com.mojang.blaze3d.platform.InputConstants;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.net.KeysPayload;
+import kompsos.atrf.net.MousePayload;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
@@ -32,7 +35,97 @@ public abstract class KeyboardScreen extends Screen {
     @Override
     public void tick() {
         if (computer.isRemoved() || seat.isRemoved() || !minecraft.player.canInteractWithBlock(seat.getBlockPos(), 2)) onClose();
+        if (computer.screen.ownPointer != sent) sendMouse(0);
     }
+
+    // ------------------------------------------------------------------ mouse
+
+    private int buttons, sent = -1;
+    /** The real cursor is left alone after {@link #press}. */
+    private boolean scripted;
+
+    /** Where a point of the window, in its own pixels, is on the picture. From 0 to 1, or null when it isn't in sight. */
+    protected abstract double[] onPicture(double x, double y);
+
+    private boolean usesMouse() {
+        return computer.screen.graphics() && computer.mouseAt() != null;
+    }
+
+    /** Moves the pointer on the picture along. Returns false when the cursor is somewhere else. */
+    private boolean point() {
+        if (!usesMouse()) return false;
+        final var mouse = minecraft.mouseHandler;
+        final double toPixels = (double) minecraft.getWindow().getWidth() / minecraft.getWindow().getScreenWidth();
+        return pointAt(onPicture(mouse.xpos() * toPixels, mouse.ypos() * toPixels));
+    }
+
+    private boolean pointAt(double[] at) {
+        if (at == null) return false;
+        final boolean inside = at[0] >= 0 && at[0] < 1 && at[1] >= 0 && at[1] < 1;
+        if (!inside && buttons == 0) return false;
+        final int x = Mth.clamp((int) (at[0] * computer.screen.width), 0, computer.screen.width - 1), y = Mth.clamp((int) (at[1] * computer.screen.height), 0, computer.screen.height - 1);
+        computer.screen.ownPointer = y << 16 | x;
+        return true;
+    }
+
+    private void sendMouse(int wheel) {
+        final BlockPos mouse = computer.mouseAt();
+        final int at = computer.screen.ownPointer;
+        if (mouse == null || at < 0) return;
+        sent = at;
+        PacketDistributor.sendToServer(new MousePayload(mouse, at & 0xFFFF, at >> 16, buttons, wheel));
+    }
+
+    /** Moves the mouse to a dot of the picture and clicks, for checks that have no real mouse. */
+    public void press(int x, int y, boolean down) {
+        scripted = true;
+        computer.screen.ownPointer = y << 16 | x;
+        buttons = down ? 1 : 0;
+        sendMouse(0);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        final boolean over = !scripted && minecraft.isWindowActive() && point();
+        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, over ? GLFW.GLFW_CURSOR_HIDDEN : GLFW.GLFW_CURSOR_NORMAL);
+        super.render(g, mouseX, mouseY, partial);
+    }
+
+    @Override
+    public void removed() {
+        if (buttons != 0) {
+            buttons = 0;
+            sendMouse(0);
+        }
+        computer.screen.ownPointer = -1;
+        GLFW.glfwSetInputMode(minecraft.getWindow().getWindow(), GLFW.GLFW_CURSOR, GLFW.GLFW_CURSOR_NORMAL);
+    }
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (button > 2 || !point()) return super.mouseClicked(x, y, button);
+        buttons |= 1 << button;
+        sendMouse(0);
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        if (button > 2 || (buttons >> button & 1) == 0) return super.mouseReleased(x, y, button);
+        point();
+        buttons &= ~(1 << button);
+        sendMouse(0);
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double sideways, double wheel) {
+        if (!point()) return false;
+        sendMouse(wheel > 0 ? 1 : -1);
+        return true;
+    }
+
+    // ------------------------------------------------------------------ keyboard
 
     protected boolean canType() {
         return computer.getBlockState().getValue(DeskBlock.ON) && computer.keyboardAt() != null;

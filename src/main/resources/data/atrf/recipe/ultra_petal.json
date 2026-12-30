@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "III",
+    "AMA",
+    "IOI"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "M": {
+      "item": "minecraft:comparator"
+    },
+    "O": {
+      "tag": "c:ingots/gold"
+    }
+  },
+  "result": {
+    "id": "atrf:ultra_petal",
+    "count": 1
+  }
+}

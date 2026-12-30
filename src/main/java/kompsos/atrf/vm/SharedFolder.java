@@ -27,13 +27,17 @@ final class SharedFolder extends AbstractVirtIODevice implements Steppable {
     private static final int REQUESTS_PER_STEP = 4;
 
     private final String tag;
+    private final Gpu gpu;
+    private final int hz;
     private final P9Server server;
     private volatile boolean pending;
 
-    SharedFolder(MemoryMap memory, String tag, FileSystem files) {
+    SharedFolder(MemoryMap memory, String tag, FileSystem files, Gpu gpu, int hz) {
         super(memory, VirtIODeviceSpec.builder(VirtIODeviceType.VIRTIO_DEVICE_ID_9P_TRANSPORT)
                 .features(HAS_TAG).queueCount(1).configSpaceSize(2 + tag.length()).build());
         this.tag = tag;
+        this.gpu = gpu;
+        this.hz = hz;
         this.server = new P9Server(files, new FileSystemFileMap());
     }
 
@@ -60,6 +64,10 @@ final class SharedFolder extends AbstractVirtIODevice implements Steppable {
 
     @Override
     public void step(int cycles) {
+        if (gpu != null) {
+            gpu.run(cycles, hz);
+            if (pending && gpu.behind()) return; // Programs wait here while the graphics card is still drawing.
+        }
         if (!pending || (getStatus() & VIRTIO_STATUS_FAILED) != 0) return;
         try {
             for (int i = 0; i < REQUESTS_PER_STEP; i++) {

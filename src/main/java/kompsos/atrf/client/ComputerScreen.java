@@ -91,14 +91,19 @@ public final class ComputerScreen extends KeyboardScreen {
         g.pose().pushPose();
         g.pose().translate(0, H / 2F * (1 - open), 0);
         g.pose().scale(1, open, 1);
-        g.blit(picture.id, 0, 0, 0, 0, W, H, W, H);
+        g.blit(picture.id, 0, 0, W, H, 0, 0, picture.width(), picture.height(), picture.width(), picture.height());
         if (bright < 1) g.fill(0, 0, W, H, (int) (190 * (1 - bright)) << 24);
-        final int cursor = computer.screen.cursor;
+        final int cursor = computer.screen.graphics() ? -1 : computer.screen.cursor;
         if (cursor >= 0 && open == 1 && DeskRenderer.cursorVisible()) {
             final int x = cursor % Terminal.COLS * 8, y = cursor / Terminal.COLS * 16;
             g.fill(x, y + 13, x + 8, y + 15, 0xFF000000 | ScreenPicture.rgb(7, computer.screen.mono));
         }
         g.pose().popPose();
+    }
+
+    @Override
+    protected double[] onPicture(double x, double y) {
+        return new double[]{(x - left) / scale / W, (y - top) / scale / H};
     }
 
     @Override

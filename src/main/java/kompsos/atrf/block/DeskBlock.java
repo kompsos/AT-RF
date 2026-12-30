@@ -132,8 +132,10 @@ public final class DeskBlock extends BaseEntityBlock {
             inside.add(new AABB(box.minX, 0, box.minZ, box.minX + 0.5, 4, box.maxZ));
             inside.add(new AABB(box.maxX - 0.5, 0, box.minZ, box.maxX, 4, box.maxZ));
             inside.add(Chassis.LID);
-            for (Slot slot : Slot.DESKTOP) if (slot.kind != Part.Kind.DISC) inside.add(slot.reach);
-            for (AABB flat : inside) boxes.add(state.getValue(CHASSIS).fromCase(flat));
+            final Chassis kind = state.getValue(CHASSIS);
+            if (kind.server) inside.add(new AABB(box.minX, -Chassis.LIFT, box.minZ, box.maxX, 0.5, box.maxZ));
+            for (Slot slot : kind.slots()) if (slot.kind != Part.Kind.DISC && !slot.bay()) inside.add(slot.reach);
+            for (AABB flat : inside) boxes.add(kind.fromCase(flat));
         }
         VoxelShape shape = Shapes.empty();
         for (AABB box : boxes) shape = Shapes.or(shape, Shapes.create(toWorld(state.getValue(FACING), box)));
@@ -231,7 +233,7 @@ public final class DeskBlock extends BaseEntityBlock {
         if (tool) return useScrewdriver(state, player, desk, inCase);
         if (part.kind == Part.Kind.DISC) return desk.useDrive(stack, player);
 
-        if (!desk.lidOpen()) return say(player, "open_first");
+        if (!desk.lidOpen() && !(part.kind == Part.Kind.DISK && desk.kind().server)) return say(player, "open_first");
         if (state.getValue(ON)) return say(player, "switch_off");
         return fit(desk, stack, part, inCase, player);
     }
@@ -270,7 +272,9 @@ public final class DeskBlock extends BaseEntityBlock {
 
     /** The slot with a part in it that a player points at. In the disk bay the upper disk comes first. */
     public static Slot aimedPart(DeskBlockEntity desk, Vec3 point) {
-        final Slot slot = Slot.at(Slot.DESKTOP, point);
+        final Slot bay = Slot.bayAt(desk.slots(), point), slot = Slot.at(desk.slots(), point);
+        if (bay != null) return bay;
+        if (slot != null && slot.bay()) return null; // Its front is the only way in.
         if (slot == null || slot.kind != Part.Kind.DISK) return slot;
         return desk.part(Slot.DISK2).isEmpty() ? Slot.DISK1 : slot;
     }
@@ -287,7 +291,7 @@ public final class DeskBlock extends BaseEntityBlock {
         if (piece == null) return InteractionResult.PASS;
         if (piece == Piece.CASE && !closeUp) {
             final boolean top = !desk.lidOpen() && !Piece.MONITOR.in(state) && inCase.y > 3.9 && desk.screwsOut();
-            final Slot slot = desk.lidOpen() && !lid ? aimedPart(desk, inCase) : null;
+            final Slot slot = lid ? null : desk.lidOpen() ? aimedPart(desk, inCase) : Slot.bayAt(desk.slots(), inCase);
             if (!lid && slot == null && desk.kind().disc.inflate(0.3).contains(point)) {
                 if (!level.isClientSide) desk.useDrive(ItemStack.EMPTY, player);
                 return done;
@@ -300,7 +304,7 @@ public final class DeskBlock extends BaseEntityBlock {
                 if (!level.isClientSide) desk.moveLid();
                 return done;
             }
-            if (state.getValue(OPEN)) {
+            if (state.getValue(OPEN) || slot != null) {
                 if (!level.isClientSide && slot != null && !desk.part(slot).isEmpty()) takePart(state, player, desk, slot);
                 return done;
             }

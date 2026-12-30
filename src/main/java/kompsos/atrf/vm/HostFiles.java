@@ -27,7 +27,8 @@ import java.util.function.Supplier;
  * reading one asks the mod, writing one tells the mod.
  */
 public final class HostFiles implements FileSystem {
-    private record Entry(Supplier<byte[]> read, Consumer<String> write) {}
+    /** @param size what the file claims to hold, without reading it */
+    private record Entry(Supplier<byte[]> read, Consumer<byte[]> write, java.util.function.IntSupplier size) {}
 
     private final Map<String, Entry> files = new TreeMap<>();
 
@@ -36,12 +37,19 @@ public final class HostFiles implements FileSystem {
     }
 
     public HostFiles add(String path, Supplier<String> read, Consumer<String> write) {
-        files.put(path, new Entry(() -> (read.get() + "\n").getBytes(StandardCharsets.UTF_8), write));
+        final Supplier<byte[]> bytes = () -> (read.get() + "\n").getBytes(StandardCharsets.UTF_8);
+        files.put(path, new Entry(bytes, write == null ? null : data -> write.accept(new String(data, StandardCharsets.UTF_8).trim()), () -> bytes.get().length));
         return this;
     }
 
     public HostFiles bytes(String path, byte[] data) {
-        files.put(path, new Entry(() -> data, null));
+        files.put(path, new Entry(() -> data, null, () -> data.length));
+        return this;
+    }
+
+    /** A stream of bytes. Reading at the start takes what is there. */
+    public HostFiles stream(String path, Supplier<byte[]> take, Consumer<byte[]> write) {
+        files.put(path, new Entry(take, write, () -> 0));
         return this;
     }
 
@@ -91,7 +99,7 @@ public final class HostFiles implements FileSystem {
     @Override
     public BasicFileAttributes getAttributes(Path path) throws IOException {
         final boolean dir = isDirectory(path);
-        final long size = dir ? 0 : entry(path).read.get().length;
+        final long size = dir ? 0 : entry(path).size.getAsInt();
         final FileTime now = FileTime.fromMillis(System.currentTimeMillis());
         return new BasicFileAttributes() {
             public FileTime lastModifiedTime() { return now; }
@@ -175,7 +183,7 @@ public final class HostFiles implements FileSystem {
             if (entry.write == null) throw new IOException();
             final byte[] bytes = new byte[buffer.remaining()];
             buffer.get(bytes);
-            entry.write.accept(new String(bytes, StandardCharsets.UTF_8).trim());
+            entry.write.accept(bytes);
             return bytes.length;
         }
 

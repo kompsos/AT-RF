@@ -19,9 +19,9 @@ public enum Piece {
     KEYBOARD(new AABB(4.5, 0, 0.2, 15, 1.4, 4), () -> AtRf.KEYBOARD_ITEM.get()),
     MOUSE(new AABB(1.2, 0, 1, 3.2, 1.1, 3.8), () -> AtRf.MOUSE_ITEM.get());
 
-    /** The two can share a space. A monitor doesn't fit beside or on top of a tower. */
+    /** The two can share a space. A monitor only fits on a case that lies flat. */
     static boolean together(Piece piece, Chassis chassis, BlockState desk) {
-        return piece != MONITOR && piece != CASE || !(piece == MONITOR ? CASE.in(desk) && desk.getValue(DeskBlock.CHASSIS).tower : MONITOR.in(desk) && chassis.tower);
+        return piece != MONITOR && piece != CASE || !(piece == MONITOR ? CASE.in(desk) && !desk.getValue(DeskBlock.CHASSIS).flat() : MONITOR.in(desk) && !chassis.flat());
     }
 
     /** A monitor stands on top of a computer that shares its space. */

@@ -7,7 +7,8 @@ case "$1" in
 	. /etc/os-release
 	echo "$PRETTY_NAME"
 	echo "name  $(hostname)"
-	echo "type  $(cat /etc/minestone-type)" ;;
+	echo "type  $(cat /etc/minestone-type)"
+	echo "starts to  $(cat /etc/minestone-start 2>/dev/null || echo desktop)" ;;
 name)
 	case "$2" in ""|-*|*-|*[!a-z0-9-]*) fail "use small letters, numbers and -, such as: system name library" ;; esac
 	[ ${#2} -le 20 ] || fail "that name is too long"
@@ -26,6 +27,10 @@ type)
 	esac
 	echo "$2" > /etc/minestone-type
 	echo "This is now a $2 installation." ;;
+start)
+	case "$2" in desktop|text) ;; *) fail "use desktop or text" ;; esac
+	echo "$2" > /etc/minestone-start
+	[ $2 = text ] && echo "This computer starts to the command line from now on." || echo "This computer starts to the desktop from now on, if it has a mouse." ;;
 *)
-	fail "use system, system name NAME or system type TYPE" ;;
+	fail "use system, system name NAME, system type TYPE or system start desktop" ;;
 esac

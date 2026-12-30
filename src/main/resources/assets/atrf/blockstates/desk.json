@@ -132,6 +132,92 @@
     {
       "when": {
         "facing": "north",
+        "case": "true",
+        "chassis": "netherserver_lc"
+      },
+      "apply": {
+        "model": "atrf:block/netherserver_lc_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "chassis": "netherserver_lc"
+      },
+      "apply": {
+        "model": "atrf:block/netherserver_lc_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "chassis": "netherserver_lc"
+      },
+      "apply": {
+        "model": "atrf:block/netherserver_lc_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "chassis": "netherserver_lc"
+      },
+      "apply": {
+        "model": "atrf:block/netherserver_lc_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "case": "true",
+        "chassis": "ultra_petal"
+      },
+      "apply": {
+        "model": "atrf:block/ultra_petal_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "chassis": "ultra_petal"
+      },
+      "apply": {
+        "model": "atrf:block/ultra_petal_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "chassis": "ultra_petal"
+      },
+      "apply": {
+        "model": "atrf:block/ultra_petal_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "chassis": "ultra_petal"
+      },
+      "apply": {
+        "model": "atrf:block/ultra_petal_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
         "keyboard": "true"
       },
       "apply": {

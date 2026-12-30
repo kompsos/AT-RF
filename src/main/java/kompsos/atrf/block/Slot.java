@@ -23,6 +23,8 @@ public enum Slot {
     BOARD(Part.Kind.BOARD, 1.6, 0.5, 5.7, 10.2, 1.3, 15.5, 0),
     /** In the front, not inside. See {@link Chassis#disc}. */
     DISC(Part.Kind.DISC, 0, 0, 0, 0, 0, 0, 0),
+    /** The drive bays of a server, below the rest of its case. Disks stand up in them and slide out of the front. */
+    BAY1(12.35), BAY2(10.25), BAY3(8.15), BAY4(6.05), BAY5(3.95), BAY6(1.85),
 
     // In the bottom of the laptop. The boxes are for a laptop that lies on its closed screen.
     LAPTOP_RAM1(Part.Kind.RAM, 2.8, 1.5, 7.3, 6.4, 1.9, 8.9, 0.2),
@@ -44,9 +46,18 @@ public enum Slot {
     Slot(Part.Kind kind, double x0, double y0, double z0, double x1, double y1, double z1, double grow) {
         this.kind = kind;
         laptop = name().startsWith("LAPTOP");
-        index = laptop ? ordinal() - 13 : ordinal(); // The first thirteen belong to the desktop.
+        index = laptop ? ordinal() - 19 : ordinal(); // The first nineteen belong to desktops and servers.
         box = new AABB(x0, y0, z0, x1, y1, z1);
         reach = box.inflate(grow, 0, kind == Part.Kind.CARD ? 0 : grow);
+    }
+
+    Slot(double x) {
+        this(Part.Kind.DISK, x, -4.7, 4.7, x + 1.8, -0.8, 9.4, 0.1);
+    }
+
+    /** A bay in the front of a server. */
+    public boolean bay() {
+        return name().startsWith("BAY");
     }
 
     private static List<Slot> of(boolean laptop) {
@@ -60,6 +71,12 @@ public enum Slot {
     /** This slot is part of the board. */
     public boolean onBoard() {
         return !laptop && (kind == Part.Kind.CPU || kind == Part.Kind.RAM || kind == Part.Kind.CARD);
+    }
+
+    /** The bay whose front is at a point, or null. */
+    public static Slot bayAt(List<Slot> slots, Vec3 point) {
+        for (Slot slot : slots) if (slot.bay() && point.z < slot.box.minZ + 0.8 && slot.reach.inflate(0.05).contains(point.x, point.y, slot.box.minZ)) return slot;
+        return null;
     }
 
     /** The slot at a point in model units, or null. */

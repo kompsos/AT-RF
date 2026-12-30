@@ -43,6 +43,10 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
                 "Gigablock", "GA-486", "Gigablock AmberBIOS 2.10", 1992, "Gigablock GA-486", 128, 4, false, null, null, false);
         public static final Model MINESTAR_MS5 = new Model(
                 "MineStar", "MS-5 Creeper", "MineStar AmberBIOS 4.51", 1995, "MineStar MS-5 Creeper", 256, 4, false, null, null, false);
+        public static final Model NETHERSERVER_LC = new Model(
+                "Hewlett-Pickaxe", "Netherserver LC", "Hewlett-Pickaxe BIOS D.03.11", 1996, "Hewlett-Pickaxe D5 server board", 512, 4, true, null, null, false);
+        public static final Model ULTRA_PETAL = new Model(
+                "Sunflower", "Ultra Petal 2", "Sunflower OpenBloom 3.5", 1997, "Sunflower U2 server board", 512, 4, true, null, null, false);
         /** A case without a board in it. */
         public static final Model NONE = new Model("", "", "", 0, "", 0, 0, false, null, null, false);
 
@@ -53,12 +57,19 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
                 case BLOCKWAY_B5 -> BLOCKWAY_P5;
                 case GIGABLOCK_GA486 -> GIGABLOCK_GA486;
                 case MINESTAR_MS5 -> MINESTAR_MS5;
+                case PICKAXE_D5 -> NETHERSERVER_LC;
+                case SUNFLOWER_U2 -> ULTRA_PETAL;
                 case null, default -> NONE;
             };
         }
 
         public static List<Model> values() {
-            return List.of(DELLSLATE_433D, TOSHIBAMBOO_425, COMPICK_PRISMARIO, BLOCKWAY_P5, GIGABLOCK_GA486, MINESTAR_MS5);
+            return List.of(DELLSLATE_433D, TOSHIBAMBOO_425, COMPICK_PRISMARIO, BLOCKWAY_P5, GIGABLOCK_GA486, MINESTAR_MS5, NETHERSERVER_LC, ULTRA_PETAL);
+        }
+
+        /** A new one comes with the server installation instead of a workstation. */
+        public boolean server() {
+            return this == NETHERSERVER_LC || this == ULTRA_PETAL;
         }
 
         @Override

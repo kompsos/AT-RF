@@ -1,7 +1,10 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.net.MousePayload;
+import kompsos.atrf.net.PicturePayload;
 import kompsos.atrf.net.ScreenPayload;
+import kompsos.atrf.vm.Gpu;
 import kompsos.atrf.vm.Machine;
 import kompsos.atrf.vm.MachineSpec;
 import kompsos.atrf.vm.Part;
@@ -65,6 +68,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
     Machine machine;
     boolean refit = true;
     private Set<UUID> viewers = new HashSet<>();
+    private int lastPointer = -1;
     long lastDiskAccesses, lidMoved = -LONG_AGO;
     private boolean diskBusy;
 
@@ -84,10 +88,10 @@ public abstract class ComputerBlockEntity extends BlockEntity {
     ComputerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         lit = state.getValue(DeskBlock.LIT);
-        partTicks = longAgo(slots().size());
-        leaving = new ItemStack[slots().size()];
+        partTicks = longAgo(allSlots().size());
+        leaving = new ItemStack[allSlots().size()];
         Arrays.fill(leaving, ItemStack.EMPTY);
-        parts = NonNullList.withSize(slots().size(), ItemStack.EMPTY);
+        parts = NonNullList.withSize(allSlots().size(), ItemStack.EMPTY);
     }
 
     // ---------------------------------------------------------------- what kind of computer this is
@@ -96,6 +100,11 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     /** Where parts go in this computer. */
     public abstract List<Slot> slots();
+
+    /** The slots of every computer that can stand in this block. */
+    List<Slot> allSlots() {
+        return slots();
+    }
 
     /** Whether this piece is here. A laptop counts as a {@link Piece#CASE}. */
     public abstract boolean has(Piece piece);
@@ -117,11 +126,14 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     /** The slot of the disc drive. */
     public final Slot discSlot() {
-        return slots().getLast();
+        return model().portable() ? Slot.LAPTOP_DISC : Slot.DISC;
     }
 
     /** Where the keyboard is, or null when there is none. */
     public abstract BlockPos keyboardAt();
+
+    /** Where the mouse of this computer is, or null when it has none. */
+    public abstract BlockPos mouseAt();
 
     /** Keys pressed on the keyboard in this space. */
     public abstract void typeOnKeyboard(byte[] keys);
@@ -180,7 +192,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         final int look = stack.getOrDefault(AtRf.LOOK, 0);
         final ItemContainerContents inside = stack.get(DataComponents.CONTAINER);
         if (inside != null) {
-            parts = NonNullList.withSize(slots().size(), ItemStack.EMPTY);
+            parts = NonNullList.withSize(allSlots().size(), ItemStack.EMPTY);
             inside.copyInto(parts);
             if (!stack.has(AtRf.LOOK)) upgrade();
         }
@@ -194,7 +206,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         final ItemContainerContents inside = stack.get(DataComponents.CONTAINER);
         parts = factory;
         if (inside != null) {
-            parts = NonNullList.withSize(slots().size(), ItemStack.EMPTY);
+            parts = NonNullList.withSize(allSlots().size(), ItemStack.EMPTY);
             inside.copyInto(parts);
         }
         lidOpen = (look & LID) != 0;
@@ -242,7 +254,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         changed();
     }
 
-    void setPart(Slot slot, ItemStack stack) {
+    public void setPart(Slot slot, ItemStack stack) {
         parts.set(slot.index, stack);
         if (slot != discSlot()) refit = true; // The drive notices a disc by itself, also when the computer is on.
         else if (machine != null) loadDisc();
@@ -277,6 +289,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         final ItemStack stack = part(slot);
         setPart(slot, ItemStack.EMPTY);
         if (stack.has(AtRf.DISK)) Computers.release(this); // The rest is claimed again right away.
+        if (slot.bay()) sound(SoundEvents.IRON_DOOR_OPEN, 0.3F, 2);
         if (slot == discSlot()) sound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 0.3F, 1.8F);
         return stack;
     }
@@ -345,6 +358,9 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
         Terminal.Update update = machine.terminal().poll();
         if (update == null && lightChanged) update = machine.terminal().none();
+        final Gpu.Frame frame = machine.takeFrame();
+        final PicturePayload picture = frame != null || machine.pointer() != lastPointer ? new PicturePayload(pos, machine.pointer(), frame) : null;
+        lastPointer = machine.pointer();
         ScreenPayload changes = null, everything = null;
         final Set<UUID> present = new HashSet<>();
         for (ServerPlayer player : ((ServerLevel) level).getChunkSource().chunkMap.getPlayers(new ChunkPos(pos), false)) {
@@ -353,12 +369,20 @@ public abstract class ComputerBlockEntity extends BlockEntity {
             if (!viewers.contains(player.getUUID())) { // Just arrived, so they need the whole screen.
                 if (everything == null) everything = ScreenPayload.of(pos, machine.terminal().full(), busy);
                 PacketDistributor.sendToPlayer(player, everything);
+                if (machine.graphics()) machine.wantFullFrame();
             } else if (update != null) {
                 if (changes == null) changes = ScreenPayload.of(pos, update, busy);
                 PacketDistributor.sendToPlayer(player, changes);
             }
+            if (picture != null) PacketDistributor.sendToPlayer(player, picture);
         }
         viewers = present;
+    }
+
+    /** The mouse may be plugged into another block than the one that a player clicked. */
+    public void moveMouse(MousePayload p) {
+        final ComputerBlockEntity computer = this instanceof DeskBlockEntity desk ? desk.computerOf(Piece.MOUSE) : this;
+        if (computer != null && computer.machine != null) computer.machine.mouse(p.x(), p.y(), p.buttons(), p.wheel());
     }
 
     private void updatePorts(Level level) {
@@ -579,7 +603,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
             cables[i] = at;
         }
         if (tag.contains("parts")) {
-            parts = NonNullList.withSize(slots().size(), ItemStack.EMPTY);
+            parts = NonNullList.withSize(allSlots().size(), ItemStack.EMPTY);
             for (Tag entry : tag.getList("parts", Tag.TAG_COMPOUND)) {
                 final int slot = ((CompoundTag) entry).getByte("slot");
                 if (slot >= 0 && slot < parts.size()) parts.set(slot, ItemStack.parse(registries, entry).orElse(ItemStack.EMPTY));

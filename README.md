@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.4.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.5.0.
 
 ## Try it
 
@@ -38,6 +38,8 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Chestec Pallet 300**: an empty tower for a computer of your own. Fit a Gigablock or MineStar motherboard first, then
   the processor, memory, disk, graphics card and power supply. A processor has to match the socket of the board, and
   the power supply has to be strong enough.
+- **Hewlett-Pickaxe Netherserver LC** and **Sunflower Ultra Petal 2**: servers with six drive bays in the front. Disks slide in
+  and out. Their system starts with its services running.
 - **Minestone install disc**: put it in the drive of a computer to install the system. Setup asks for the disk, the
   type (minimal, workstation or server) and a name. `system`, `package` and `service` change it later.
 - **ViewSculk 14 monitor, Dellslate keyboard and mouse**: separate pieces. Put them in blocks of their own, or
@@ -47,13 +49,16 @@ settings in `untested/run`, so it can't harm the stable ones.
   screen.
 - **Parts**: loosen the two screws with a screwdriver, lift the lid, and swap the processor, memory, disks,
   graphics card and power supply by hand. The parts decide the speed, the memory and the disk space.
+- **The desktop**: with a graphics card, a keyboard and a mouse, Minestone starts to windows and icons: files, a text editor,
+  a terminal, a driver window and settings. F10 goes back to the command line, and `system start text` always starts there.
+  The graphics card decides the size of the picture and the number of colors.
+- **3D cards**: the OCS Obsidian 3D draws solid shapes, and the Mvidibloc Rivet also puts pictures on them. Other cards draw
+  lines instead. `caves` is a small block world to try them with, and `/usr/share/desktop/caves.c` shows how it is made.
 - **Analog Serial Port** and **Serial Cable** (16 blocks): read and power any block from one of the four com ports.
 - **Drivers** for lamps, doors, pistons, levers, buttons and sensors.
 
 A pre-built computer takes memory, disks and cards from any brand, but only its own maker's motherboard and power
 supply. A computer that is picked up keeps its parts, and its item looks the way it was left: a shut laptop stays shut.
-
-Not there yet: the mouse is detected, but there is nothing to point at until the graphical desktop.
 
 ## Where things are
 

@@ -140,7 +140,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         out.addVertex(pose, RIGHT, y, -BOTTOM).setUv(1, 1).setColor(color);
         out.addVertex(pose, RIGHT, y, -TOP).setUv(1, 0).setColor(color);
 
-        final int cursor = laptop.screen.cursor;
+        final int cursor = laptop.screen.graphics() ? -1 : laptop.screen.cursor;
         if (cursor < 0 || bright < 1 || !DeskRenderer.cursorVisible()) return;
         final float w = (LEFT - RIGHT) / Terminal.COLS, h = (TOP - BOTTOM) / Terminal.ROWS;
         final float x = LEFT - cursor % Terminal.COLS * w, z = -TOP + cursor / Terminal.COLS * h;

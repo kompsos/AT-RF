@@ -192,6 +192,131 @@ class MachineTest {
     }
 
     @Test
+    void serverStartsWithItsServices() throws Exception {
+        ports.keyboard = true;
+        final MachineSpec.Chassis chassis = new MachineSpec.Chassis("Hewlett-Pickaxe", "Netherserver LC", true);
+        final List<MachineSpec.Disk> disks = new java.util.ArrayList<>(List.of(new MachineSpec.Disk(Part.SEAGRAVEL_ROCK_40, dir.resolve("server.img"), true)));
+        for (int i = 2; i <= 6; i++) disks.add(new MachineSpec.Disk(Part.SEAGRAVEL_BOULDER_170, dir.resolve("storage" + i + ".img"), false));
+        machine = new Machine(new MachineSpec(MachineSpec.Model.NETHERSERVER_LC, chassis, Part.PICKAXE_350W, Part.INBLOCK_PENTABLOCK_PRO_200,
+                List.of(Part.KINGSTONE_ECC_128), disks, Part.OCS_BASALT_VGA), ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("server:~#"), "the server");
+        run("system", "type  server");
+        run("service list", "dropbear  starts with the computer");
+        run("ps | grep -c [d]ropbear", "1");
+        run("disk list", "6  Seagravel ST-Boulder 170 MB");
+        run("disk format 6 --yes; disk format 3 --yes; mount | grep -c /disk", "2");
+        run("free -m", "Mem:            12");
+        run("system name vault; ls /etc/factory", "No such file");
+        type("reboot");
+        await(() -> !machine.terminal().text().contains("vault"), "the restart");
+        await(() -> machine.terminal().text().contains("vault:~#"), "the server with its new name");
+        run("ls -d /disk3/lost+found /disk6/lost+found", "/disk6/lost+found");
+        run("system", "type  server");
+        final long start = System.nanoTime();
+        type("i=0; while [ $i -lt 40000 ]; do i=$((i+1)); done; echo coun''ted");
+        await(() -> machine.terminal().text().contains("counted"), "the count");
+        System.out.printf("Counting took %.1f s%n", (System.nanoTime() - start) / 1e9);
+        machine.close().get();
+    }
+
+    /** Uses the desktop with a mouse. The pictures end up in build/desktop. */
+    @Test
+    void desktopWorks() throws Exception {
+        ports.keyboard = ports.mouse = true;
+        ports.setDevice(0, "minecraft:redstone_lamp");
+        final MachineSpec factory = MachineSpec.factory(dir.resolve("desktop.img"));
+        machine = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), factory.cpu(), factory.ram(), factory.disks(), Part.MVIDIBLOC_PRISM_2M), ports);
+        machine.switchOn();
+        long start = System.nanoTime();
+        await(() -> machine.graphics(), "the desktop");
+        System.out.printf("Desktop after %.1f s%n", (System.nanoTime() - start) / 1e9);
+        ticks(150);
+        shot("1-desktop");
+        doubleClick(40, 30);
+        ticks(200);
+        shot("2-files");
+        click(50, 586);
+        ticks(100);
+        shot("3-menu");
+        click(60, 586 - 13 - 186 + 3 + 50);
+        ticks(300);
+        machine.type("ls /; hardware\r".getBytes());
+        ticks(400);
+        shot("4-terminal");
+        doubleClick(40, 30 + 64);
+        ticks(200);
+        machine.type("int main\r\tsome text".getBytes());
+        ticks(100);
+        shot("5-editor");
+        doubleClick(40, 30 + 192);
+        ticks(300);
+        shot("6-drivers");
+        doubleClick(40, 30 + 256);
+        ticks(300);
+        shot("7-settings");
+        machine.type("\033[21~".getBytes());
+        await(() -> !machine.graphics() && machine.terminal().text().contains("minestone:~#"), "the command line");
+        run("cat /tmp/desktop.log; free", "Mem");
+        machine.close().get();
+    }
+
+    /** Walks around in Caves on every kind of card. The pictures end up in build/desktop. */
+    @Test
+    void solidShapes() throws Exception {
+        ports.keyboard = ports.mouse = true;
+        final MachineSpec factory = MachineSpec.factory(dir.resolve("solid.img"));
+        for (Part card : List.of(Part.MVIDIBLOC_RIVET, Part.OCS_OBSIDIAN_3D, Part.MVIDIBLOC_PRISM_2M)) {
+            machine = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), Part.OCS_SHARD_DX4_100, factory.ram(), factory.disks(), card), ports);
+            machine.switchOn();
+            await(() -> machine.graphics(), "the desktop");
+            ticks(100);
+            doubleClick(40, 30 + 320);
+            ticks(600);
+            shot("s1-" + card.id());
+            machine.type("\033[B\033[B\033[B".getBytes());
+            ticks(20);
+            for (int i = 0; i < 20; i++) {
+                machine.type("w".getBytes());
+                ticks(4);
+            }
+            click(400, 300);
+            ticks(60);
+            shot("s2-" + card.id());
+            machine.type("\033".getBytes());
+            ticks(200);
+            shot("s3-" + card.id());
+            machine.type("\033[21~".getBytes());
+            await(() -> !machine.graphics() && machine.terminal().text().contains("minestone:~#"), "the command line");
+            run("ls -l /root", "caves.map");
+            machine.close().get();
+        }
+    }
+
+    private void click(int x, int y) throws Exception {
+        machine.mouse(x, y, 1, 0);
+        ticks(3);
+        machine.mouse(x, y, 0, 0);
+        ticks(3);
+    }
+
+    private void doubleClick(int x, int y) throws Exception {
+        click(x, y);
+        click(x, y);
+        ticks(10);
+    }
+
+    private void shot(String name) throws Exception {
+        final Gpu gpu = machine.gpu();
+        final byte[] dots = gpu.dots();
+        final var image = new java.awt.image.BufferedImage(gpu.width, gpu.height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < dots.length; i++) image.setRGB(i % gpu.width, i / gpu.width, Gpu.PALETTE[dots[i] & 255]);
+        final java.io.File file = new java.io.File("build/desktop/" + name + ".png");
+        file.getParentFile().mkdirs();
+        javax.imageio.ImageIO.write(image, "png", file);
+    }
+
+    @Test
     void laptopStarts() throws Exception {
         machine = new Machine(MachineSpec.laptop(dir.resolve("laptop.img")), ports);
         ports.keyboard = ports.mouse = true;
@@ -199,7 +324,10 @@ class MachineTest {
         machine.switchOn();
         await(() -> machine.terminal().text().contains("PA24"), "battery in the BIOS");
         assertTrue(machine.terminal().text().contains("i486SL 25 MHz") && machine.terminal().text().contains("Toshibamboo BIOS"));
-        await(() -> machine.terminal().text().contains("minestone:~#"), "boot");
+        await(() -> machine.graphics(), "the desktop on the laptop");
+        ticks(100);
+        machine.type("\033[21~".getBytes());
+        await(() -> !machine.graphics() && machine.terminal().text().contains("minestone:~#"), "the command line");
         run("hardware; driver list", "com2  nothing plugged in");
         run("driver install lamp; driver attach lamp com3", "there is no port called com3");
         machine.pullPlug();

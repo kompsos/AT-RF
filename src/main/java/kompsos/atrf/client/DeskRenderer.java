@@ -107,8 +107,9 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final Chassis kind = desk.kind();
         final AABB button = kind.button;
         Shapes3d.box(stack.last(), solid, (float) button.minX, (float) button.minY, 4.5F + pressed, (float) button.maxX, (float) button.maxY, 5.1F, kind.spec.preBuilt() ? 0x9A978A : 0xB9BBB6, frontLight);
-        light(stack.last(), solid, kind.tower ? 3.3F : 4.1F, kind.tower ? 6 : 2.3F, on, 0x9DFF5A, 0x24401A, frontLight);
-        light(stack.last(), solid, kind.tower ? 2.1F : 4.1F, kind.tower ? 6 : 1.1F, on && desk.screen.diskBusy, 0xFFB52E, 0x4A3410, frontLight);
+        final float lift = kind.server ? (float) Chassis.LIFT : 0;
+        light(stack.last(), solid, kind.tower ? 3.3F : 4.1F, kind.tower ? 6 : 2.3F + lift, on, 0x9DFF5A, 0x24401A, frontLight);
+        light(stack.last(), solid, kind.tower ? 2.1F : 4.1F, kind.tower ? 6 : 1.1F + lift, on && desk.screen.diskBusy, 0xFFB52E, 0x4A3410, frontLight);
         disc(desk, kind.disc.getCenter().with(Direction.Axis.Z, 6.2), new Vec3(0, 0, -1), partial, stack, buffers, frontLight);
 
         final boolean open = state.getValue(DeskBlock.OPEN);
@@ -117,8 +118,10 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
             stack.translate(1, 15, 0);
             stack.mulPose(Axis.ZP.rotationDegrees(-90));
         }
+        stack.translate(0, lift, 0);
+        for (Slot slot : desk.slots()) if (slot.bay()) bay(desk, slot, on, partial, stack, buffers, frontLight);
         for (Slot slot : desk.slots()) { // Cards also show through the back.
-            if (slot != Slot.DISC && (open || slot.kind == kompsos.atrf.vm.Part.Kind.CARD)) part(desk, slot, partial, stack, buffers, light);
+            if (slot != Slot.DISC && !slot.bay() && (open || slot.kind == kompsos.atrf.vm.Part.Kind.CARD)) part(desk, slot, partial, stack, buffers, light);
         }
         solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
         if (open && !desk.part(Slot.BOARD).isEmpty() && desk.partTicks[Slot.BOARD.index] >= DeskBlockEntity.PART_TICKS) { // The lever of the processor socket stands up while the socket is empty.
@@ -137,6 +140,32 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.translate(0, -4, -16);
         model(LIDS.get(kind), stack, buffers, light);
         if (!Piece.MONITOR.in(state)) for (int i = 0; i < DeskBlockEntity.SCREWS; i++) screw(desk, i, Chassis.screwInCase(i), partial, stack, buffers, light);
+        stack.popPose();
+    }
+
+    /** A hard disk in a server stands in a tray, which slides out of the front. */
+    private static void bay(DeskBlockEntity desk, Slot slot, boolean on, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
+        final float t = Mth.clamp((desk.partTicks[slot.index] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
+        final boolean in = !desk.part(slot).isEmpty();
+        final ItemStack item = in ? desk.part(slot) : desk.leaving[slot.index];
+        if (item.isEmpty() || !in && t >= 1) return;
+        final Vec3 at = slot.box.getCenter();
+        stack.pushPose();
+        stack.translate(at.x, at.y, at.z + 0.2 - (in ? (1 - t) * (1 - t) : t * t) * 5);
+        stack.pushPose();
+        stack.mulPose(Axis.ZP.rotationDegrees(90));
+        stack.translate(-8, -8, -8);
+        model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
+        stack.popPose();
+        final VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
+        final PoseStack.Pose pose = stack.last();
+        Shapes3d.box(pose, solid, -0.85F, -1.95F, -2.5F, 0.85F, 1.95F, -2.2F, 0x3A3C42, light);
+        Shapes3d.box(pose, solid, -0.35F, -1.6F, -2.8F, 0.35F, 0.9F, -2.6F, 0x6B6E76, light); // The handle
+        Shapes3d.box(pose, solid, -0.35F, 0.6F, -2.65F, 0.35F, 0.9F, -2.5F, 0x6B6E76, light);
+        Shapes3d.box(pose, solid, -0.35F, -1.6F, -2.65F, 0.35F, -1.3F, -2.5F, 0x6B6E76, light);
+        final boolean ready = on && in && t >= 1, busy = ready && desk.screen.diskBusy && (Util.getMillis() / 90 + slot.index * 3L) % 4 < 2;
+        Shapes3d.box(pose, solid, -0.45F, 1.3F, -2.58F, -0.05F, 1.6F, -2.5F, ready ? 0x9DFF5A : 0x24401A, ready ? Shapes3d.GLOW : light);
+        Shapes3d.box(pose, solid, 0.05F, 1.3F, -2.58F, 0.45F, 1.6F, -2.5F, busy ? 0xFFB52E : 0x4A3410, busy ? Shapes3d.GLOW : light);
         stack.popPose();
     }
 
@@ -234,7 +263,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         out.addVertex(pose, RIGHT, bottom, GLASS).setUv(1, 1).setColor(color);
         out.addVertex(pose, RIGHT, top, GLASS).setUv(1, 0).setColor(color);
 
-        final int cursor = computer.screen.cursor;
+        final int cursor = computer.screen.graphics() ? -1 : computer.screen.cursor;
         if (cursor < 0 || open < 1 || !cursorVisible()) return;
         final float w = (LEFT - RIGHT) / Terminal.COLS, h = (TOP - BOTTOM) / Terminal.ROWS;
         final float x = LEFT - cursor % Terminal.COLS * w, y = TOP - cursor / Terminal.COLS * h;

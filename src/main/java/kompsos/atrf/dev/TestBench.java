@@ -45,6 +45,9 @@ public final class TestBench {
     /** An empty case for a computer of the player's own. */
     public static final BlockPos CUSTOM = new BlockPos(-5, -60, 1);
 
+    /** A server with its keyboard, and a monitor on a table beside it. */
+    public static final BlockPos SERVER = new BlockPos(5, -60, 1), SERVER_MONITOR = new BlockPos(5, -59, 2);
+
     /** A shut laptop on a table. The lever brings redstone power through the table. */
     public static final BlockPos LAPTOP = new BlockPos(0, -59, -5), LAPTOP_LEVER = new BlockPos(0, -60, -4);
 
@@ -87,6 +90,14 @@ public final class TestBench {
         put(level, LAPTOP, AtRf.LAPTOP.get().defaultBlockState().setValue(DeskBlock.FACING, Direction.SOUTH));
         put(level, LAPTOP_LEVER, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACING, Direction.SOUTH));
 
+        put(level, SERVER, desk(Direction.WEST, Piece.CASE, Piece.KEYBOARD).setValue(DeskBlock.CHASSIS, Chassis.NETHERSERVER_LC));
+        put(level, SERVER_MONITOR.below(), Blocks.SPRUCE_PLANKS.defaultBlockState());
+        put(level, SERVER_MONITOR, desk(Direction.WEST, Piece.MONITOR));
+        if (level.getBlockEntity(SERVER) instanceof DeskBlockEntity desk) {
+            desk.plug(DeskBlockEntity.DISPLAY, SERVER_MONITOR);
+            desk.plug(DeskBlockEntity.KEYBOARD, SERVER);
+        }
+
         put(level, WORKSHOP, desk(Direction.EAST, Piece.CASE));
         put(level, CUSTOM, desk(Direction.EAST, Piece.CASE).setValue(DeskBlock.CHASSIS, Chassis.CHESTEC_PALLET));
         put(level, BARREL, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
@@ -94,7 +105,7 @@ public final class TestBench {
         if (level.getBlockEntity(BARREL) instanceof BarrelBlockEntity barrel) {
             int slot = 0;
             for (Part part : AtRf.PARTS.keySet()) {
-                if (part.fit == Part.Fit.LAPTOP) continue;
+                if (part.fit == Part.Fit.LAPTOP || part.fit == Part.Fit.SERVER) continue;
                 final ItemStack stack = AtRf.stack(part);
                 stack.setCount(Math.min(4, stack.getMaxStackSize()));
                 barrel.setItem(slot++, stack);
@@ -105,7 +116,7 @@ public final class TestBench {
             for (var items : List.of(AtRf.CASES.values(), AtRf.LAPTOP_ITEMS.values(), List.of(AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM))) {
                 for (var item : items) barrel.setItem(slot++, new ItemStack(item.get()));
             }
-            for (Part part : AtRf.PARTS.keySet()) if (part.fit == Part.Fit.LAPTOP) barrel.setItem(slot++, AtRf.stack(part));
+            for (Part part : AtRf.PARTS.keySet()) if (part.fit == Part.Fit.LAPTOP || part.fit == Part.Fit.SERVER) barrel.setItem(slot++, AtRf.stack(part));
         }
 
         player.teleportTo(level, 0.5, -60, -2.2, 0, 12);
@@ -143,12 +154,14 @@ public final class TestBench {
                 "driver install lever\ndriver attach lever com2\nlever\n\nPull the lever and run lever again.\n\nminestone-help lists the other commands. poweroff shuts down.",
                 "Plug in the setup on your left\n\nDisplay cable: click the monitor, then the case.\n\nPeripheral cable: click the keyboard, then the case. The mouse works the same way.\n\nClick a plugged-in piece with the cable to unplug it.",
                 "Open the case\n\n1. Click the lid near each screw with the screwdriver.\n\n2. Click the lid.\n\n3. Click a part with an empty hand to take it out. Click with a part to fit it.\n\nThe computer has to be off, and no monitor on top.",
+                "The desktop\n\nThe computer starts to a desktop. Move the mouse over the monitor and double-click an icon.\n\nF10 goes to the command line, and exit comes back.\n\nFor Caves, fit the Obsidian 3D or the Rivet from the barrel first.",
                 "The laptop\n\nClick it to open it, then click the power button beside the keyboard. Click the keys or the screen to use it. Click the edge of the screen to shut it.\n\nThe lever on its table brings redstone power, which charges it.",
                 "Inside the laptop\n\n1. Shut it and click it with the screwdriver to turn it over.\n\n2. Loosen both screws of the cover and click the cover.\n\n3. Swap memory and disk by hand. The battery lifts right out.",
                 "Aim a monitor\n\nA monitor looks at you when you place it, in 16 directions like a sign. That also works on top of a computer.",
                 "Build your own\n\nOpen the empty case behind the barrels. It takes a motherboard, a power supply, a processor for its socket, memory and a hard disk. A graphics card holds the display port.\n\nBrand name boards only work in their own cases.",
                 "Install Minestone\n\nClick the drive in the front with the install disc and start the computer. Setup asks for the disk, the type and a name.\n\nThen type package list, service list or system.\n\nClick the drive with an empty hand to eject.",
-                "Second disk\n\nFit one from the barrel, start the computer and type:\n\ndisk list\ndisk format\n\nIt then opens at /disk2.\n\nPieces can share a block: click a computer with a monitor, keyboard or mouse in hand."
+                "The server\n\nIt stands past the lamp and is already plugged in. The first start sets it up with its services running.\n\nIts disks sit in the front. Switch it off, then click one to slide it out, or an empty bay with a disk to slide it in.",
+                "Second disk\n\nFit one from the barrel, start the computer and type:\n\ndisk list\ndisk format\n\nIt then opens at /disk1 or /disk2, by its number.\n\nPieces can share a block: click a computer with a monitor, keyboard or mouse in hand."
         ).map(text -> Filterable.passThrough((Component) Component.literal(text))).toList();
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("AT/RF test bench"), "Kompsos", 0, pages, true));
         return book;

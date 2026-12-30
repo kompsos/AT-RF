@@ -42,8 +42,8 @@ while :; do
 	echo "  ${B}1${N}  Minimal       A command line, an editor and drivers. For controlling"
 	echo "                   one door, farm or machine."
 	echo
-	echo "  ${B}2${N}  Workstation   Also scheduled jobs and remote login. For someone who"
-	echo "                   sits at the screen."
+	echo "  ${B}2${N}  Workstation   Also a desktop, scheduled jobs and remote login. For"
+	echo "                   someone who sits at the screen."
 	echo
 	echo "  ${B}3${N}  Server        The same programs as a workstation, with the shared"
 	echo "                   services already running."

@@ -10,23 +10,33 @@ public enum Part {
     INBLOCK_PENTABLOCK_75(Kind.CPU, Fit.SOCKET_5, "Inblock", "Pentablock", 75),
     INBLOCK_PENTABLOCK_133(Kind.CPU, Fit.SOCKET_5, "Inblock", "Pentablock", 133),
     OCS_OBELISK_100(Kind.CPU, Fit.SOCKET_5, "OCS", "Obelisk K5", 100),
+    INBLOCK_PENTABLOCK_PRO_200(Kind.CPU, Fit.SERVER, "Inblock", "Pentablock Pro", 200),
+    OCS_OBELISK_MP_266(Kind.CPU, Fit.SERVER, "OCS", "Obelisk MP", 266),
     KINGSTONE_16(Kind.RAM, "Kingstone", "", 16),
     KINGSTONE_32(Kind.RAM, "Kingstone", "", 32),
     MINECRON_64(Kind.RAM, "Minecron", "", 64),
+    KINGSTONE_ECC_128(Kind.RAM, Fit.SERVER, "Kingstone", "ECC", 128),
     SEAGRAVEL_ROCK_40(Kind.DISK, "Seagravel", "ST-Rock", 40),
     WESTERN_DIGGITAL_CAVERN_80(Kind.DISK, "Western Diggital", "Cavern", 80),
     SEAGRAVEL_BOULDER_170(Kind.DISK, "Seagravel", "ST-Boulder", 170),
+    WESTERN_DIGGITAL_QUARRY_500(Kind.DISK, "Western Diggital", "Quarry", 500),
     OCS_FLINT_MGA(Kind.CARD, "OCS", "Flint MGA 64 KB", 0),
     OCS_BASALT_VGA(Kind.CARD, "OCS", "Basalt VGA 512 KB", 0),
     MVIDIBLOC_PRISM_2M(Kind.CARD, "Mvidibloc", "Prism 2 MB", 0),
+    OCS_OBSIDIAN_3D(Kind.CARD, "OCS", "Obsidian 3D 4 MB", 0),
+    MVIDIBLOC_RIVET(Kind.CARD, "Mvidibloc", "Rivet 8 MB", 0),
     DELLSLATE_145W(Kind.POWER, "Dellslate", "145 W", 145),
     BLOCKWAY_200W(Kind.POWER, "Blockway", "200 W", 200),
     REDSONIC_150W(Kind.POWER, "Redsonic", "Ember 150 W", 150),
     ENERMINER_250W(Kind.POWER, "Enerminer", "Motherlode 250 W", 250),
+    PICKAXE_350W(Kind.POWER, Fit.SERVER, "Hewlett-Pickaxe", "350 W", 350),
+    SUNFLOWER_380W(Kind.POWER, Fit.SERVER, "Sunflower", "380 W", 380),
     DELLSLATE_D433(Kind.BOARD, "Dellslate", "D433 system board", 0),
     BLOCKWAY_B5(Kind.BOARD, Fit.SOCKET_5, "Blockway", "B5 system board", 0),
     GIGABLOCK_GA486(Kind.BOARD, "Gigablock", "GA-486", 0),
     MINESTAR_MS5(Kind.BOARD, Fit.SOCKET_5, "MineStar", "MS-5 Creeper", 0),
+    PICKAXE_D5(Kind.BOARD, Fit.SERVER, "Hewlett-Pickaxe", "D5 server board", 0),
+    SUNFLOWER_U2(Kind.BOARD, Fit.SERVER, "Sunflower", "U2 server board", 0),
     MINESTONE_DISC(Kind.DISC, Fit.ANY, "Microbloc", "Minestone install disc", 0),
     KINGSTONE_SLIM_16(Kind.RAM, Fit.LAPTOP, "Kingstone", "Slim", 16),
     MINECRON_SLIM_32(Kind.RAM, Fit.LAPTOP, "Minecron", "Slim", 32),
@@ -42,9 +52,9 @@ public enum Part {
 
     /**
      * Where a part goes. Socket 5 is for Pentablock-class processors and the boards that take them, and those
-     * marked with plain DESKTOP have a 486 socket. Soldered parts belong to a board and are never an item.
+     * marked with plain DESKTOP have a 486 socket. SERVER parts only go in servers. Soldered parts belong to a board and are never an item.
      */
-    public enum Fit {DESKTOP, SOCKET_5, LAPTOP, SOLDERED, ANY}
+    public enum Fit {DESKTOP, SOCKET_5, SERVER, LAPTOP, SOLDERED, ANY}
 
     public final Kind kind;
     public final Fit fit;
@@ -70,13 +80,21 @@ public enum Part {
 
     /** Cycles per second that the emulator runs. A Pentablock does more at the same speed than a 486. */
     public int hz() {
-        return fit == Fit.SOCKET_5 ? 80_000_000 + amount * 600_000 : amount * 1_000_000;
+        return switch (fit) {
+            case SOCKET_5 -> 80_000_000 + amount * 600_000;
+            case SERVER -> 100_000_000 + amount * 450_000;
+            default -> amount * 1_000_000;
+        };
     }
 
     /** Watts that this part needs. */
     public int draw() {
         return switch (kind) {
-            case CPU -> fit == Fit.SOCKET_5 ? 25 + amount / 4 : 5 + amount / 10;
+            case CPU -> switch (fit) {
+                case SERVER -> 40 + amount / 5;
+                case SOCKET_5 -> 25 + amount / 4;
+                default -> 5 + amount / 10;
+            };
             case RAM -> 3;
             case DISK, CARD -> 18;
             case BOARD -> 35;

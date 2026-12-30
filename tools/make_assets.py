@@ -192,8 +192,85 @@ def tower_case(name, color, front, lid_paint=None, side_paint=None):
     live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [3, 0.5, 0], "scale": [0.72] * 3})
 
 
+def server_case(name, color, grille, badge):
+    """A flat case on top of six drive bays, with fans below them. It is lifted ten units, see Chassis.LIFT."""
+    a = Atlas(name, 256, 2)
+    shade = tint(color, -31)
+
+    def top(put, w, h):  # As on the flat case: badge on the left, drive in the middle, button on the right
+        badge(put)
+        for x in range(10, 19): put(x, 0, shade); put(x, 3, shade)
+        for x in range(11, 18): put(x, 1, BLACK); put(x, 2, DARK)
+        put(17, 4, shade)
+        for x in range(w): put(x, h - 1, shade)
+
+    def bottom(put, w, h):
+        for y in range(1, h - 1):
+            for x in range(2, w - 2):
+                if (x + y) % 2: put(x, y, grille)
+        for cx in (7, 20):
+            for y in range(h):
+                for x in range(w):
+                    d = (x - cx) ** 2 + (y - 4.5) ** 2
+                    if 10 < d < 18: put(x, y, shade)
+
+    def back(put, w, h):
+        for i in range(4):
+            for dx in range(4): put(4 + i * 6 + dx, 4, STEEL if dx in (0, 3) else BLUE); put(4 + i * 6 + dx, 5, STEEL)
+        for x in range(1, 9, 2): put(x, 1, DARK)
+        for dx in (0, 1): put(20 + dx, 1, (79, 166, 106)); put(24 + dx, 1, (138, 95, 192))
+        for x in range(w): put(x, 8, shade)
+        for cx in (7, 20):
+            for y in range(11, 25):
+                for x in range(w):
+                    d = (x - cx) ** 2 + (y - 17.5) ** 2
+                    if d < 34: put(x, y, DARK if (x + y) % 2 or d > 26 else CHIP)
+
+    def side(put, w, h):
+        for x in range(3, w - 3, 2):
+            for y in range(12, 20, 2): put(x, y, shade)
+        for x in range(w): put(x, 8, shade)
+
+    a.box([1, 9.5, 5], [15, 13.5, 5.5], color, paint={"north": top})
+    a.box([1, 0, 5], [15, 5, 5.5], color, paint={"north": bottom})
+    for x in (1, 14.3): a.box([x, 5, 5], [x + 0.7, 9.5, 5.5], color)
+    a.box([1, 0, 15.5], [15, 13.5, 16], color, paint={"south": back})
+    a.box([1, 0, 5.5], [1.5, 13.5, 15.5], color, paint={"west": side}, skip=("north", "south"))
+    a.box([14.5, 0, 5.5], [15, 13.5, 15.5], color, paint={"east": side}, skip=("north", "south"))
+    a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], color, skip=("north", "south", "east", "west"))
+    a.box([1.5, 9.5, 5.5], [14.5, 10.5, 15.5], INSIDE, skip=("north", "south", "east", "west"))
+    a.box([1.5, 4.7, 5.5], [14.5, 5, 9.7], (70, 72, 78), skip=("north", "south", "east", "west"))
+    a.box([1.5, 5, 9.6], [14.5, 9.5, 9.7], (46, 60, 52), skip=("south", "east", "west", "up", "down"))
+    for i in range(1, 6): a.box([1.7 + i * 2.1, 5, 5.2], [1.8 + i * 2.1, 9.5, 9.6], (96, 98, 104), skip=("up", "down", "south"))
+
+    def fan(put, w, h):
+        for y in range(h):
+            for x in range(w):
+                d = (x - w / 2 + 0.5) ** 2 + (y - h / 2 + 0.5) ** 2
+                if d < 9: put(x, y, DARK if (x + y) % 2 else CHIP)
+    for z in (5.8, 8.2): a.box([11, 10.5, z], [14, 12.8, z + 1], (58, 60, 66), paint={"north": fan, "south": fan, "up": lambda put, w, h: [put(x, 0, (90, 92, 98)) for x in range(w)]}, skip=("down",))
+    a.box([10.1, 10.5, 11.4], [10.5, 11.3, 11.8], (240, 180, 41), skip=("down",))
+    a.box([10.1, 10.5, 12.1], [10.5, 11.3, 12.5], (184, 58, 46), skip=("down",))
+    a.save_texture()
+    a.model(f"block/{name}_case")
+    lid(name, color)
+    live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [0, 0.3, 0], "scale": [0.6] * 3})
+
+
 def cases():
     flat_case()
+
+    def pickaxe(put):
+        for x, y in ((1, 3), (2, 2), (3, 2), (4, 3), (3, 3)): put(x, y, (40, 90, 180))
+        for i in range(3): put(3 - i, 3 + i, (120, 84, 48))
+
+    def flower(put):
+        for x, y in ((2, 1), (4, 1), (1, 3), (5, 3), (2, 5), (4, 5), (3, 1), (3, 5), (1, 2), (5, 4), (1, 4), (5, 2)): put(x, y, (240, 186, 40))
+        for x in (2, 3, 4):
+            for y in (2, 3, 4): put(x, y, (96, 60, 30))
+
+    server_case("netherserver_lc", (206, 204, 196), (120, 120, 118), pickaxe)
+    server_case("ultra_petal", (112, 104, 150), (62, 56, 92), flower)
     white, black, pink = (232, 230, 222), (38, 37, 40), (222, 150, 160)
 
     def bay(put, x0, x1, y):  # Where the disc goes in
@@ -262,6 +339,8 @@ def boards():
     board("dellslate_d433", GREEN, (74, 158, 96), CHIP, ["bbb", "b.b", "bbb"], False)
     board("blockway_b5", (196, 178, 128), (170, 150, 100), CHIP, ["wkw", "kkw", "wwk"], True)
     board("gigablock_ga486", (34, 84, 170), (72, 124, 208), (212, 140, 40), ["yyy", "y..", "y.y", "yyy"], False)
+    board("pickaxe_d5", (28, 92, 70), (56, 140, 108), (190, 194, 200), ["bbb", ".b.", ".b."], True)
+    board("sunflower_u2", (84, 70, 130), (124, 108, 176), (222, 178, 60), ["y.y", ".k.", "y.y"], True)
     board("minestar_ms5", (150, 34, 34), (190, 66, 58), (30, 30, 34), ["k..k", ".kk.", "kkkk", "k..k"], True)
 
 
@@ -439,7 +518,7 @@ def laptop(name, GREY, GREY_SHADE, KEY, NUB, LOGO):
 
 def desk():
     parts = []
-    for model, when in (*((f"{c}_case", {"case": "true", "chassis": c}) for c in ("dellslate_433d", "blockway_p5", "chestec_pallet")),
+    for model, when in (*((f"{c}_case", {"case": "true", "chassis": c}) for c in ("dellslate_433d", "blockway_p5", "chestec_pallet", "netherserver_lc", "ultra_petal")),
                         ("dellslate_keyboard", {"keyboard": "true"}), ("dellslate_mouse", {"mouse": "true"})):
         for f, y in FACINGS:
             parts.append({"when": {"facing": f, **when}, "apply": {"model": f"atrf:block/{model}", **({"y": y} if y else {})}})
@@ -484,6 +563,9 @@ def parts():
     part("inblock_pentablock_133", (3.2, 1.6, 3.2), 3.6, cpu((60, 120, 200), 7))
     part("ocs_obelisk_100", (3.2, 1.6, 3.2), 3.6, cpu((38, 28, 60), 5))
 
+    part("inblock_pentablock_pro_200", (3.2, 1.6, 3.2), 3.6, cpu((196, 170, 96), 8))
+    part("ocs_obelisk_mp_266", (3.2, 1.6, 3.2), 3.6, cpu((24, 20, 36), 9))
+
     def ram(color, chips):
         def draw(box):
             box([0, 0.2, 0.12], [3.8, 1.8, 0.32], color)
@@ -496,6 +578,8 @@ def parts():
     part("kingstone_32", (3.8, 1.8, 0.5), 3.4, ram((176, 52, 40), 5))
     part("minecron_64", (3.8, 1.8, 0.5), 3.4, ram((52, 104, 186), 6))
 
+    part("kingstone_ecc_128", (3.8, 1.8, 0.5), 3.4, ram((150, 30, 60), 9))
+
     def disk(color):
         def draw(box):
             box([0, 0.25, 0], [3.4, 1.4, 4.4], (150, 154, 160), paint={"up": label(color)})
@@ -506,6 +590,8 @@ def parts():
     part("seagravel_rock_40", (3.4, 1.4, 4.4), 3, disk((206, 204, 196)))
     part("western_diggital_cavern_80", (3.4, 1.4, 4.4), 3, disk((90, 160, 210)))
     part("seagravel_boulder_170", (3.4, 1.4, 4.4), 3, disk((214, 170, 90)))
+
+    part("western_diggital_quarry_500", (3.4, 1.4, 4.4), 3, disk((60, 100, 190)))
 
     def card(color, chips, socket):
         def draw(box):
@@ -521,6 +607,9 @@ def parts():
 
     part("mvidibloc_prism_2m", (0.4, 2.5, 4.5), 3, card((40, 120, 60), [(0.5, 0.6, 1.4), (2.2, 1.5, 0.6), (3, 1.5, 0.6), (2.2, 0.6, 0.6), (3, 0.6, 0.6)], (90, 92, 100)))
 
+    part("ocs_obsidian_3d", (0.4, 2.5, 4.5), 3, card((34, 28, 48), [(0.5, 0.6, 1.5), (2.3, 1.5, 0.6), (3.1, 1.5, 0.6), (2.3, 0.6, 0.6), (3.1, 0.6, 0.6)], (90, 92, 100)))
+    part("mvidibloc_rivet", (0.4, 2.5, 4.5), 3, card((30, 96, 52), [(0.4, 0.5, 1.7), (2.3, 1.7, 0.45), (2.9, 1.7, 0.45), (3.5, 1.7, 0.45), (2.3, 0.5, 0.45), (2.9, 0.5, 0.45), (3.5, 0.5, 0.45)], GOLD))
+
     def supply(box, body=(164, 167, 173), sticker=(240, 226, 150)):
         def fan(put, w, h):
             for y in range(1, h - 1):
@@ -532,6 +621,9 @@ def parts():
     part("blockway_200w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (222, 220, 212), (60, 60, 64)))
     part("redsonic_150w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (122, 30, 30), (232, 226, 214)))
     part("enerminer_250w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (56, 58, 64), (226, 178, 56)))
+
+    part("pickaxe_350w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (150, 156, 166), (70, 120, 200)))
+    part("sunflower_380w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (96, 88, 134), (240, 186, 40)))
 
     # The small parts of laptops
     def slim(color, chips):
@@ -684,6 +776,8 @@ def data():
     shaped("inblock_pentablock_133", 1, "ODO", "QMQ", "ODO")
     shaped("ocs_obelisk_100", 1, "OKO", "AMA", "OKO")
     shaped("mvidibloc_prism_2m", 1, "IAQ", "IYD", " O ")
+    shaped("ocs_obsidian_3d", 1, "IQA", "IOD", " O ")
+    shaped("mvidibloc_rivet", 1, "IDA", "IDQ", " O ")
     shaped("blockway_200w", 1, "ICI", "CMC", "ICI")
     shaped("redsonic_150w", 1, "ICI", "ERE", "ICI")
     shaped("enerminer_250w", 1, "IOI", "CMC", "IOI")
@@ -691,6 +785,16 @@ def data():
     shaped("blockway_b5", 1, "NQN", "CWC", "RMR")
     shaped("gigablock_ga486", 1, "NQN", "CUC", "RMR")
     shaped("minestar_ms5", 1, "NQN", "CEC", "RMR")
+    shaped("netherserver_lc", 1, "III", "QMQ", "IOI")
+    shaped("ultra_petal", 1, "III", "AMA", "IOI")
+    shaped("inblock_pentablock_pro_200", 1, "ODO", "DMD", "ODO")
+    shaped("ocs_obelisk_mp_266", 1, "OKO", "DMD", "OKO")
+    shaped("kingstone_ecc_128", 1, "QEQ", "DRD", "OOO")
+    shaped("western_diggital_quarry_500", 1, "III", "DLD", "III")
+    shaped("pickaxe_350w", 1, "IOI", "MRM", "IOI")
+    shaped("sunflower_380w", 1, "IOI", "MAM", "IOI")
+    shaped("pickaxe_d5", 1, "OQO", "CYC", "RMR")
+    shaped("sunflower_u2", 1, "OQO", "CAC", "RMR")
     shaped("minestone_disc", 1, " G ", "GYG", " G ")
     shaped("compick_prismario", 1, "IGI", "RMR", "ILI")
     shaped("compick_cell_60", 1, "ICI", "RUR", "III")

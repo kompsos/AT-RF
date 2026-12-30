@@ -1,0 +1,7 @@
+#!/bin/sh
+# Starts the desktop and tidies up after it.
+[ -n "$IN_WINDOW" ] && { echo "desktop: it is already running, this is one of its windows"; exit 1; }
+/usr/lib/atrf/desktop 2> /tmp/desktop.log
+end=$?
+[ $end -gt 1 ] && printf X > /mnt/atrf/gpu/draw && echo "The desktop stopped (error $end)."
+exit $end

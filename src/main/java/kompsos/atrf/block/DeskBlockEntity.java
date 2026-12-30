@@ -46,6 +46,11 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
 
     @Override
     public List<Slot> slots() {
+        return kind().slots();
+    }
+
+    @Override
+    List<Slot> allSlots() {
         return Slot.DESKTOP;
     }
 
@@ -74,6 +79,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     @Override
     String refuses(Part part) {
         final Part board = PartItem.of(part(Slot.BOARD));
+        if (part.fit == Part.Fit.SERVER && !kind().server) return part.kind == Part.Kind.CPU ? "wrong_socket" : "server_only";
         for (Slot slot : slots()) {
             if (!slot.fits(part)) continue;
             if (slot.onBoard() && board == null) return "no_board";
@@ -92,6 +98,11 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     @Override
     public BlockPos keyboardAt() {
         return cable(KEYBOARD);
+    }
+
+    @Override
+    public BlockPos mouseAt() {
+        return cable(MOUSE);
     }
 
     @Override

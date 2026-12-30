@@ -36,7 +36,7 @@ copy_system() {
 				progress $done $total ;;
 		esac
 	done
-	mkdir -p $to/mnt/atrf; chmod 1777 $to/tmp
+	mkdir -p $to/mnt/atrf; chmod 1777 $to/tmp; rm -f $to/etc/factory
 	umount $from
 }
 

@@ -77,6 +77,11 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
     }
 
     @Override
+    public BlockPos mouseAt() {
+        return worldPosition;
+    }
+
+    @Override
     public ComputerBlockEntity shownOn() {
         return getBlockState().getValue(LaptopBlock.OPEN) ? this : externalMonitor();
     }

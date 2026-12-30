@@ -54,6 +54,22 @@ public final class DeskScreen extends KeyboardScreen {
         g.drawCenteredString(font, hint(), width / 2, height - 13, 0xFFD8D8D8);
     }
 
+    /** Follows the line of sight through the mouse cursor to the glass. */
+    @Override
+    protected double[] onPicture(double x, double y) {
+        final LocalPlayer player = minecraft.player;
+        if (picture == null || ticks < LEAN_TICKS) return null;
+        final double w = minecraft.getWindow().getWidth(), h = minecraft.getWindow().getHeight();
+        final double tan = Math.tan(Math.toRadians(fov(minecraft.options.fov().get(), player, 1)) / 2);
+        final Vec3 eye = player.getEyePosition(), ahead = Vec3.directionFromRotation(player.getXRot(), player.getYRot()), up = Vec3.directionFromRotation(player.getXRot() - 90, player.getYRot());
+        final Vec3 ray = ahead.add(ahead.cross(up).scale((x / w * 2 - 1) * tan * w / h)).add(up.scale((1 - y / h * 2) * tan));
+        final double toward = -ray.dot(picture.way());
+        if (toward < 0.01) return null;
+        final Vec3 hit = eye.add(ray.scale(eye.subtract(picture.middle()).dot(picture.way()) / toward)).subtract(picture.middle());
+        final Vec3 side = new Vec3(0, 1, 0).cross(picture.way()).normalize(), top = picture.way().cross(side);
+        return new double[]{0.5 + hit.dot(side) / picture.width(), 0.5 - hit.dot(top) / picture.height()};
+    }
+
     /** Turns the player's head to the monitor. Called before each frame. */
     void look(LocalPlayer player, float partial) {
         if (picture == null) return;

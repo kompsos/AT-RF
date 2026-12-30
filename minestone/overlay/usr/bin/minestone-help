@@ -2,6 +2,7 @@
 cat <<'T'
 hardware                     list the parts in this computer
 system                       show the name and type of this installation
+desktop                      windows and a mouse pointer, F10 comes back here
 package list                 show groups of programs to add or remove
 service list                 show programs that run in the background
 disk list                    list the disks in this computer
@@ -17,6 +18,8 @@ lamp on | off | toggle | 0 to 15      set a signal
 lever                                 read a signal, 0 to 15
 lever wait                            wait until the signal changes
 
+caves                        a small world of blocks, for a 3D card
+To draw with a program of your own: /usr/lib/tcc/include/minestone.h
 Also here: nano, vi, lua, micropython, tcc, top, less, awk
 Type poweroff to switch the computer off.
 T

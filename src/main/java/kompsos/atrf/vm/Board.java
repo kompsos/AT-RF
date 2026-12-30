@@ -25,12 +25,12 @@ final class Board implements Closeable {
     private final VirtIOBlockDevice[] disks;
     private final byte[] firmware;
 
-    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, int bootDisk, String arguments, BlockDevice... media) throws IOException {
+    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, int bootDisk, String arguments, Gpu gpu, BlockDevice... media) throws IOException {
         Sedna.initialize();
         this.firmware = firmware;
         memory = Memory.create(ramMb * 1024 * 1024);
         final GoldfishRTC clock = new GoldfishRTC(SystemTimeRealTimeCounter.get());
-        final var shared = new SharedFolder(board.getMemoryMap(), "atrf", files);
+        final var shared = new SharedFolder(board.getMemoryMap(), "atrf", files, gpu, hz);
 
         board.getCpu().setFrequency(hz);
         console.getInterrupt().set(0xA, board.getInterruptController());

@@ -1,4 +1,13 @@
 #!/bin/sh
 # Lets Linux show the made-up name of the processor.
 [ "$1" = start ] && [ -f /mnt/atrf/hardware/cpuinfo ] && mount --bind /mnt/atrf/hardware/cpuinfo /proc/cpuinfo
+# A new computer finds out here what it was sold as.
+if [ "$1" = start ] && [ -f /etc/factory ]; then
+	case "$(cat /proc/cmdline)" in
+	*atrf.install*) ;;
+	*)
+		rm /etc/factory
+		case "$(cat /proc/cmdline)" in *atrf.type=server*) echo server > /etc/hostname; hostname server; system type server > /dev/null 2>&1 ;; esac ;;
+	esac
+fi
 exit 0

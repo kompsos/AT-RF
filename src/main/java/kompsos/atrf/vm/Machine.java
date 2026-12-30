@@ -20,6 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -57,6 +58,9 @@ public final class Machine {
     private volatile boolean pulled;
     private volatile long diskAccesses;
     private Board board;
+    private volatile Gpu gpu;
+    private final AtomicReference<Gpu.Frame> frame = new AtomicReference<>();
+    private volatile boolean wantsFullFrame;
     private int postTick;
     private int bootDisk;
     private boolean fromDisc;
@@ -86,6 +90,11 @@ public final class Machine {
                 .text("hardware/memory", () -> spec.ramMb() + " MB: " + spec.ramLabel())
                 .text("hardware/video", () -> spec.video() == null ? "none" : spec.video().label())
                 .text("hardware/power", () -> spec.power() == null ? "built in" : spec.power().label() + ", " + spec.draw() + " W used")
+                .text("gpu/info", () -> gpu == null ? "0 0 0 0" : gpu.info())
+                .stream("gpu/draw", () -> new byte[0], bytes -> {
+                    if (gpu != null) gpu.draw(bytes);
+                })
+                .stream("gpu/events", () -> gpu == null ? new byte[0] : gpu.takeEvents(), null)
                 .text("hardware/disc", () -> "vd" + (char) ('a' + spec.disks().size()))
                 .text("hardware/keyboard", () -> spec.model().portable() ? "built in" : ports.keyboard ? "plugged in" : "none")
                 .text("hardware/mouse", () -> spec.model().portable() ? "built-in pointer" : ports.mouse ? "plugged in" : "none")
@@ -132,7 +141,51 @@ public final class Machine {
     }
 
     public void type(byte[] keys) {
-        if (power != Power.OFF) keyboard.add(keys);
+        final Gpu card = gpu;
+        if (power == Power.RUNNING && card != null && card.on() && !card.leaveIfStuck()) card.keys(keys);
+        else if (power != Power.OFF) keyboard.add(keys);
+    }
+
+    /** Moves the mouse to a place on the screen and presses its buttons. */
+    public void mouse(int x, int y, int buttons, int wheel) {
+        final Gpu card = gpu;
+        if (power == Power.RUNNING && card != null && card.on() && (ports.mouse || spec.model().portable())) card.mouse(x, y, buttons, wheel);
+    }
+
+    /** Whether the screen shows a picture instead of text. */
+    public boolean graphics() {
+        final Gpu card = gpu;
+        return card != null && card.on();
+    }
+
+    /** For the tests. */
+    Gpu gpu() {
+        return gpu;
+    }
+
+    /** Where the mouse pointer is, see {@link Gpu#pointer()}. */
+    public int pointer() {
+        final Gpu card = gpu;
+        return card == null ? -1 : card.pointer();
+    }
+
+    /** The newest part of the picture, or null when nothing changed. */
+    public Gpu.Frame takeFrame() {
+        return frame.getAndSet(null);
+    }
+
+    /** Someone new looks at the screen, so the next part is all of it. */
+    public void wantFullFrame() {
+        wantsFullFrame = true;
+    }
+
+    /** Packing the picture takes a moment, so it happens here and not on the thread of the game. */
+    private void prepareFrame() {
+        if (gpu == null || frame.get() != null && !wantsFullFrame) return;
+        final boolean all = wantsFullFrame;
+        wantsFullFrame = false;
+        final Gpu.Frame next = all ? gpu.full() : gpu.poll();
+        if (next != null) frame.set(next);
     }
 
     /** Puts the install disc in the drive, or takes it out when the file is null. The file is made when it is missing. */
@@ -167,6 +220,7 @@ public final class Machine {
         WORKERS.execute(() -> {
             try {
                 slice();
+                prepareFrame();
             } catch (Throwable e) {
                 LOG.error("{} stopped working", spec.model(), e);
                 cutPower();
@@ -224,9 +278,10 @@ public final class Machine {
             final MachineSpec.Disk disk = spec.disks().get(i);
             media[i] = new CountingDisk(ByteBufferBlockDevice.createFromFile(disk.image().toFile(), disk.part().amount * 1024L * 1024, false));
         }
+        gpu = Gpu.of(spec.video());
         try (InputStream firmware = resource("firmware.bin")) {
             return new Board(firmware.readAllBytes(), 8192, spec.cpu().hz(), spec.ramMb(), files,
-                    fromDisc ? spec.disks().size() : bootDisk, fromDisc ? " atrf.install" : "", media);
+                    fromDisc ? spec.disks().size() : bootDisk, fromDisc ? " atrf.install" : spec.model().server() ? " atrf.type=server" : "", gpu, media);
         }
     }
 
@@ -373,6 +428,8 @@ public final class Machine {
             LOG.error("Could not close the disks of a {}", spec.model(), e);
         }
         board = null;
+        if (gpu != null && gpu.on()) frame.set(new Gpu.Frame(0, 0, 0, 0, 0, 0, new byte[0]));
+        gpu = null;
         discInUse = false;
         ports.clearOutputs();
         terminal.clear();

@@ -1,6 +1,8 @@
 package kompsos.atrf.selftest;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.net.KeysPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.ComputerBlockEntity;
@@ -99,13 +101,21 @@ public final class SelfTest {
             custom();
             return;
         }
+        if ("desktop".equals(System.getenv("ATRF_ONLY"))) {
+            desktop();
+            return;
+        }
+        if ("server".equals(System.getenv("ATRF_ONLY"))) {
+            servers();
+            return;
+        }
         if ("old".equals(System.getenv("ATRF_ONLY"))) { // A world of an older version, copied into run-selftest/saves.
             step("the monitor still looks straight ahead", () -> {}, () -> !computer().has(Piece.MONITOR) || ((DeskBlockEntity) computer()).turn() == 0, 40);
             step("the case still has its parts", () -> {}, () -> !computer().part(Slot.CPU).isEmpty() && !computer().part(Slot.POWER).isEmpty(), 40);
             step("start it if it is off", () -> {
                 if (!is(TestBench.COMPUTER, DeskBlock.ON)) use(TestBench.COMPUTER, BUTTON);
             }, () -> is(TestBench.COMPUTER, DeskBlock.ON), 100);
-            step("it starts", () -> {}, () -> text().contains("minestone:~#"), 1600);
+            prompt("it starts", () -> {}, "minestone:~#", 1600);
             command("clear; hardware; ls -la; driver list");
             pause(10);
             picture("90-old-world");
@@ -136,7 +146,7 @@ public final class SelfTest {
         step("click the monitor to use it in the world", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
         step("Linux starts", () -> {}, () -> text().contains("NET: Registered"), 1200);
         picture("04-boot");
-        step("prompt", () -> {}, () -> text().contains("minestone:~#"), 1200);
+        prompt("prompt", () -> {}, "minestone:~#", 1200);
         command("minestone-help");
         picture("05-in-world");
         leave();
@@ -210,7 +220,7 @@ public final class SelfTest {
         reopen();
         step("cables are still in", () -> {}, () -> TestBench.LAMP_PORT.equals(computer().cable(0)) && TestBench.LEVER_PORT.equals(computer().cable(1))
                 && TestBench.COMPUTER.equals(computer().cable(DeskBlockEntity.DISPLAY)), 40);
-        step("computer starts again by itself", () -> {}, () -> text().contains("minestone:~#"), 1200);
+        prompt("computer starts again by itself", () -> {}, "minestone:~#", 1200);
         command("clear; cat note; lamp on");
         step("file and drivers are still there", () -> {}, () -> text().contains("remember-me") && is(TestBench.LAMP, RedstoneLampBlock.LIT), 60);
         step("shut down", () -> type("poweroff\r"), () -> !computer().lit, 600);
@@ -221,10 +231,12 @@ public final class SelfTest {
         separatePieces();
         workshop();
         custom();
+        servers();
         aimedMonitors();
         laptop();
         step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
         view(0.5, -60, -2.2, 0, 12);
+        desktop();
 
         step("clear the floor", () -> server(level -> level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(16)).forEach(ItemEntity::discard)), null, 10);
         step("break the first computer", () -> server(level -> level.destroyBlock(TestBench.COMPUTER, true)),
@@ -238,7 +250,7 @@ public final class SelfTest {
             click(TestBench.COMPUTER.below(), new Vec3(0.5, 1, 0.5), Direction.UP);
         }, () -> computer() != null && Piece.CASE.in(computer().getBlockState()) && !Piece.MONITOR.in(computer().getBlockState()), 60);
         emptyHand();
-        step("start it", () -> use(TestBench.COMPUTER, BUTTON), () -> text().contains("minestone:~#"), 1400);
+        prompt("start it", () -> use(TestBench.COMPUTER, BUTTON), "minestone:~#", 1400);
         plug("keyboard next to it", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_KEYBOARD, KEYBOARD, TestBench.COMPUTER, CASE_FRONT, null);
         step("that keyboard is still taken, so it came loose", () -> {}, () -> keyboard().host(Piece.KEYBOARD) == null, 40);
         plug("keyboard now", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_KEYBOARD, KEYBOARD, TestBench.COMPUTER, CASE_FRONT,
@@ -257,7 +269,8 @@ public final class SelfTest {
         emptyHand();
         step("start it if it is off", () -> {
             if (!computer().getBlockState().getValue(DeskBlock.ON)) use(TestBench.COMPUTER, BUTTON);
-        }, () -> computer().lit && text().contains("minestone:~#"), 1400);
+        }, () -> computer().lit, 1400);
+        prompt("its command line", () -> {}, "minestone:~#", 1400);
         step("lean in", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
         command("clear; ls -la /root; cat /etc/issue; driver list");
         picture("51-old-files");
@@ -282,7 +295,7 @@ public final class SelfTest {
         emptyHand();
         step("start the separate computer", () -> use(TestBench.SPREAD_CASE, BUTTON),
                 () -> GAME.level.getBlockEntity(TestBench.SPREAD_MONITOR) instanceof DeskBlockEntity monitor && monitor.lit, 60);
-        step("prompt on the separate monitor", () -> {}, () -> text().contains("minestone:~#"), 1400);
+        prompt("prompt on the separate monitor", () -> {}, "minestone:~#", 1400);
         picture("21-separate-on");
         view(3.2, -57.9, 0.6, -140, 35);
         picture("22-separate-cables");
@@ -360,7 +373,7 @@ public final class SelfTest {
         emptyHand();
         step("start with the new parts", () -> use(TestBench.WORKSHOP, BUTTON), () -> text().contains("OCS Shard DX4") && text().contains("Minecron 64 MB"), 400);
         picture("38-new-parts-bios");
-        step("prompt with the new parts", () -> {}, () -> text().contains("minestone:~#"), 1400);
+        prompt("prompt with the new parts", () -> {}, "minestone:~#", 1400);
         command("clear; disk list; disk format --yes; df -h /disk2; disk list");
         step("the second disk works", () -> {}, () -> text().contains("/disk2"), 40);
         step("lean in", () -> use(TestBench.WORKSHOP, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
@@ -447,7 +460,7 @@ public final class SelfTest {
         answer("yes", "Press Enter to restart");
         picture("89-finished");
         step("restart", () -> type("\r"), () -> text().contains("AmberBIOS"), 200);
-        step("the new system starts", () -> {}, () -> text().contains("tower:~#"), 1600);
+        prompt("the new system starts", () -> {}, "tower:~#", 1600);
         command("clear; system; package list; hardware");
         picture("89b-installed");
         leave();
@@ -458,7 +471,7 @@ public final class SelfTest {
         view(-6.8, -58.8, 0.2, -50, 30);
         picture("89d-tower-back");
         emptyHand();
-        step("switch the tower off", () -> use(at, button), () -> !is(at, DeskBlock.ON), 200);
+        step("switch the tower off", () -> use(at, button), () -> !is(at, DeskBlock.ON), 600);
 
         // The other new computers, and how they look as items.
         view(0.5, -58.9, -3.6, 0, 42);
@@ -504,6 +517,72 @@ public final class SelfTest {
         step("close it", () -> GAME.setScreen(null), null, 5);
         step("clear the floor of these", () -> server(level -> level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(16)).forEach(ItemEntity::discard)), null, 10);
         step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
+    }
+
+    /** Starts a server, swaps its disks from the front, and looks inside. */
+    private static void servers() {
+        final BlockPos at = TestBench.SERVER, sunflower = new BlockPos(2, -60, -2);
+        final Vec3 button = Chassis.NETHERSERVER_LC.button.getCenter().with(Direction.Axis.Z, 5);
+        step("go to the server", () -> subject = at, null, 1);
+        view(2.6, -60, 1.4, -84, 28);
+        emptyHand();
+        picture("a0-server-off");
+        step("start the server", () -> use(at, button), () -> text().contains("Hewlett-Pickaxe BIOS"), 200);
+        prompt("it sets itself up", () -> {}, "server:~#", 1600);
+        command("clear; system; service list; disk list");
+        step("it is a server", () -> {}, () -> text().contains("type  server"), 2);
+        picture("a1-server-on");
+        step("pull a disk while it is on", () -> flat(at, front(Slot.BAY2)), null, 6);
+        step("it stays", () -> {}, () -> !computer().part(Slot.BAY2).isEmpty(), 2);
+        step("switch the server off", () -> use(at, button), () -> !is(at, DeskBlock.ON), 300);
+        step("slide a disk out", () -> flat(at, front(Slot.BAY2)), () -> computer().part(Slot.BAY2).isEmpty() && GAME.player.getMainHandItem().is(item(Part.SEAGRAVEL_BOULDER_170)), 40);
+        pause(2);
+        picture("a2-disk-sliding-out");
+        pause(10);
+        step("slide it into another bay", () -> flat(at, front(Slot.BAY5)), () -> !computer().part(Slot.BAY5).isEmpty(), 40);
+        hold(AtRf.stack(Part.WESTERN_DIGGITAL_QUARRY_500));
+        step("slide a bigger one in", () -> flat(at, front(Slot.BAY2)), () -> !computer().part(Slot.BAY2).isEmpty(), 40);
+        hold(AtRf.stack(Part.KINGSTONE_ECC_128));
+        step("memory needs the lid open", () -> flat(at, top(Slot.RAM2)), null, 6);
+        step("so it stays out", () -> {}, () -> computer().part(Slot.RAM2).isEmpty(), 2);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("loosen the first screw of the server", () -> flat(at, Chassis.screwInCase(0)), () -> computer().screwOut(0), 40);
+        step("loosen the second screw of the server", () -> flat(at, Chassis.screwInCase(1)), () -> computer().screwsOut(), 40);
+        emptyHand();
+        step("open the lid of the server", () -> flat(at, new Vec3(8, 4, 10)), () -> computer().lidOpen(), 40);
+        pause(14);
+        build(at, Part.KINGSTONE_ECC_128, Slot.RAM2);
+        view(3.2, -58.6, 1.4, -84, 52);
+        pause(12);
+        picture("a3-server-inside");
+        view(4.6, -58.4, -0.6, -20, 50);
+        picture("a4-server-side");
+        emptyHand();
+        step("close the lid of the server", () -> flat(at, new Vec3(8, 10, 15.6)), () -> !computer().lidOpen(), 40);
+        view(2.6, -60, 1.4, -84, 28);
+        prompt("start it again", () -> use(at, button), "server:~#", 1600);
+        command("clear; disk list; free -m");
+        step("it has the new parts", () -> {}, () -> text().contains("Quarry 500 MB"), 2);
+        picture("a5-server-new-parts");
+        step("switch it off for good", () -> use(at, button), () -> !is(at, DeskBlock.ON), 300);
+
+        view(0.5, -58.9, -3.6, -40, 35);
+        place("the Sunflower", new ItemStack(AtRf.CASES.get(Chassis.ULTRA_PETAL).get()), sunflower);
+        emptyHand();
+        step("start the Sunflower", () -> {
+            subject = sunflower;
+            use(sunflower, Chassis.ULTRA_PETAL.button.getCenter().with(Direction.Axis.Z, 5));
+        }, () -> text().contains("Sunflower OpenBloom"), 200);
+        view(1.7, -59.6, -3.6, -24, 35);
+        picture("a6-sunflower");
+        prompt("it runs", () -> {}, "server:~#", 1600);
+        step("break the running Sunflower", () -> server(level -> level.destroyBlock(sunflower, true)), () -> dropped(AtRf.CASES.get(Chassis.ULTRA_PETAL).get()) == 1, 60);
+        step("clear the floor of it", () -> server(level -> level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(16)).forEach(ItemEntity::discard)), null, 10);
+        step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
+    }
+
+    private static Vec3 front(Slot bay) {
+        return bay.box.getCenter().with(Direction.Axis.Z, bay.box.minZ + 0.3);
     }
 
     /** Clicks a point that is given for a case that lies flat. */
@@ -600,7 +679,7 @@ public final class SelfTest {
         step("no screen opens", () -> {}, () -> GAME.screen == null, 2);
         step("press its power button", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), () -> computer().lit && text().contains("Battery"), 300);
         picture("62-laptop-bios");
-        step("prompt on the laptop", () -> {}, () -> text().contains("minestone:~#"), 1600);
+        prompt("prompt on the laptop", () -> {}, "minestone:~#", 1600);
         step("click its keys", () -> use(TestBench.LAPTOP, LAPTOP_KEYS), () -> GAME.screen instanceof DeskScreen, 40);
         command("clear; hardware; driver list");
         pause(6);
@@ -691,7 +770,7 @@ public final class SelfTest {
         plug("a monitor for the laptop", AtRf.DISPLAY_CABLE.get(), AIMED, new Vec3(8, 6, 8), TestBench.LAPTOP, LAPTOP_KEYS, () -> AIMED.equals(computer().cable(ComputerBlockEntity.DISPLAY)));
         emptyHand();
         step("start it on the new battery", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), () -> text().contains("49152 KB"), 400);
-        step("prompt with more memory", () -> {}, () -> text().contains("minestone:~#"), 1600);
+        prompt("prompt with more memory", () -> {}, "minestone:~#", 1600);
         command("clear; cat note");
         step("its files are still there", () -> {}, () -> text().contains("laptop-files"), 40);
         view(1.2, -59.2, -2.6, 200, 20);
@@ -714,7 +793,7 @@ public final class SelfTest {
         }, () -> computer() != null, 60);
         emptyHand();
         step("open the moved laptop", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN), 40);
-        step("start the moved laptop", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), () -> text().contains("minestone:~#"), 1600);
+        prompt("start the moved laptop", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), "minestone:~#", 1600);
         command("clear; cat note; free -m");
         step("its files came along", () -> {}, () -> text().contains("laptop-files"), 40);
         step("take the battery out while it runs", () -> server(level -> ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).part(Slot.LAPTOP_BATTERY).setCount(0)), () -> !laptopIs(DeskBlock.ON), 60);
@@ -780,6 +859,88 @@ public final class SelfTest {
 
     private static void picture(String name) {
         step("picture " + name, () -> Screenshot.grab(GAME.gameDirectory, name + ".png", GAME.getMainRenderTarget(), message -> {}), null, 2);
+    }
+
+    /** Waits for the command line. A desktop that comes up first is left with F10. */
+    private static void prompt(String name, Runnable action, String text, int timeout) {
+        step(name, () -> {
+            action.run();
+            leaveDesktop = 0;
+        }, () -> {
+            if (computer() != null && computer().screen.graphics() && leaveDesktop++ % 60 == 20) PacketDistributor.sendToServer(new KeysPayload(computer().keyboardAt(), "\033[21~".getBytes()));
+            return text().contains(text) && !computer().screen.graphics();
+        }, timeout);
+    }
+
+    private static int leaveDesktop;
+
+    private static void press(int x, int y, boolean down) {
+        step("mouse", () -> ((KeyboardScreen) GAME.screen).press(x, y, down), null, 2);
+    }
+
+    private static void clickDots(int x, int y) {
+        press(x, y, true);
+        press(x, y, false);
+    }
+
+    private static void doubleClick(int x, int y) {
+        clickDots(x, y);
+        clickDots(x, y);
+    }
+
+    private static void desktop() {
+        step("start the computer", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 60);
+        step("the desktop appears", () -> {}, () -> computer().screen.graphics(), 1600);
+        pause(60);
+        picture("b0-desktop-in-world");
+        step("lean in", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
+        pause(12);
+        press(300, 200, false);
+        picture("b1-desktop-lean");
+        doubleClick(40, 30);
+        pause(60);
+        picture("b2-files");
+        clickDots(200, 61);
+        pause(20);
+        step("type a name", () -> type("plans\r"), null, 40);
+        picture("b3-new-folder");
+        doubleClick(40, 160);
+        pause(100);
+        step("ask for the new folder", () -> type("ls -d plans && lamp\r"), null, 60);
+        picture("b4-terminal");
+        leave();
+        sneak(true);
+        step("full screen", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof ComputerScreen, 40);
+        press(300, 300, false);
+        press(320, 48, true);
+        press(330, 100, true);
+        press(330, 180, true);
+        press(330, 180, false);
+        pause(20);
+        picture("b5-full-screen-moved");
+        leave();
+        sneak(false);
+        prompt("back to the command line", () -> {}, "minestone:~#", 200);
+        command("clear; ls");
+        step("the folder is there", () -> {}, () -> text().contains("plans"), 2);
+        picture("b6-text-again");
+        step("the desktop comes back", () -> type("exit\r"), () -> computer().screen.graphics(), 200);
+        step("hold the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> !computer().lit, 200);
+        step("the picture is gone", () -> {}, () -> !computer().screen.graphics(), 40);
+        step("fit a 3D card", () -> server(level -> {
+            final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
+            desk.setPart(desk.videoSlot(), AtRf.stack(Part.MVIDIBLOC_RIVET));
+        }), null, 10);
+        step("start it with the 3D card", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 60);
+        step("the desktop appears again", () -> {}, () -> computer().screen.graphics(), 1600);
+        pause(60);
+        step("lean in again", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
+        doubleClick(40, 350);
+        pause(160);
+        picture("b7-caves");
+        leave();
+        picture("b8-caves-in-world");
+        step("hold the power button again", () -> use(TestBench.COMPUTER, BUTTON), () -> !computer().lit, 200);
     }
 
     private static void view(double x, double y, double z, float yaw, float pitch) {

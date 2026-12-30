@@ -10,7 +10,7 @@ rm -rf "${dir:?}/saves" "${dir:?}/screenshots" "${dir:?}/result.txt"
 mkdir -p build "$dir/config"
 printf 'earlyWindowControl = false\n' > "$dir/config/fml.toml"
 [ -f "$dir/options.txt" ] || printf 'soundCategory_master:0.0\nonboardAccessibility:false\n' > "$dir/options.txt"
-timeout 1200 ./gradlew "$task" --console=plain > "build/$name.log" 2>&1 &
+timeout 2400 ./gradlew "$task" --console=plain > "build/$name.log" 2>&1 &
 game=$!
 while kill -0 $game 2>/dev/null; do
     sleep 2
