@@ -11,6 +11,10 @@ compact setup on a bench, a setup with every piece in its own block, and a compu
 the hotbar has the steps. Every version makes a new
 test world of its own, in `run/saves`.
 
+`Play AT-RF.bat` starts the last version that passed every check. `Play AT-RF untested.bat` starts the newest
+work, from the `untested` folder. That one compiles and nothing more is promised. It has its own worlds and
+settings in `untested/run`, so it can't harm the stable ones.
+
 | Command | What it does |
 | --- | --- |
 | `.\gradlew.bat runTestWorld` | Opens the test world |
