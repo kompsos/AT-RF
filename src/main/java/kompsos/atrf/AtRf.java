@@ -1,5 +1,12 @@
 package kompsos.atrf;
 
+import kompsos.atrf.block.AntennaBlockEntity;
+import kompsos.atrf.block.CameraItem;
+import kompsos.atrf.block.Gear;
+import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.PhotoItem;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.Chassis;
@@ -76,6 +83,21 @@ public final class AtRf {
     public static final DeferredBlock<JackBlock> JACK = BLOCKS.registerBlock("phone_jack", JackBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).strength(0.5F).sound(SoundType.METAL).noOcclusion().noCollission().pushReaction(PushReaction.DESTROY));
 
+    /** Radios, antennas and what goes with them. */
+    public static final Map<Gear, DeferredBlock<GearBlock>> GEAR = new EnumMap<>(Gear.class);
+    public static final Map<Gear, DeferredItem<BlockItem>> GEAR_ITEMS = new EnumMap<>(Gear.class);
+    public static final Map<Gear, DeferredHolder<BlockEntityType<?>, BlockEntityType<GearBlockEntity>>> GEAR_ENTITIES = new EnumMap<>(Gear.class);
+
+    static {
+        for (Gear gear : Gear.values()) {
+            final DeferredBlock<GearBlock> block = BLOCKS.registerBlock(gear.id(), p -> new GearBlock(gear, p),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1, 6).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
+            GEAR.put(gear, block);
+            GEAR_ITEMS.put(gear, ITEMS.registerSimpleBlockItem(block));
+            GEAR_ENTITIES.put(gear, BLOCK_ENTITIES.register(gear.id(), () -> BlockEntityType.Builder.<GearBlockEntity>of((pos, state) -> gear.newEntity(pos, state), block.get()).build(null)));
+        }
+    }
+
     public static final Map<LaptopKind, DeferredBlock<LaptopBlock>> LAPTOPS = new EnumMap<>(LaptopKind.class);
     public static final Map<LaptopKind, DeferredItem<LaptopItem>> LAPTOP_ITEMS = new EnumMap<>(LaptopKind.class);
     public static final Map<Chassis, DeferredItem<PieceItem>> CASES = new EnumMap<>(Chassis.class);
@@ -106,6 +128,10 @@ public final class AtRf {
     public static final DeferredItem<CableItem> PERIPHERAL_CABLE = cable("peripheral_cable", CableItem.Kind.PERIPHERAL);
     public static final DeferredItem<CableItem> NETWORK_CABLE = cable("network_cable", CableItem.Kind.NETWORK);
     public static final DeferredItem<CableItem> PHONE_CABLE = cable("phone_cable", CableItem.Kind.PHONE);
+    public static final DeferredItem<CableItem> ANTENNA_CABLE = cable("antenna_cable", CableItem.Kind.ANTENNA);
+    public static final DeferredItem<CableItem> AUDIO_CABLE = cable("audio_cable", CableItem.Kind.AUDIO);
+    public static final DeferredItem<CameraItem> CAMERA = ITEMS.registerItem("polarock_600", CameraItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredItem<PhotoItem> PHOTO_ITEM = ITEMS.registerItem("photo", PhotoItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<BlockItem> HUB_ITEM = ITEMS.registerSimpleBlockItem(HUB);
     public static final DeferredItem<BlockItem> JACK_ITEM = ITEMS.registerSimpleBlockItem(JACK);
     public static final DeferredItem<Item> SCREWDRIVER = ITEMS.registerSimpleItem("screwdriver", new Item.Properties().stacksTo(1));
@@ -145,6 +171,9 @@ public final class AtRf {
     /** Where the first end of a cable is plugged in. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CableItem.End>> CABLE_START = COMPONENTS.registerComponentType(
             "cable_end", b -> b.persistent(CableItem.End.CODEC).networkSynchronized(CableItem.End.STREAM_CODEC));
+    /** The picture on a photo. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> PHOTO = COMPONENTS.registerComponentType(
+            "photo", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
     /** The points a player has pinned a cable to so far. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CableRoute>> CABLE_ROUTE = COMPONENTS.registerComponentType(
             "cable_route", b -> b.persistent(CableRoute.CODEC).networkSynchronized(CableRoute.STREAM_CODEC));
@@ -160,7 +189,8 @@ public final class AtRf {
                     CASES.values().forEach(item -> all.add(item.toStack()));
                     LAPTOP_ITEMS.values().forEach(item -> all.add(item.toStack()));
                     for (var item : List.of(MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
-                            SERIAL_PORT_ITEM, SERIAL_CABLE, HUB_ITEM, NETWORK_CABLE, JACK_ITEM, PHONE_CABLE, SCREWDRIVER)) all.add(new ItemStack(item.get()));
+                            SERIAL_PORT_ITEM, SERIAL_CABLE, HUB_ITEM, NETWORK_CABLE, JACK_ITEM, PHONE_CABLE, ANTENNA_CABLE, AUDIO_CABLE, CAMERA, SCREWDRIVER)) all.add(new ItemStack(item.get()));
+                    GEAR_ITEMS.values().forEach(item -> all.add(item.toStack()));
                     PARTS.values().forEach(item -> all.add(item.toStack()));
                     final ItemStack system = stack(Part.SEAGRAVEL_ROCK_40);
                     system.set(WITH_SYSTEM, Unit.INSTANCE);
@@ -177,7 +207,9 @@ public final class AtRf {
         COMPONENTS.register(bus);
         bus.addListener(Net::register);
         NeoForge.EVENT_BUS.addListener(Computers::onServerStopping);
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> AntennaBlockEntity.forget());
         NeoForge.EVENT_BUS.addListener(DeskBlock::onRightClick);
+        NeoForge.EVENT_BUS.addListener(GearBlock::onRightClick);
         if (TestBench.ENABLED) NeoForge.EVENT_BUS.addListener(TestBench::onLogin);
     }
 

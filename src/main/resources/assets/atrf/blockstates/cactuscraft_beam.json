@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/cactuscraft_beam"
+    },
+    "facing=east": {
+      "model": "atrf:block/cactuscraft_beam",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/cactuscraft_beam",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/cactuscraft_beam",
+      "y": 270
+    }
+  }
+}

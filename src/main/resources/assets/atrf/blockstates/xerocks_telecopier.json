@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/xerocks_telecopier"
+    },
+    "facing=east": {
+      "model": "atrf:block/xerocks_telecopier",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/xerocks_telecopier",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/xerocks_telecopier",
+      "y": 270
+    }
+  }
+}

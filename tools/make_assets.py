@@ -928,6 +928,10 @@ def parts():
     notes = lambda box: box([0.24, 1.75, 0.45], [0.26, 2.15, 1.7], (58, 130, 62), paint={"east": lambda f: f.art(0, 0, ("..www", "..w.w", ".ww.w"), {"w": WHITE})}, skip=("west",))
     part("creeptive_noteblaster", slab, 3, card((58, 134, 64), [(0.45, 0.55, 1.1, 1.1), (1.9, 1.5, 0.6, 0.6), (1.9, 0.6, 0.6, 0.6)], jacks, extra=both(caps((2.8, 2), (3.15, 2), (3.5, 2), (2.8, 0.7), (3.15, 0.7)), notes)))
 
+    purple = (112, 52, 116)
+    part("quartztronics_skylink", slab, 3, card(purple, [(0.5, 0.6, 1.1, 1.1), (1.95, 0.65, 0.6, 0.6)], [(1.75, 2.15, 4.6, INK, (216, 96, 70)), (1.15, 1.55, 4.6, INK, (216, 96, 70))],
+                                                extra=both(crystal(2.9, 0.8), lambda box: box([0.24, 1.55, 1.8], [0.62, 2.1, 3.1], (190, 194, 200), paint={"east": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, (150, 154, 160), 2)}, skip=("west",)))))
+
     # -------------------------------------------------------------- power supplies
     def supply(body, color, words):
         def draw(box):
@@ -1072,6 +1076,8 @@ def flat():
     sprite("peripheral_cable", cable, {"s": (138, 95, 192), "b": (220, 224, 230), **light})
     sprite("network_cable", cable, {"s": (215, 227, 238), "b": GOLD, "d": (110, 160, 220), "k": (66, 112, 176)})
     sprite("phone_cable", cable, {"s": (150, 200, 206), "b": GOLD, **light})
+    sprite("antenna_cable", cable, {"s": (206, 176, 96), "b": (250, 236, 190), "d": (62, 63, 70), "k": (30, 31, 36)})
+    sprite("audio_cable", cable, {"s": (201, 85, 60), "b": (226, 228, 232), **dark})
     sprite("screwdriver", ["................",
                            "...........hh...",
                            "..........hrrh..",
@@ -1090,6 +1096,150 @@ def flat():
                            "................"],
            {"h": (124, 36, 28), "r": (184, 58, 46), "l": (220, 100, 84), "s": (214, 218, 224), "g": (140, 144, 151)}, "item/handheld")
     Image.new("RGBA", (4, 4), (255, 255, 255, 255)).save(ASSETS / "textures/white.png")
+
+
+def placed(name, item):
+    """A block that looks to the player who puts it down."""
+    write(ASSETS / f"blockstates/{name}.json", {"variants": {f"facing={f}": {"model": f"atrf:block/{name}", **({"y": y} if y else {})} for f, y in FACINGS}})
+    if item: write(ASSETS / f"models/item/{name}.json", {"parent": f"atrf:block/{name}", "display": item})
+
+
+def gear():
+    """Everything for radio. The front is at the north, and a front seen by a player has its left at a high x."""
+    at = lambda scale, up=0: {"gui": {"rotation": [30, 225, 0], "translation": [0, up, 0], "scale": [scale] * 3}}
+    socket = lambda a, x, y, z, color, r=0.55: a.box([x - r, y - r, z], [x + r, y + r, z + 0.35], color, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
+    brass, jackred = (198, 170, 96), (170, 70, 52)
+
+    def knob(a, v, y, r, z, color, cap=None, deep=0.7):
+        """A round knob from crossed boxes. V counts from the left as a player sees it."""
+        x = 16 - v
+        for k in (1, 0.72):
+            a.box([x - r * k, y - r * (1.72 - k), z - deep], [x + r * k, y + r * (1.72 - k), z], color, skip=("south",))
+        if cap: a.box([x - r * 0.55, y - r * 0.55, z - deep - 0.08], [x + r * 0.55, y + r * 0.55, z - deep], cap, skip=("south",))
+
+    # Hollowcrafters S-38: a tube receiver from the forties. The hand of the dial is drawn by GearRenderer.
+    a = Atlas("hollowcrafters_s38", 256, 4)
+    body, gold = (62, 62, 66), (222, 190, 120)
+
+    def front(f):
+        f.sunk(3, 3, f.w - 3, 16, (228, 206, 150))
+        f.rect(5, 9, f.w - 5, 10, (96, 60, 36))
+        for i in range(24): f.rect(6 + i * 2, 7 if i % 4 else 5, 7 + i * 2, 9, (96, 60, 36))
+        for i in range(12): f.rect(7 + i * 4, 11, 8 + i * 4, 13, (150, 50, 36))
+        f.rect(2, 17, f.w - 2, 18, gold)
+        f.slots(18, 20, 32, 29, (30, 30, 33), 2)
+
+    def tubes(f):  # Slits in the lid, and the warm light of the tubes below
+        f.slots(6, 6, f.w - 6, f.h - 6, (24, 24, 26), 3)
+        for x, y in ((14, 14), (26, 20), (40, 13)): f.disk(x, y, 2, (232, 130, 50))
+    a.box([1, 0.4, 4], [15, 8, 13], body, paint={"north": front, "up": tubes, "south": lambda f: f.slots(6, 5, f.w - 6, 11, (24, 24, 26), 3), "east": lambda f: f.slots(8, 8, f.w - 8, 18, (34, 34, 37), 3), "west": lambda f: f.slots(8, 8, f.w - 8, 18, (34, 34, 37), 3)})
+    knob(a, 3.4, 2.0, 0.95, 4, (30, 28, 28), gold)
+    knob(a, 11.5, 2.05, 1.35, 4, (30, 28, 28), gold, 0.9)
+    socket(a, 3.5, 5, 13, brass); socket(a, 9, 2, 13, jackred); socket(a, 12, 2, 13, jackred)
+    for x in (2, 13):
+        for z in (5, 11): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
+    a.save(); placed("hollowcrafters_s38", at(0.8, 2))
+
+    # Kenwoodland TS-440: a transceiver from the eighties. The numbers and the meter are drawn by GearRenderer.
+    a = Atlas("kenwoodland_ts440", 256, 4)
+    body, face = (52, 55, 60), (38, 40, 45)
+
+    def front(f):
+        f.rect(1, 1, f.w - 1, f.h - 1, face)
+        f.sunk(13, 1, 43, 9, (12, 20, 24))
+        f.raised(3, 3, 9, 8, (86, 90, 98)); f.rect(4, 4, 8, 5, (214, 70, 46))
+        for i in range(3):
+            for j in range(2): f.raised(45 + i * 3, 2 + j * 4, 47 + i * 3, 5 + j * 4, (112, 116, 124))
+        for i in range(4): f.raised(3 + i * 4, 11, 6 + i * 4, 13, (112, 116, 124))
+        f.ring(12, 19, 0.7, (150, 154, 160))
+        for x in (39, 45, 51): f.dot(x, 11, (220, 220, 214)); f.dot(x, 18, (220, 220, 214))
+    a.box([1, 0.4, 3.2], [15, 6.5, 14], body, paint={"north": front, "up": lambda f: (f.slots(6, 24, 34, f.h - 5, (26, 28, 31), 3), f.slots(38, 24, f.w - 6, f.h - 5, (26, 28, 31), 3)),
+                                                   "south": lambda f: f.slots(24, 3, f.w - 4, 14, (26, 28, 31), 2, True)})
+    knob(a, 8, 2.15, 1.55, 3.2, (28, 29, 33), (52, 54, 60), 0.75)
+    for v, y in ((10.8, 1.3), (12.3, 1.3), (13.8, 1.3), (10.8, 3.0), (12.3, 3.0), (13.8, 3.0)): knob(a, v, y, 0.45, 3.2, (24, 25, 28), (96, 100, 108), 0.4)
+    socket(a, 2.7, 1.4, 3.05, SILVER, 0.5)
+    a.elements.pop()  # The microphone socket belongs on the front.
+    a.box([12.6, 1.0, 3.0], [13.8, 2.2, 3.2], SILVER, skip=("south",), paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (30, 31, 35)), f.dot(2, 2, GOLD))})
+    socket(a, 3.5, 4.5, 14, brass); socket(a, 6, 2, 14, jackred); socket(a, 9, 2, 14, jackred); socket(a, 12, 2, 14, jackred)
+    for x in (2, 13):
+        for z in (4, 12): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
+    a.save(); placed("kenwoodland_ts440", at(0.8, 2))
+
+    # Antennas. The head of the beam turns, so in the world it is drawn by GearRenderer.
+    alu, green = (196, 201, 208), (76, 138, 70)
+
+    def foot(a, top):
+        a.box([6, 0, 6], [10, 0.6, 10], (96, 100, 106), paint={"up": lambda f: [f.dot(x, y, (40, 42, 46)) for x in (2, f.w - 3) for y in (2, f.h - 3)]})
+        a.box([7.1, 0.6, 7.1], [8.9, 2.6, 8.9], green, skip=("down",))
+        a.box([7.4, 2.6, 7.4], [8.6, top, 8.6], alu, skip=("down",))
+        socket(a, 8, 1.5, 8.9, brass, 0.4)
+    a = Atlas("cactuscraft_whip", 64, 2)
+    foot(a, 9)
+    a.box([7, 9, 7], [9, 11.5, 9], green, paint={k: lambda f: f.slots(0, 0, f.w, f.h, (188, 120, 60), 2) for k in ("north", "south", "east", "west")})
+    a.box([7.7, 11.5, 7.7], [8.3, 31, 8.3], alu, skip=("down",)); a.box([7.55, 31, 7.55], [8.45, 32, 8.45], (214, 60, 46))
+    for p, q, turn in (([8, 8.7, 7.8], [14, 9, 8.2], ("z", -22.5, (8, 9, 8))), ([2, 8.7, 7.8], [8, 9, 8.2], ("z", 22.5, (8, 9, 8))), ([7.8, 8.7, 8], [8.2, 9, 14], ("x", 22.5, (8, 9, 8))), ([7.8, 8.7, 2], [8.2, 9, 8], ("x", -22.5, (8, 9, 8)))):
+        a.box(p, q, alu, turn=turn)
+    a.save(); placed("cactuscraft_whip", {"gui": {"rotation": [20, 225, 0], "translation": [0, -3.6, 0], "scale": [0.45] * 3}})
+    a = Atlas("cactuscraft_beam", 128, 2)
+    foot(a, 14)
+    a.box([6.8, 13, 6.8], [9.2, 15.4, 9.2], (70, 74, 80))
+    a.save(); placed("cactuscraft_beam", None)
+    a.box([7.6, 15.4, -9], [8.4, 16.2, 25], alu)
+    for z, half, c in ((-7, 8.5, alu), (0, 9.5, alu), (8, 10.5, alu), (15, 11.5, (214, 60, 46)), (23, 13, alu)): a.box([8 - half, 16.2, z - 0.25], [8 + half, 16.7, z + 0.25], c)
+    a.save_texture()
+    a.model("item/cactuscraft_beam", display={"gui": {"rotation": [30, 225, 0], "translation": [0, -2, 0], "scale": [0.46] * 3}})
+
+    # Tellystone 33: a teletype. The paper is drawn by GearRenderer.
+    a = Atlas("tellystone_33", 256, 4)
+    body, trim, key = (206, 198, 172), (128, 124, 112), (60, 62, 68)
+
+    def board(f):
+        f = f.turned()
+        for row in range(4):
+            for i in range(11): f.raised(5 + i * 4 + row % 2 * 2 - 1, 1 + row * 4, 8 + i * 4 + row % 2 * 2 - 1, 4 + row * 4, key if 0 < i < 10 else (150, 60, 48))
+    a.box([1, 0, 2], [15, 3.4, 7], body, paint={"north": lambda f: f.rect(3, 5, f.w - 3, 6, trim)})
+    a.box([1.6, 3.4, 2.4], [14.4, 3.9, 6.8], trim, paint={"up": board}, skip=("down",))
+    a.box([1, 0, 7], [15, 8.2, 14], body, paint={"north": lambda f: (f.sunk(6, 3, f.w - 6, 14, (44, 45, 50)), f.rect(8, 11, f.w - 8, 12, (150, 152, 158)), f.rect(4, 15, 16, 17, trim)),
+                                                "south": lambda f: f.slots(8, 6, f.w - 8, 18, trim, 3), "up": lambda f: f.sunk(8, 5, f.w - 8, 14, (40, 41, 46))})
+    a.box([2.6, 7.5, 9], [13.4, 9, 10.5], (28, 29, 33), paint={"up": lambda f: f.rect(2, 2, f.w - 2, 3, (56, 58, 64))})
+    a.box([1.9, 7.9, 9.3], [2.6, 8.7, 10.1], CHIP); a.box([13.4, 7.9, 9.3], [14.1, 8.7, 10.1], CHIP)
+    socket(a, 8, 2, 14, jackred)
+    a.save(); placed("tellystone_33", at(0.75, 1.5))
+
+    # Xerocks telecopier: a flat bed with glass. The photos are drawn by GearRenderer.
+    a = Atlas("xerocks_telecopier", 256, 4)
+    body, stripe = (216, 214, 206), (194, 59, 46)
+    a.box([1.5, 0, 2], [14.5, 4.6, 14], body, paint={"north": lambda f: (f.rect(0, 13, f.w, 15, stripe), f.sunk(9, 5, f.w - 9, 9, (34, 35, 40))), "east": lambda f: f.rect(0, 13, f.w, 15, stripe), "west": lambda f: f.rect(0, 13, f.w, 15, stripe),
+                                                    "up": lambda f: (f.sunk(4, 5, f.w - 4, 41, (120, 150, 156)), f.rect(6, 7, 14, 8, (176, 204, 208)), f.rect(6, 9, 10, 10, (160, 190, 196)))})
+    a.box([2, 4.6, 12.6], [14, 6, 13.8], tint(body, -12))
+    a.box([10.6, 4.6, 2.3], [13.8, 5, 3.0], (60, 62, 68), paint={"up": lambda f: (f.rect(1, 1, 3, 2, (100, 210, 100)), f.rect(5, 1, 7, 2, (226, 172, 48)))}, skip=("down",))
+    socket(a, 8, 2, 14, jackred)
+    a.save(); placed("xerocks_telecopier", at(0.8, 2.5))
+
+    # Quartztronics TNC-1200: the box between a radio and a serial port. Its lights are drawn by GearRenderer.
+    a = Atlas("quartztronics_tnc", 128, 4)
+    body = (74, 70, 82)
+    a.box([4, 0.2, 5], [12, 2.6, 12], body, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (30, 28, 34)), f.rect(2, f.h - 3, f.w - 2, f.h - 2, (142, 59, 140))), "up": lambda f: (f.slots(5, 5, f.w - 5, 13, tint(body, -30), 3), f.rect(5, 18, 14, 21, (142, 59, 140)))})
+    a.box([4.8, 0.8, 12], [7.2, 2.0, 12.35], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, BLUE)})
+    socket(a, 10, 1.4, 12, jackred)
+    for x in (4.5, 10.5):
+        for z in (5.5, 10.5): a.box([x, 0, z], [x + 1, 0.2, z + 1], CHIP)
+    a.save(); placed("quartztronics_tnc", at(1.15, 5))
+
+    # The instant camera and what comes out of it
+    def camera(box):
+        white, black = (232, 230, 222), (38, 39, 44)
+        rainbow = ((226, 60, 48), (240, 150, 40), (246, 212, 60), (90, 180, 80), (60, 130, 210))
+        box([0, 0, 0.6], [4.6, 1.5, 4], white, paint={"north": lambda f: (f.sunk(3, 5, f.w - 3, 8, black), [f.rect(0, 1 + i // 2, f.w, 2 + i // 2, c) for i, c in enumerate(rainbow[::2])])})
+        box([0.2, 1.5, 1], [4.4, 3.4, 3.6], black)
+        box([0.35, 1.7, 0.8], [4.25, 3.3, 1], white, skip=("south",), paint={"north": lambda f: [f.rect(f.w // 2 - 2 + i, f.h - 4, f.w // 2 - 1 + i, f.h, c) for i, c in enumerate(rainbow)]})
+        box([1.5, 1.75, 0.3], [3.1, 3.2, 0.8], black, skip=("south",), paint={"north": lambda f: (f.disk(f.w / 2, f.h / 2, 5, (84, 88, 98)), f.disk(f.w / 2, f.h / 2, 3.5, (24, 34, 60)), f.disk(f.w / 2 - 1, f.h / 2 - 1, 1.2, (150, 190, 230)))})
+        box([0.5, 2.6, 0.65], [1.3, 3.2, 0.8], (190, 214, 226), skip=("south",)); box([3.4, 2.6, 0.65], [4.1, 3.2, 0.8], (60, 66, 80), skip=("south",))
+        box([3.6, 1.8, 0.6], [4.0, 2.2, 0.8], (214, 60, 46), skip=("south",))
+    part("polarock_600", (4.6, 3.4, 4), 2.1, camera)
+    write(ASSETS / "models/item/photo.json", {"parent": "builtin/entity", "gui_light": "front", "display": {
+        "ground": {"translation": [0, 2, 0], "scale": [0.5] * 3}, "head": {"rotation": [0, 180, 0], "translation": [0, 13, 7]}, "fixed": {"rotation": [0, 180, 0]},
+        "thirdperson_righthand": {"translation": [0, 3, 1], "scale": [0.55] * 3}, "firstperson_righthand": {"rotation": [0, -8, 4], "translation": [-1.5, 3.5, 0], "scale": [0.75] * 3}}})
 
 
 def brands():
@@ -1164,6 +1314,25 @@ def brands():
     for box in ((3.5, 4, 6.5, 7), (9.5, 4, 12.5, 7), (6.5, 7, 9.5, 11), (5, 9, 7, 13), (9, 9, 11, 13)): d.rectangle(R(*box), (126, 230, 120))
     d = logo((4, 22, 28))                                                       # ViewSculk: a shrieking eye
     d.ellipse((8, 16, 56, 48), outline=(56, 224, 216), width=5); d.ellipse((24, 24, 40, 40), (56, 224, 216)); d.ellipse((29, 29, 35, 35), W)
+    d = logo((243, 217, 164))                                                   # Hollowcrafters: a tube that glows
+    d.rounded_rectangle(R(5, 2.5, 11, 11), 11, (91, 42, 30)); d.rounded_rectangle(R(6, 3.5, 10, 10), 7, (255, 196, 110)); d.rectangle(R(7.2, 5, 8.8, 9), (200, 70, 30)); d.rectangle(R(5, 11, 11, 12.6), (60, 28, 20))
+    for x in (5.8, 7.6, 9.4): d.rectangle(R(x, 12.6, x + 0.8, 14.4), (60, 28, 20))
+    d = logo((255, 122, 42))                                                    # Kenwoodland: a dark oak that sends
+    d.polygon(P((8, 5), (12, 11), (4, 11)), (35, 38, 44)); d.rectangle(R(7.3, 11, 8.7, 14), (35, 38, 44)); d.arc(R(4.4, 2, 11.6, 9), 215, 325, W, 5); d.arc(R(2, -0.4, 14, 11.6), 222, 318, W, 5)
+    d = logo(W, "round")                                                        # Cactuscraft: a cactus as an antenna
+    d.rounded_rectangle(R(6.8, 2.5, 9.2, 13.6), 5, (60, 122, 58)); d.line(P((4, 5), (4, 8.6), (7, 8.6)), (60, 122, 58), 7, joint="curve"); d.line(P((12, 4), (12, 7), (9, 7)), (60, 122, 58), 7, joint="curve")
+    d = logo((206, 198, 172))                                                   # Tellystone: a sheet with holes and letters
+    d.rectangle(R(3.5, 2.5, 12.5, 13.5), W)
+    for y in (3.4, 5.8, 8.2, 10.6): d.ellipse(R(4.2, y, 5.6, y + 1.4), (142, 138, 124))
+    for y, x in ((3.8, 11), (6.2, 9.6), (8.6, 11.4), (11, 8.4)): d.rectangle(R(6.6, y, x, y + 0.9), K)
+    d = logo()                                                                  # Xerocks: a rock and its copy
+    d.polygon(P((2, 9), (4.5, 3), (9, 3.5), (10.5, 9)), W); d.polygon(P((6, 14), (8.5, 7.6), (13, 8), (14.6, 14)), (255, 190, 180))
+    d = logo()                                                                  # Quartztronics: a crystal between two waves
+    d.polygon(P((8, 1.5), (10.6, 5), (10.6, 11), (8, 14.5), (5.4, 11), (5.4, 5)), W); d.polygon(P((8, 1.5), (10.6, 5), (8, 6.4), (5.4, 5)), (236, 200, 236)); d.polygon(P((8, 6.4), (10.6, 5), (10.6, 11), (8, 14.5)), (214, 168, 214))
+    d.arc(R(0.5, 4, 5, 12), 100, 260, (244, 190, 90), 6); d.arc(R(11, 4, 15.5, 12), 280, 80, (244, 190, 90), 6)
+    d = logo((30, 30, 34))                                                      # Polarock: a photo with stripes
+    d.rectangle(R(3, 2, 13, 14), W); d.rectangle(R(4.2, 3.2, 11.8, 10.4), (90, 160, 210)); d.polygon(P((4.2, 10.4), (7.4, 6), (9.4, 8.4), (10.4, 7.2), (11.8, 9), (11.8, 10.4)), (90, 100, 96))
+    for i, c in enumerate(((226, 60, 48), (246, 200, 60), (90, 180, 80), (60, 130, 210))): d.rectangle(R(4.2 + i * 1.9, 11.6, 6.1 + i * 1.9, 12.8), c)
     d = logo()                                                                  # Microbloc: four blocks
     for x, y, c in ((2, 2, (126, 190, 80)), (8.5, 2, (150, 110, 72)), (2, 8.5, (142, 146, 152)), (8.5, 8.5, (92, 206, 220))): d.rectangle(R(x, y, x + 5.5, y + 5.5), c)
     d = logo()                                                                  # No brand: a plug
@@ -1216,7 +1385,8 @@ def data():
     write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
-    for name in ("cobble_hub", "phone_jack"):
+    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc")
+    for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
@@ -1224,7 +1394,7 @@ def data():
              "O": "#c:ingots/gold", "C": "#c:ingots/copper", "S": "#c:strings", "P": "#minecraft:planks", "B": "minecraft:stone_button",
              "T": "minecraft:stone", "D": "#c:gems/diamond", "L": "#c:gems/lapis", "M": "minecraft:comparator", "Y": "#c:dyes/green",
              "K": "minecraft:obsidian", "E": "#c:dyes/red", "U": "#c:dyes/blue", "W": "#c:dyes/white", "V": "minecraft:basalt",
-             "F": "minecraft:flint", "A": "minecraft:amethyst_shard", "X": "minecraft:gravel", "H": "#c:rods/wooden", "Z": "minecraft:redstone_torch", "J": "#c:chests/wooden"}
+             "F": "minecraft:flint", "A": "minecraft:amethyst_shard", "X": "minecraft:gravel", "H": "#c:rods/wooden", "Z": "minecraft:redstone_torch", "J": "#c:chests/wooden", "1": "minecraft:lightning_rod", "2": "minecraft:note_block", "3": "minecraft:glowstone_dust", "4": "minecraft:paper"}
 
     def shaped(name, count, *pattern):
         used = sorted(set("".join(pattern)) - {" "})
@@ -1250,6 +1420,17 @@ def data():
     shaped("cobble_dialstone", 1, "ITQ", "ICR", " O ")
     shaped("golem_courier", 1, "IIQ", "IMR", " O ")
     shaped("creeptive_noteblaster", 1, "IYQ", "IAR", " O ")
+    shaped("quartztronics_skylink", 1, "ITQ", "IAR", " O ")
+    shaped("hollowcrafters_s38", 1, "PGP", "323", "PRP")
+    shaped("kenwoodland_ts440", 1, "IGI", "2MA", "IRI")
+    shaped("cactuscraft_whip", 1, " 1 ", " C ", "NIN")
+    shaped("cactuscraft_beam", 1, "111", " C ", "NIN")
+    shaped("tellystone_33", 1, "I4I", "BMB", "TRT")
+    shaped("xerocks_telecopier", 1, "GGG", "3M3", "TRT")
+    shaped("quartztronics_tnc", 1, "INI", "RAR", "TTT")
+    shaped("antenna_cable", 2, "NCN", "SCS", "NCN")
+    shaped("audio_cable", 2, "NEN", "CCC", "NSN")
+    shaped("polarock_600", 1, "IBI", "GR3", "I4I")
     shaped("screwdriver", 1, "I", "I", "E")
     shaped("inblock_i486dx_33", 1, "OQO", "QRQ", "OQO")
     shaped("inblock_i486dx2_66", 1, "OQO", "QLQ", "ODO")
@@ -1297,7 +1478,7 @@ def data():
     shaped("seagravel_pebble_40", 1, "II", "XR", "II")
     shaped("western_diggital_burrow_120", 1, "II", "LR", "II")
     shaped("toshibamboo_pa24", 1, "ICI", "RRR", "III")
-    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:compick_prismario", "atrf:serial_port", "atrf:cobble_hub", "atrf:phone_jack"]})
+    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:compick_prismario", "atrf:serial_port", "atrf:cobble_hub", "atrf:phone_jack", *(f"atrf:{name}" for name in gear)]})
 
 
 def font(bdf):
@@ -1319,5 +1500,5 @@ def font(bdf):
 cases(); boards(); disc(); monitor(); keyboard(); mouse()
 laptop("toshibamboo_425", (84, 87, 94), (58, 60, 67), (208, 58, 46), (176, 180, 188), (92, 124, 172))
 laptop("compick_prismario", (44, 48, 54), (74, 78, 84), (46, 160, 150), (214, 60, 50), (46, 140, 134))
-desk(); parts(); port(); hub(); jack(); brands(); tab_logo(); flat(); data()
+desk(); parts(); port(); hub(); jack(); gear(); brands(); tab_logo(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])

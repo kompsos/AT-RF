@@ -12,6 +12,8 @@ public final class Ports {
     /** The network cable and the phone cable. */
     public final Nic network = new Nic();
     public final Modem modem = new Modem();
+    /** The radio card, or the adapter box on a serial port. */
+    public final RadioCard radio = new RadioCard();
     public volatile boolean networkCable;
 
     public static final int COUNT = 4;

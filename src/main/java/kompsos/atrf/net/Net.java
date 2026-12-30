@@ -1,7 +1,11 @@
 package kompsos.atrf.net;
 
+import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.ComputerBlockEntity;
+import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.Photos;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
@@ -15,10 +19,12 @@ public final class Net {
     /** Set on the client, because a server has no speakers. */
     public static Consumer<SoundPayload> onSound = p -> {};
 
+    public static Consumer<PhotoPayload> onPhoto = p -> {};
+
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("5");
+        final PayloadRegistrar registrar = event.registrar("6");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
             if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
         });
@@ -26,6 +32,18 @@ public final class Net {
             if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
         });
         registrar.playToClient(SoundPayload.TYPE, SoundPayload.CODEC, (p, context) -> onSound.accept(p));
+        registrar.playToClient(PhotoPayload.TYPE, PhotoPayload.CODEC, (p, context) -> onPhoto.accept(p));
+        registrar.playBidirectional(GearPayload.TYPE, GearPayload.CODEC, (p, context) -> {
+            final Player player = context.player();
+            if (!player.level().isLoaded(p.pos()) || !(player.level().getBlockEntity(p.pos()) instanceof GearBlockEntity gear)) return;
+            if (context.flow().isClientbound()) gear.hear(p.tag());
+            else if (player.canInteractWithBlock(p.pos(), EXTRA_REACH) && !player.isSpectator()) gear.act(player, p.tag());
+        });
+        registrar.playToServer(ShotPayload.TYPE, ShotPayload.CODEC, (p, context) -> CameraItem.shot((ServerPlayer) context.player(), p.packed()));
+        registrar.playToServer(PhotoRequestPayload.TYPE, PhotoRequestPayload.CODEC, (p, context) -> {
+            final byte[] packed = Photos.read(((ServerPlayer) context.player()).server, p.photo());
+            context.reply(new PhotoPayload(p.photo(), packed == null ? new byte[0] : packed));
+        });
         registrar.playToServer(MousePayload.TYPE, MousePayload.CODEC, (p, context) -> withComputer(context, p.pos(), d -> {
             d.moveMouse(p);
             d.touched(context.player(), 2, 0);

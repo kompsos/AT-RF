@@ -37,7 +37,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import kompsos.atrf.block.Gear;
+import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.PhotoFaxBlockEntity;
+import kompsos.atrf.block.RadioBlockEntity;
+import kompsos.atrf.block.TeletypeBlockEntity;
+import kompsos.atrf.net.GearPayload;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
@@ -158,6 +166,14 @@ public final class SelfTest {
             view(0.5, -60, -2.2, 0, 12);
             desktop();
             network();
+            return;
+        }
+        if ("radio".equals(System.getenv("ATRF_ONLY"))) {
+            radio();
+            return;
+        }
+        if ("radiocard".equals(System.getenv("ATRF_ONLY"))) {
+            radioCards();
             return;
         }
         if ("network".equals(System.getenv("ATRF_ONLY"))) {
@@ -1271,7 +1287,7 @@ public final class SelfTest {
             made.add(recipe.assemble(input, level.registryAccess()).getItem());
         }
         for (Item item : BuiltInRegistries.ITEM) {
-            if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item) && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " can't be made");
+            if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item) && item != AtRf.PHOTO_ITEM.get() && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " can't be made");
             if (Brand.of(item) == null && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " has no brand");
             for (Component line : new ItemStack(item).getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)) {
                 if (line.getString().contains("tooltip.atrf") || line.getString().contains("item.atrf") || line.getString().contains("block.atrf")) wrong.add(item + " says " + line.getString());
@@ -1279,6 +1295,119 @@ public final class SelfTest {
         }
         recipes = wrong.isEmpty() ? "ok" : wrong.toString();
         if (!wrong.isEmpty()) RESULTS.add("Recipes: " + recipes);
+    }
+
+    private static <T extends GearBlockEntity> T gear(BlockPos pos) {
+        return (T) GAME.level.getBlockEntity(pos);
+    }
+
+    private static String paper(BlockPos pos) {
+        return String.join("\n", ((TeletypeBlockEntity) gear(pos)).lines());
+    }
+
+    private static void act(BlockPos pos, String what, int value) {
+        final CompoundTag tag = new CompoundTag();
+        tag.putString("do", what);
+        tag.putInt("value", value);
+        PacketDistributor.sendToServer(new GearPayload(pos, tag));
+    }
+
+    /** Text and a photo from one station to the other, then the same with a computer, and two computers over the air. */
+    private static void radio() {
+        final BlockPos a = TestBench.RADIO_A, b = TestBench.RADIO_B;
+        final Vec3 power = new Vec3(13.5, 5, 3), oldPower = new Vec3(12.6, 2, 3.9);
+        view(0.5, -59.4, -6.2, 180, 14);
+        emptyHand();
+        step("the stations are plugged in", () -> {}, () -> ((RadioBlockEntity) gear(a)).hasAntenna() && ((TeletypeBlockEntity) gear(TestBench.TELETYPE_B)).connected(), 40);
+        view(-2.5, -60, -7.5, 180, 14);
+        step("switch on the first radio", () -> use(a, power), () -> ((RadioBlockEntity) gear(a)).on(), 40);
+        step("switch on the old one", () -> use(TestBench.RECEIVER, oldPower), () -> ((RadioBlockEntity) gear(TestBench.RECEIVER)).on(), 40);
+        view(3.5, -60, -7.5, 180, 14);
+        step("switch on the second radio", () -> use(b, power), () -> ((RadioBlockEntity) gear(b)).on(), 40);
+        step("tune the old one", () -> act(TestBench.RECEIVER, "tune", 7000), null, 5);
+        view(-2.5, -60, -7.5, 180, 14);
+        step("open the teletype", () -> use(TestBench.TELETYPE_A, new Vec3(8, 4, 4)), () -> GAME.screen != null, 40);
+        step("type", () -> {
+            for (char c : "HELLO OVERWORLD. 73 DE KOMPSOS".toCharArray()) GAME.screen.charTyped(c, 0);
+            GAME.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        }, () -> ((RadioBlockEntity) gear(a)).sending(), 60);
+        step("wait for it", () -> {}, () -> paper(TestBench.TELETYPE_B).contains("HELLO OVERWORLD. 73 DE KOMPSOS"), 200);
+        picture("r1-teletype");
+        step("leave", () -> GAME.screen.onClose(), null, 5);
+
+        hold(new ItemStack(AtRf.CAMERA.get()));
+        view(0.5, -58.5, -4.5, 180, 20);
+        step("take a photo", () -> GAME.gameMode.useItem(GAME.player, InteractionHand.MAIN_HAND), () -> GAME.player.getInventory().contains(stack -> stack.has(AtRf.PHOTO)), 60);
+        step("hold the photo", () -> take(GAME.player.getInventory().items.stream().filter(stack -> stack.has(AtRf.PHOTO)).findFirst().orElseThrow().copy()), null, 20);
+        picture("r2-photo-in-hand");
+        step("look at it", () -> GAME.gameMode.useItem(GAME.player, InteractionHand.MAIN_HAND), () -> GAME.screen != null, 20);
+        picture("r3-photo");
+        step("leave", () -> GAME.screen.onClose(), null, 5);
+        view(-3.5, -60, -7.5, 180, 14);
+        step("put it on the fax", () -> use(TestBench.FAX_A, new Vec3(8, 5, 8)), () -> ((PhotoFaxBlockEntity) gear(TestBench.FAX_A)).done() > 0, 40);
+        view(3.5, -60, -7.5, 180, 14);
+        step("open the radio", () -> {
+            use(b, new Vec3(8, 6.5, 8));
+            GearBlock.onOpen.accept(gear(b));
+        }, () -> GAME.screen != null, 40);
+        step("some of it is on the screen", () -> {}, null, 100);
+        picture("r4-waterfall");
+        step("leave", () -> GAME.screen.onClose(), null, 5);
+        view(0.5, -58.6, -6.4, 180, 20);
+        picture("r5-stations");
+        view(4.5, -58.2, -8.2, 180, 40);
+        step("the photo has arrived", () -> {}, () -> !((PhotoFaxBlockEntity) gear(TestBench.FAX_B)).print().isEmpty(), 600);
+        step("and is here", () -> {}, null, 20);
+        picture("r6-print");
+        step("open the old radio", () -> GearBlock.onOpen.accept(gear(TestBench.RECEIVER)), null, 10);
+        picture("r7-old-radio");
+        step("leave", () -> GAME.screen.onClose(), null, 5);
+
+    }
+
+    /** A computer with a card, and the laptop with the adapter box. */
+    private static void radioCards() {
+        final BlockPos a = TestBench.RADIO_A, b = TestBench.RADIO_B;
+        view(0.5, -60, -6.5, 180, 14);
+        step("both radios on", () -> { act(a, "power", 0); act(b, "power", 0); }, () -> ((RadioBlockEntity) gear(a)).on() && ((RadioBlockEntity) gear(b)).on(), 40);
+        final BlockPos box = TestBench.LAPTOP.east();
+        step("fit a card and plug everything in", () -> server(level -> {
+            final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
+            desk.setPart(desk.cardSlot(Part.Role.SOUND), AtRf.stack(Part.QUARTZTRONICS_SKYLINK));
+            desk.plug(ComputerBlockEntity.AUDIO, a);
+            level.setBlock(box, AtRf.GEAR.get(Gear.QUARTZTRONICS_TNC).get().defaultBlockState().setValue(GearBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+            ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).plug(0, box);
+            ((GearBlockEntity) level.getBlockEntity(box)).plug(1, b);
+        }), () -> a.equals(computer().cable(ComputerBlockEntity.AUDIO)) && ((GearBlockEntity) gear(box)).cable(1) != null, 60);
+        view(0.5, -60, -2.2, 0, 12);
+        step("start the laptop", () -> server(level -> ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).pressPower()), null, 5);
+        step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+        prompt("prompt", () -> {}, "minestone:~#", 1600);
+        command("clear; hardware; radio");
+        picture("r8-radio-command");
+        step("a radio card", () -> {}, () -> text().contains("SkyLink"), 5);
+        command("clear; radio say Hello from a computer");
+        step("the other teletype prints it", () -> {}, () -> paper(TestBench.TELETYPE_B).contains("HELLO FROM A COMPUTER"), 300);
+        command("radio photo save; ls -la photo.ppm; radio network on");
+        step("the laptop is subject", () -> subject = TestBench.LAPTOP, null, 5);
+        prompt("laptop prompt", () -> {}, ":~#", 1600);
+        command("clear; radio; radio network on");
+        final String[] laptop = {""};
+        step("its address", () -> {
+            final var found = java.util.regex.Pattern.compile("This computer is (10\\.2\\.\\d+\\.\\d+)").matcher(text().replaceAll("\\s+", " "));
+            if (found.find()) laptop[0] = found.group(1);
+        }, () -> !laptop[0].isEmpty(), 5);
+        step("the desk again", () -> subject = TestBench.COMPUTER, null, 60);
+        step("call the laptop over the air", () -> type("clear; network; ping -c 4 " + laptop[0] + "; echo done\r"), () -> text().contains("packets received"), 500);
+        step("it answers", () -> RESULTS.add(text().strip()), () -> !text().contains(" 0 packets received"), 5);
+        step("radio on the screen", () -> type("radio screen\r"), () -> computer().screen.graphics(), 400);
+        step("somebody types", () -> {
+            final CompoundTag tag = new CompoundTag();
+            tag.putString("type", "GOOD MORNING FROM STATION B\n");
+            PacketDistributor.sendToServer(new GearPayload(TestBench.TELETYPE_B, tag));
+        }, null, 160);
+        step("close-up", () -> GAME.setScreen(new ComputerScreen(computer(), computer())), null, 5);
+        picture("r11-radio-screen");
     }
 
     private static void reopen() {

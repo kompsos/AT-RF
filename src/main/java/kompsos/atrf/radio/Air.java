@@ -1,0 +1,160 @@
+package kompsos.atrf.radio;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Everything that is on the air. Each transmitter says in every tick what it sends, and receivers hear what was sent in the
+ * tick before. How strong a signal arrives depends on power, antennas, distance and what is in between. Everything else is noise.
+ */
+public final class Air {
+    public enum Mode {
+        /** Far, but every bit of noise is heard. Stations on the same frequency are heard together. */
+        AM(3),
+        /** Clear until the signal is too weak, then gone. Only the strongest station is heard. */
+        FM(5),
+        /** Television. Takes much more room. */
+        TV(3000);
+
+        /** How far off a receiver can be tuned before it hears much less, in kHz. */
+        final double width;
+
+        Mode(double width) {
+            this.width = width;
+        }
+    }
+
+    /**
+     * @param world antennas in different worlds never hear each other
+     * @param gain decibels to the front, compared to a simple whip near the ground
+     * @param yaw where a beam points, in degrees as Minecraft counts them. NaN for an antenna that works the same all around
+     */
+    public record Antenna(Object world, double x, double y, double z, double gain, double yaw) {
+        double toward(Antenna other) {
+            if (Double.isNaN(yaw)) return gain;
+            final double to = Math.toDegrees(Math.atan2(-(other.x - x), other.z - z));
+            final double off = Math.abs(((to - yaw) % 360 + 540) % 360 - 180);
+            return gain - Math.min(gain + 12, 3 * off * off / 900);
+        }
+
+        double distance(Antenna other) {
+            return Math.sqrt((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y) + (z - other.z) * (z - other.z));
+        }
+    }
+
+    /** How many decibels the ground and buildings between two antennas take. The game knows. */
+    public interface Land {
+        double loss(Antenna from, Antenna to, int khz);
+    }
+
+    /**
+     * What one transmitter sends in one tick.
+     *
+     * @param power decibels above one watt
+     * @param burst sound and data, or null for television
+     * @param picture for television
+     */
+    public record Emission(Antenna from, int khz, Mode mode, double power, Burst burst, Picture picture) {}
+
+    /**
+     * What a device sends through a radio in one tick.
+     *
+     * @param sender what sends data, or null
+     * @param frames data that ended in this tick
+     */
+    public record Burst(short[] sound, Object sender, List<byte[]> frames) {
+        public Burst(short[] sound) {
+            this(sound, null, List.of());
+        }
+    }
+
+    /** One that a receiver can hear. */
+    public record Heard(Emission what, double strength) {}
+
+    /**
+     * What a receiver hears in one tick.
+     *
+     * @param strength decibels above the noise, or less than 0 when there is nothing
+     * @param sender whose data this is, or null
+     */
+    public record Reception(double strength, short[] sound, Object sender, List<byte[]> frames) {}
+
+    /** Decibels that remain at one block from one watt. Ten watts are heard well at 1000 blocks when nothing is in the way. */
+    private static final double START = 70;
+    /** From here on there is something worth hearing. */
+    public static final double AUDIBLE = 3;
+
+    public static final Air WORLD = new Air();
+
+    private final List<List<Emission>> ticks = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
+    private final long[] when = {-1, -1, -1};
+
+    /** Forgets everything. For when a world closes. */
+    public void clear() {
+        for (List<Emission> tick : ticks) tick.clear();
+        java.util.Arrays.fill(when, -1);
+    }
+
+    private List<Emission> of(long tick) {
+        final int i = (int) Math.floorMod(tick, 3L);
+        if (when[i] != tick) {
+            ticks.get(i).clear();
+            when[i] = tick;
+        }
+        return ticks.get(i);
+    }
+
+    public void send(long tick, Emission emission) {
+        of(tick).add(emission);
+    }
+
+    /** Everything that reaches an antenna on any frequency near this one, strongest first. */
+    public List<Heard> receive(long tick, Antenna at, int khz, double width, Land land) {
+        final List<Heard> found = new ArrayList<>();
+        for (Emission e : of(tick - 1)) {
+            if (!e.from.world().equals(at.world()) || Math.abs(e.khz - khz) > width || e.from.equals(at)) continue;
+            final double strength = e.power + START + e.from.toward(at) + at.toward(e.from) - 20 * Math.log10(Math.max(1, e.from.distance(at))) - land.loss(e.from, at, e.khz);
+            if (strength > -20) found.add(new Heard(e, strength));
+        }
+        found.sort((a, b) -> Double.compare(b.strength, a.strength));
+        return found;
+    }
+
+    private static double off(int a, int b, double width) {
+        final double off = (a - b) / width;
+        return 6 * off * off;
+    }
+
+    /** What comes out of a receiver that is tuned to a frequency. */
+    public Reception listen(long tick, Antenna at, int khz, Mode mode, Land land, Random random) {
+        final List<Heard> all = new ArrayList<>();
+        for (Heard h : receive(tick, at, khz, mode.width * 4, land)) {
+            if (h.what.burst == null) continue;
+            all.add(new Heard(h.what, h.strength - off(h.what.khz, khz, mode.width) - (h.what.mode == mode ? 0 : 15)));
+        }
+        all.sort((a, b) -> Double.compare(b.strength, a.strength));
+        final double strength = all.isEmpty() ? -30 : all.getFirst().strength, second = all.size() < 2 ? -30 : all.get(1).strength;
+        final short[] sound = new short[Tone.TICK];
+        // Two that are as strong ruin each other. The noise is what is left when both are taken away.
+        final double clash = mode == Mode.FM ? Math.max(0, 8 - (strength - second)) * 3 : 0;
+        final double clear = mode == Mode.FM ? (strength > 10 ? Math.min(strength + 15, 50) : 25 - (10 - strength) * 4) - clash : strength;
+        final double noise = Math.pow(10, -clear / 20), level = 1 / Math.max(1, 0.35 + noise * 0.8);
+        final double[] mixed = new double[Tone.TICK];
+        for (Heard h : all) {
+            if (h.strength < -10 || mode == Mode.FM && h != all.getFirst()) continue;
+            final double part = Math.pow(10, (h.strength - strength) / 20);
+            final short[] from = h.what.burst.sound();
+            for (int i = 0; i < mixed.length; i++) mixed[i] += from[i] * part;
+        }
+        for (int i = 0; i < sound.length; i++) {
+            sound[i] = (short) Math.clamp((mixed[i] + (random.nextGaussian() * noise) * Tone.LOUD * 0.7) * level * 0.9, -32000, 32000);
+        }
+        if (all.isEmpty() || all.getFirst().what.burst.frames().isEmpty() && all.getFirst().what.burst.sender() == null) return new Reception(strength, sound, null, List.of());
+        final Burst burst = all.getFirst().what.burst;
+        final double quality = Math.min(strength, strength - second); // Data can't be told apart from another station either.
+        final List<byte[]> frames = new ArrayList<>();
+        for (byte[] frame : burst.frames()) if (random.nextDouble() < 1 / (1 + Math.exp((9 - quality) * 1.2))) frames.add(frame);
+        return new Reception(strength, sound, quality > 9 ? burst.sender() : null, frames);
+    }
+}

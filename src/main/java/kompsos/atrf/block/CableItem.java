@@ -38,7 +38,7 @@ import java.util.Set;
 public final class CableItem extends Item {
     /** What a cable can be plugged into. */
     enum Thing {
-        COMPUTER, MONITOR, KEYBOARD, MOUSE, SERIAL_PORT, HUB, JACK;
+        COMPUTER, MONITOR, KEYBOARD, MOUSE, SERIAL_PORT, HUB, JACK, GEAR;
 
         static Thing of(Piece piece) {
             return switch (piece) {
@@ -55,8 +55,9 @@ public final class CableItem extends Item {
     }
 
     public enum Kind {
-        SERIAL(16, Thing.COMPUTER, Thing.SERIAL_PORT), DISPLAY(8, Thing.COMPUTER, Thing.MONITOR), PERIPHERAL(8, Thing.COMPUTER, Thing.KEYBOARD, Thing.MOUSE),
-        NETWORK(32, Thing.COMPUTER, Thing.HUB), PHONE(16, Thing.COMPUTER, Thing.JACK);
+        SERIAL(16, Thing.COMPUTER, Thing.SERIAL_PORT, Thing.GEAR), DISPLAY(8, Thing.COMPUTER, Thing.MONITOR), PERIPHERAL(8, Thing.COMPUTER, Thing.KEYBOARD, Thing.MOUSE),
+        NETWORK(32, Thing.COMPUTER, Thing.HUB), PHONE(16, Thing.COMPUTER, Thing.JACK),
+        ANTENNA(48, Thing.GEAR), AUDIO(16, Thing.COMPUTER, Thing.GEAR);
 
         final int length;
         final Set<Thing> fits;
@@ -70,6 +71,11 @@ public final class CableItem extends Item {
             return name().toLowerCase(Locale.ROOT);
         }
 
+        /** Whether it only joins a computer to its own pieces. */
+        boolean pieces() {
+            return this == DISPLAY || this == PERIPHERAL;
+        }
+
         Item item() {
             return switch (this) {
                 case SERIAL -> AtRf.SERIAL_CABLE.get();
@@ -77,6 +83,8 @@ public final class CableItem extends Item {
                 case PERIPHERAL -> AtRf.PERIPHERAL_CABLE.get();
                 case NETWORK -> AtRf.NETWORK_CABLE.get();
                 case PHONE -> AtRf.PHONE_CABLE.get();
+                case ANTENNA -> AtRf.ANTENNA_CABLE.get();
+                case AUDIO -> AtRf.AUDIO_CABLE.get();
             };
         }
     }
@@ -98,6 +106,7 @@ public final class CableItem extends Item {
             final var entity = level.getBlockEntity(at.pos());
             if (entity instanceof SerialPortBlockEntity) return Thing.SERIAL_PORT;
             if (entity instanceof HubBlockEntity) return Thing.HUB;
+            if (entity instanceof GearBlockEntity) return Thing.GEAR;
             if (entity instanceof JackBlockEntity) return Thing.JACK;
             return piece >= 0 && entity instanceof ComputerBlockEntity desk && desk.has(desk()) ? Thing.of(desk()) : null;
         }
@@ -154,7 +163,7 @@ public final class CableItem extends Item {
         final End start = stack.get(AtRf.CABLE_START);
         final Thing first = start == null || start.at.dimension() != level.dimension() || start.equals(here) ? null : start.thing(level);
         if (thing == null) return pin(level, player, stack, start, first, context);
-        if (!kind.fits.contains(thing)) return say(player, "wrong." + kind.key());
+        if (!kind.fits.contains(thing) || thing == Thing.GEAR && !gear(level, here).gear.takes(kind)) return say(player, "wrong." + kind.key());
 
         if (isPlugged(level, here, thing)) {
             if (thing == Thing.SERIAL_PORT) return say(player, "port_used");
@@ -170,10 +179,15 @@ public final class CableItem extends Item {
             forget(stack);
             stack.set(AtRf.CABLE_START, here);
             click(level, pos);
-            return say(player, "start." + (thing == Thing.COMPUTER ? "computer." + kind.key() : thing == Thing.HUB ? "hub" : "other"));
+            return say(player, "start." + (thing == Thing.COMPUTER ? "computer." + kind.key() : thing == Thing.HUB ? "hub" : thing == Thing.GEAR ? "gear." + kind.key() : "other"));
         }
-        if (kind == Kind.NETWORK ? pos.equals(start.at.pos()) : (first == Thing.COMPUTER) == (thing == Thing.COMPUTER)) {
-            return say(player, "same." + (thing == Thing.COMPUTER ? kind.key() : "computer"));
+        final boolean same = switch (kind) {
+            case NETWORK, AUDIO -> pos.equals(start.at.pos());
+            case ANTENNA -> gear(level, start).gear.antenna == gear(level, here).gear.antenna;
+            default -> (first == Thing.COMPUTER) == (thing == Thing.COMPUTER);
+        };
+        if (same) {
+            return say(player, "same." + (thing == Thing.COMPUTER || kind == Kind.ANTENNA || kind == Kind.AUDIO ? kind.key() : "computer"));
         }
         if (!start.at.pos().closerThan(pos, kind.length + 0.5)) return say(player, "too_far", kind.length);
         final CableRoute pins = stack.get(AtRf.CABLE_ROUTE);
@@ -189,10 +203,10 @@ public final class CableItem extends Item {
         if (holder instanceof ComputerBlockEntity computer) {
             port = computer.freePort(kind, to.desk());
             if (port < 0) return say(player, "full." + (kind == Kind.SERIAL ? "serial" : computer instanceof LaptopBlockEntity ? "laptop" : kind == Kind.PERIPHERAL ? other.key() : kind.key()));
-        } else port = holder.freeNetwork();
-        if (kind == Kind.NETWORK) {
-            if (port < 0 || ((CabledBlockEntity) level.getBlockEntity(to.at.pos())).freeNetwork() < 0) return say(player, "full.hub");
-            if (holder.networkTo(to.at.pos()) >= 0) return say(player, "already");
+        } else port = holder.freeSocket(kind);
+        if (!kind.pieces() && level.getBlockEntity(to.at.pos()) instanceof CabledBlockEntity there) {
+            if (port < 0 || there.freeSocket(kind) < 0) return say(player, kind == Kind.NETWORK ? "full.hub" : "full.gear");
+            if (holder.socketTo(kind, to.at.pos()) >= 0) return say(player, "already");
         }
         holder.plug(port, to.at.pos(), route);
         forget(stack);
@@ -208,6 +222,7 @@ public final class CableItem extends Item {
             case DISPLAY -> computer.video() == null ? "no_card" : null;
             case NETWORK -> computer.hasCard(Part.Role.NETWORK) ? null : "no_network_card";
             case PHONE -> computer.hasCard(Part.Role.MODEM) ? null : "no_modem";
+            case AUDIO -> computer.hasCard(Part.Role.RADIO) ? null : "no_radio_card";
             default -> null;
         };
     }
@@ -231,6 +246,10 @@ public final class CableItem extends Item {
         return say(player, "pinned", pins.pins().size() + 1);
     }
 
+    private static GearBlockEntity gear(Level level, End end) {
+        return (GearBlockEntity) level.getBlockEntity(end.at.pos());
+    }
+
     private static void forget(ItemStack stack) {
         stack.remove(AtRf.CABLE_START);
         stack.remove(AtRf.CABLE_ROUTE);
@@ -245,16 +264,18 @@ public final class CableItem extends Item {
             case MONITOR, KEYBOARD, MOUSE -> entity instanceof DeskBlockEntity desk && desk.host(end.desk()) != null;
             case COMPUTER -> single() >= 0 && ((ComputerBlockEntity) entity).cable(single()) != null;
             case HUB -> false;
+            case GEAR -> ((GearBlockEntity) entity).freeSocket(kind) < 0;
         };
     }
 
     /** The socket for this cable when a computer has only one that looks the same for everything. */
     private int single() {
-        return kind == Kind.NETWORK ? ComputerBlockEntity.NETWORK : kind == Kind.PHONE ? ComputerBlockEntity.PHONE : -1;
+        return kind == Kind.NETWORK ? ComputerBlockEntity.NETWORK : kind == Kind.PHONE ? ComputerBlockEntity.PHONE : kind == Kind.AUDIO ? ComputerBlockEntity.AUDIO : -1;
     }
 
     private void unplug(Level level, End end, Thing thing) {
-        if (thing == Thing.JACK) JackBlock.pull(level, end.at.pos());
+        if (thing == Thing.GEAR) gear(level, end).unplugLast(kind);
+        else if (thing == Thing.JACK) JackBlock.pull(level, end.at.pos());
         else if (thing == Thing.COMPUTER) ((ComputerBlockEntity) level.getBlockEntity(end.at.pos())).unplug(single());
         else if (level.getBlockEntity(end.at.pos()) instanceof DeskBlockEntity desk) desk.unplugPiece(end.desk());
     }

@@ -1,0 +1,109 @@
+package kompsos.atrf.radio;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Sends text and photos through the air without the game. */
+class RadioTest {
+    private static final Air.Land OPEN = (a, b, khz) -> 0;
+    private static final Air.Antenna HERE = new Air.Antenna("world", 0, 80, 0, 0, Double.NaN);
+
+    private static Air.Antenna away(double x) {
+        return new Air.Antenna("world", x, 80, 0, 0, Double.NaN);
+    }
+
+    private static String text(double distance, Air.Mode mode, String text) {
+        final Air air = new Air();
+        final Random random = new Random(4);
+        final Teletype.Sender sender = new Teletype.Sender();
+        final Teletype.Receiver receiver = new Teletype.Receiver();
+        final StringBuilder heard = new StringBuilder();
+        sender.send(text);
+        for (int tick = 0; tick < 2000; tick++) {
+            final short[] sound = sender.tick();
+            if (sound != null) air.send(tick, new Air.Emission(HERE, 7000, mode, 10, new Air.Burst(sound), null));
+            heard.append(receiver.hear(air.listen(tick, away(distance), 7000, mode, OPEN, random).sound()));
+        }
+        return heard.toString();
+    }
+
+    private static final String WORDS = "HELLO FROM THE MINE, LEVEL 12. 73 DE KOMPSOS\nSEND 64 TORCHES AND BREAD!\n";
+
+    @Test
+    void textArrives() {
+        assertEquals(WORDS, text(100, Air.Mode.AM, WORDS));
+        assertEquals(WORDS, text(100, Air.Mode.FM, WORDS));
+        assertEquals(WORDS, text(1000, Air.Mode.AM, WORDS));
+        final String weak = text(14000, Air.Mode.AM, WORDS);
+        System.out.println("weak: " + weak.replace('\n', '|'));
+        assertNotEquals(WORDS, weak);
+        final String none = text(1_000_000, Air.Mode.AM, WORDS);
+        System.out.println("only noise: " + none.replace('\n', '|'));
+        assertTrue(none.length() < 12);
+    }
+
+    static Picture sample() {
+        final Picture picture = new Picture();
+        for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) {
+            picture.set(x, y, y < 60 ? x * 255 / 159 << 16 | y * 4 << 8 | 128 : (x / 20 & 1) == 0 ? 0xE0D040 : 0x2050B0);
+        }
+        return picture;
+    }
+
+    private static double difference(Picture a, Picture b) {
+        double sum = 0;
+        for (int i = 0; i < Picture.BYTES; i++) sum += Math.abs((a.rgb[i] & 255) - (b.rgb[i] & 255));
+        return sum / Picture.BYTES;
+    }
+
+    private static Picture photo(double distance, Picture picture) {
+        final Air air = new Air();
+        final Random random = new Random(4);
+        final SlowScan.Sender sender = new SlowScan.Sender(picture);
+        final SlowScan.Receiver receiver = new SlowScan.Receiver();
+        boolean ready = false;
+        for (int tick = 0; tick < SlowScan.TICKS + 20; tick++) {
+            final short[] sound = sender.tick();
+            if (sound != null) air.send(tick, new Air.Emission(HERE, 7000, Air.Mode.AM, 10, new Air.Burst(sound), null));
+            ready |= receiver.hear(air.listen(tick, away(distance), 7000, Air.Mode.AM, OPEN, random).sound());
+        }
+        assertTrue(ready || distance > 5000);
+        return receiver.picture();
+    }
+
+    @Test
+    void photosArrive() throws java.io.IOException {
+        final Picture picture = sample();
+        for (int distance : new int[]{50, 1000, 4000}) {
+            final Picture there = photo(distance, picture);
+            assertNotNull(there);
+            System.out.println("photo over " + distance + " blocks is off by " + difference(picture, there));
+            save(there, "photo-" + distance);
+            assertTrue(difference(picture, there) < (distance < 100 ? 14 : distance < 2000 ? 20 : 60));
+        }
+        assertEquals(picture, Picture.unpack(picture.pack(8)));
+    }
+
+    private static void save(Picture picture, String name) throws java.io.IOException {
+        final var image = new java.awt.image.BufferedImage(Picture.WIDTH, Picture.HEIGHT, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) image.setRGB(x, y, picture.get(x, y));
+        final var file = new java.io.File("build/radio/" + name + ".png");
+        file.getParentFile().mkdirs();
+        javax.imageio.ImageIO.write(image, "png", file);
+    }
+
+    @Test
+    void beamsAndTuning() {
+        final Air.Antenna beam = new Air.Antenna("world", 0, 80, 0, 9, -90); // Looks east.
+        assertEquals(9, beam.toward(away(500)), 0.01);
+        assertTrue(beam.toward(new Air.Antenna("world", -500, 80, 0, 0, Double.NaN)) < -10);
+        final Air air = new Air();
+        air.send(5, new Air.Emission(HERE, 7000, Air.Mode.AM, 10, new Air.Burst(new Tone().tick(700)), null));
+        assertTrue(air.listen(6, away(200), 7001, Air.Mode.AM, OPEN, new Random(1)).strength() > 20);
+        assertTrue(air.listen(6, away(200), 7010, Air.Mode.AM, OPEN, new Random(1)).strength() < Air.AUDIBLE);
+        assertTrue(air.listen(7, away(200), 7000, Air.Mode.AM, OPEN, new Random(1)).strength() < 0);
+    }
+}

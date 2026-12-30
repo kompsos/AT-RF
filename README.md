@@ -2,13 +2,13 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.7.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.8.0.
 
 ## Try it
 
 Double-click `Play AT-RF.bat`, or run `.\gradlew.bat runTestWorld`. The game opens in a test world with a
-compact setup on a bench, a setup with every piece in its own block, a computer to take apart, a laptop, and an
-empty case with a barrel of parts to build your own. The book in
+compact setup on a bench, a setup with every piece in its own block, a computer to take apart, a laptop, an
+empty case with a barrel of parts to build your own, and two radio stations behind it all. The book in
 the hotbar has the steps. Every version makes a new
 test world of its own, in `run/saves`.
 
@@ -59,6 +59,19 @@ settings in `untested/run`, so it can't harm the stable ones.
   leaves the game: the network only reaches computers in the same world.
 - **Phone**: a 3Cobble Dialstone or a Golem Courier modem and a **Phone Cable** (16 blocks) to a **Phone Jack** call the number of any other jack.
 - **Sound**: the Creeptive Noteblaster plays songs. `play` lists them.
+- **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM, SSB and FM. The Hollowcrafters S-38 is an old tube
+  receiver. Both need an antenna and an **Antenna Cable** (48 blocks). Click the knobs to use them, or sneak and click for the close-up, which
+  shows the signals nearby on the Kenwoodland. A lever that powers it keys a tone, for Morse code.
+- **Antennas**: the Cactuscraft Ringo whip hears all around, the Cactuscraft beam reaches farther where it points. Height and
+  power help. Hills and distance add noise, and two stations on one frequency disturb each other.
+- **Text by radio**: the Tellystone 33 teletype sends what you type as two tones, and prints what the radio hears. Join it to a radio with an
+  **Audio Cable** (16 blocks). Paper takes the print.
+- **Photos by radio**: the Polarock 600 takes photos on paper. Lay one on a Xerocks Telecopier that is joined to a radio, and it goes out line by
+  line as sound. The one at the other end prints it.
+- **Computers by radio**: fit a Quartztronics SkyLink card, or put a Quartztronics TNC-1200 adapter box between a serial port and a radio. `radio` shows
+  what it does, `radio say` and `radio listen` are for text, `radio photo` for photos, `radio network on` joins the
+  computers' network over the air, and `radio screen` shows it all. A Telecopier joined straight to the card scans and prints.
+  Computers from before 0.8.0 get these commands when their system is installed again from the disc.
 - **Cables** follow floors and walls by themselves. Use a cable in the air to lay it by hand instead: click the points it should pass,
   sneak and click to take the last one away.
 - **Working on a computer**: you lean in and your hands turn the screwdriver and move the parts. Others see you type and use the mouse. Switch View Bobbing off to stay upright.

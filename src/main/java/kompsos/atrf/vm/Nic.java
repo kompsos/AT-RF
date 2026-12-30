@@ -81,17 +81,29 @@ public class Nic {
 
     /** Once per tick: puts as much on the wire as goes through in that time. */
     final void tick() {
+        for (byte[] frame : due()) for (Nic nic : others) if (nic.on) nic.arrive(frame);
+    }
+
+    /** What goes through in one tick. */
+    final List<byte[]> due() {
+        final List<byte[]> due = new ArrayList<>();
         credit = Math.min(credit + bytesPerTick, Math.max(bytesPerTick, 2000));
         for (byte[] frame; (frame = out.peek()) != null && frame.length <= credit; ) {
             out.remove();
             leaving.decrementAndGet();
             credit -= frame.length;
-            for (Nic nic : others) if (nic.on) nic.arrive(frame);
+            due.add(frame);
             traffic++;
         }
+        return due;
     }
 
-    private void arrive(byte[] frame) {
+    /** Whether anything waits to be sent. */
+    final boolean full() {
+        return leaving.get() > 0;
+    }
+
+    final void arrive(byte[] frame) {
         if (waiting.get() >= WAITING) return;
         waiting.incrementAndGet();
         in.add(frame);
@@ -111,7 +123,7 @@ public class Nic {
     static String hosts(List<Nic> mine) {
         final StringBuilder text = new StringBuilder("127.0.0.1\tlocalhost\n");
         for (Nic own : mine) {
-            if (!own.on || own instanceof Modem && own.neighbors() == 0) continue;
+            if (!own.on || own != mine.getFirst() && own.neighbors() == 0) continue;
             final List<Nic> all = new ArrayList<>(own.others);
             all.add(own);
             all.sort(Comparator.comparing(nic -> nic.address));

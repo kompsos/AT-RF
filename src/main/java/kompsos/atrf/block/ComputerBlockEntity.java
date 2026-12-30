@@ -8,7 +8,9 @@ import kompsos.atrf.net.SoundPayload;
 import kompsos.atrf.vm.Gpu;
 import kompsos.atrf.vm.Machine;
 import kompsos.atrf.vm.MachineSpec;
+import kompsos.atrf.radio.Air;
 import kompsos.atrf.vm.Nic;
+import kompsos.atrf.vm.RadioCard;
 import kompsos.atrf.vm.Part;
 import kompsos.atrf.vm.Ports;
 import kompsos.atrf.vm.Terminal;
@@ -50,7 +52,7 @@ import java.util.concurrent.CompletableFuture;
 /** Everything a block with a computer in it has: parts, cables, the running machine and its screen. */
 public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** Cable numbers after the four com ports. */
-    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, CABLES = DISPLAY + 5;
+    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, CABLES = DISPLAY + 6;
     public static final int LID_TICKS = 14, PART_TICKS = 14, SCREW_TICKS = 24, SCREWS = 2;
     /** Players further away than this don't get screen updates. */
     private static final double VIEW_DISTANCE = 48;
@@ -171,6 +173,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             case VIDEO -> DISPLAY;
             case NETWORK -> NETWORK;
             case MODEM -> PHONE;
+            case RADIO -> AUDIO;
             default -> -1;
         };
         return cable < 0 || cables[cable] == null ? -1 : cable;
@@ -381,6 +384,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         machine.tick();
         updatePorts(level);
         ports.modem.tick(JackBlockEntity::modem);
+        runRadio();
         sendSound();
         if (machine.terminal().takeBells() > 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35F, 1.4F);
         if (level.getGameTime() % SCREEN_INTERVAL == 0) sendScreen(level, worldPosition);
@@ -399,6 +403,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         final String place = (here >>> 16 & 0xFF) % 254 + 1 + "." + ((here >>> 24) % 254 + 1);
         ports.network.address = "10.0." + place;
         ports.modem.address = "10.1." + place;
+        ports.radio.address = "10.2." + place;
         ports.modem.number = cables[PHONE] != null && level.isLoaded(cables[PHONE]) && level.getBlockEntity(cables[PHONE]) instanceof JackBlockEntity jack ? jack.number() : null;
     }
 
@@ -522,7 +527,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     @Override
     public CableItem.Kind kindOf(int cable) {
-        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : CableItem.Kind.PERIPHERAL;
+        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : cable == AUDIO ? CableItem.Kind.AUDIO : CableItem.Kind.PERIPHERAL;
     }
 
     @Override
@@ -565,8 +570,8 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             for (int i = 0; i < model().serialPorts(); i++) if (cables[i] == null) return i;
             return -1;
         }
-        if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE) {
-            final int port = kind == CableItem.Kind.PHONE ? PHONE : NETWORK;
+        if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE || kind == CableItem.Kind.AUDIO) {
+            final int port = kind == CableItem.Kind.PHONE ? PHONE : kind == CableItem.Kind.AUDIO ? AUDIO : NETWORK;
             return cables[port] == null ? port : -1;
         }
         if (model().portable() && kind == CableItem.Kind.PERIPHERAL && (cables[KEYBOARD] != null || cables[MOUSE] != null)) return -1; // They share one port.
@@ -575,8 +580,43 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     }
 
     @Override
-    int freeNetwork() {
-        return hasCard(Part.Role.NETWORK) ? super.freeNetwork() : -1;
+    int freeSocket(CableItem.Kind kind) {
+        if (kind == CableItem.Kind.SERIAL) return freePort(kind, null);
+        return kind == CableItem.Kind.NETWORK && !hasCard(Part.Role.NETWORK) || kind == CableItem.Kind.AUDIO && !hasCard(Part.Role.RADIO) ? -1 : super.freeSocket(kind);
+    }
+
+    @Override
+    Air.Burst audioOut(long tick) {
+        return radioOut.at(tick - 1);
+    }
+
+    private final AudioLine radioOut = new AudioLine();
+
+    /** Lets the radio card, or the adapter box when there is no card, do its work for one tick. */
+    private void runRadio() {
+        final RadioCard radio = ports.radio;
+        final long now = level.getGameTime();
+        CabledBlockEntity holder = null;
+        int cable = AUDIO;
+        final Part card = machine.spec().card(Part.Role.RADIO);
+        if (card != null) {
+            holder = this;
+            radio.kind = card.label();
+        } else for (int i = 0; i < Ports.COUNT; i++) {
+            if (cables[i] == null || !level.isLoaded(cables[i]) || !(level.getBlockEntity(cables[i]) instanceof AdapterBlockEntity box)) continue;
+            holder = box;
+            cable = AdapterBlockEntity.AUDIO;
+            radio.kind = "Quartztronics TNC-1200 radio adapter";
+            break;
+        }
+        radio.fitted = holder != null;
+        final BlockPos at = holder == null ? null : holder.cables[cable];
+        radio.cable = at != null;
+        final RadioCard.Tuner tuner = at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof RadioBlockEntity set && set.on() ? set : null;
+        final Air.Burst out = radio.tick(now, at == null ? null : holder.audioIn(cable), tuner);
+        if (out == null) return;
+        if (holder instanceof AdapterBlockEntity box) box.out.send(now, out);
+        else radioOut.send(now, out);
     }
 
     @Override
@@ -631,9 +671,9 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     @Override
     boolean connected(int cable, BlockPos at) {
         final Piece piece = pieceOn(cable);
-        if (cable == NETWORK) return super.connected(cable, at);
+        if (cable == NETWORK || cable == AUDIO) return super.connected(cable, at);
         if (cable == PHONE) return level.getBlockEntity(at) instanceof JackBlockEntity jack && worldPosition.equals(jack.computer());
-        return piece == null ? level.getBlockEntity(at) instanceof SerialPortBlockEntity
+        return piece == null ? level.getBlockEntity(at) instanceof SerialPortBlockEntity || super.connected(cable, at)
                 : level.getBlockEntity(at) instanceof DeskBlockEntity desk && worldPosition.equals(desk.host(piece)) && desk.has(piece);
     }
 

@@ -1,10 +1,15 @@
 package kompsos.atrf.client;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.PhotoItem;
 import kompsos.atrf.block.Piece;
+import kompsos.atrf.block.RadioBlockEntity;
+import kompsos.atrf.block.TeletypeBlockEntity;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.dev.TestWorldClient;
 import kompsos.atrf.net.Net;
@@ -46,6 +51,8 @@ public final class AtRfClient {
                 event.registerBlockEntityRenderer(AtRf.LAPTOP_ENTITY.get(), LaptopRenderer::new));
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(AtRf.HUB_ENTITY.get(), HubRenderer::new));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                AtRf.GEAR_ENTITIES.values().forEach(type -> event.registerBlockEntityRenderer(type.get(), GearRenderer::new)));
         bus.addListener((ModelEvent.RegisterAdditional event) ->
                 Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
 
@@ -58,6 +65,25 @@ public final class AtRfClient {
                 return renderer;
             }
         }, Stream.of(AtRf.CASES.values(), AtRf.LAPTOP_ITEMS.values()).flatMap(Collection::stream).map(DeferredItem::get).toArray(Item[]::new)));
+
+        bus.addListener((RegisterClientExtensionsEvent event) -> event.registerItem(new IClientItemExtensions() {
+            private PhotoPictures.ItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) renderer = new PhotoPictures.ItemRenderer();
+                return renderer;
+            }
+        }, AtRf.PHOTO_ITEM.get()));
+        Net.onPhoto = PhotoPictures::arrive;
+        CameraItem.onShot = PhotoPictures::shoot;
+        PhotoItem.onLook = photo -> GAME.setScreen(new PhotoScreen(photo));
+        GearBlock.onOpen = gear -> {
+            if (gear instanceof RadioBlockEntity radio) GAME.setScreen(new RadioScreen(radio));
+            else if (gear instanceof TeletypeBlockEntity teletype) GAME.setScreen(new TeletypeScreen(teletype));
+        };
+        NeoForge.EVENT_BUS.addListener(PhotoPictures::onRender);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> PhotoPictures.forget());
 
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> {
             if (GAME.screen instanceof DeskScreen desk && GAME.player != null) desk.look(GAME.player, event.getPartialTick().getGameTimeDeltaPartialTick(true));

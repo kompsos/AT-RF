@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/quartztronics_tnc"
+    },
+    "facing=east": {
+      "model": "atrf:block/quartztronics_tnc",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/quartztronics_tnc",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/quartztronics_tnc",
+      "y": 270
+    }
+  }
+}

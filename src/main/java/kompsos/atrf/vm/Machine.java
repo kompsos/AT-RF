@@ -98,6 +98,10 @@ public final class Machine {
         return card == null ? "none" : card.label();
     }
 
+    public MachineSpec spec() {
+        return spec;
+    }
+
     private HostFiles sharedFolder() {
         final HostFiles files = new HostFiles()
                 .text("hardware/computer", () -> spec.name())
@@ -110,6 +114,13 @@ public final class Machine {
                 .text("hardware/network", () -> name(Part.Role.NETWORK))
                 .text("hardware/modem", () -> name(Part.Role.MODEM))
                 .text("hardware/sound", () -> name(Part.Role.SOUND))
+                .text("hardware/radio", () -> ports.radio.fitted ? ports.radio.kind : "none")
+                .text("radio/state", ports.radio::state)
+                .text("radio/address", () -> ports.radio.on() && ports.radio.fitted ? ports.radio.address : "")
+                .add("radio/control", () -> "", ports.radio::command)
+                .stream("radio/text", ports.radio::takeText, ports.radio::type)
+                .stream("radio/photo", ports.radio::photo, ports.radio::load)
+                .stream("radio/scope", ports.radio::scope, null)
                 .stream("sound/play", () -> new byte[0], bytes -> {
                     if (hasSound()) sound.command(bytes);
                 })
@@ -119,8 +130,8 @@ public final class Machine {
                 .text("sound/free", () -> hasSound() ? Integer.toString(sound.free()) : "no card")
                 .text("net/address", () -> ports.network.on() ? ports.network.address : "")
                 .text("net/cable", () -> !ports.network.on() ? "no card" : ports.networkCable ? "plugged in" : "not plugged in")
-                .text("net/hosts", () -> Nic.hosts(List.of(ports.network, ports.modem)))
-                .add("net/name", () -> ports.network.name, text -> ports.network.name = ports.modem.name = text.replaceAll("[^A-Za-z0-9-]", ""))
+                .text("net/hosts", () -> Nic.hosts(List.of(ports.network, ports.modem, ports.radio)))
+                .add("net/name", () -> ports.network.name, text -> ports.network.name = ports.modem.name = ports.radio.name = text.replaceAll("[^A-Za-z0-9-]", ""))
                 .text("modem/address", () -> ports.modem.on() ? ports.modem.address : "")
                 .text("modem/number", () -> ports.modem.number == null ? "" : Modem.pretty(ports.modem.number))
                 .add("modem/line", () -> ports.modem.on() ? ports.modem.describe() : "no modem", ports.modem::command)
@@ -322,6 +333,8 @@ public final class Machine {
             nic.start(spec.card(role).amount);
             nics.add(nic);
         }
+        ports.radio.start(RadioCard.BYTES_PER_TICK); // Always there, because the adapter box can be plugged in at any time.
+        nics.add(ports.radio);
         try (InputStream firmware = resource("firmware.bin")) {
             return new Board(firmware.readAllBytes(), 8192, spec.cpu().hz(), spec.ramMb(), files,
                     fromDisc ? spec.disks().size() : bootDisk, fromDisc ? " atrf.install" : spec.model().server() ? " atrf.type=server" : "", gpu, nics.toArray(Nic[]::new), media);
@@ -418,8 +431,8 @@ public final class Machine {
             report("Memory", kb + " KB  " + spec.ramLabel());
         } else if (t == 58) report("Video", spec.video() == null ? "none" : spec.video().label());
         else if (t == 59 && !spec.cards().isEmpty()) {
-            for (Part.Role role : List.of(Part.Role.NETWORK, Part.Role.MODEM, Part.Role.SOUND)) {
-                if (spec.card(role) != null) report(role == Part.Role.NETWORK ? "Network" : role == Part.Role.MODEM ? "Modem" : "Sound", name(role));
+            for (Part.Role role : List.of(Part.Role.NETWORK, Part.Role.MODEM, Part.Role.SOUND, Part.Role.RADIO)) {
+                if (spec.card(role) != null) report(role == Part.Role.NETWORK ? "Network" : role == Part.Role.MODEM ? "Modem" : role == Part.Role.RADIO ? "Radio" : "Sound", name(role));
             }
         } else if (t == 62) report("Keyboard", ports.keyboard ? "found" : "\u001b[31mnot plugged in");
         else if (t == 64) report("Mouse", ports.mouse ? "found" : "none");
@@ -481,6 +494,7 @@ public final class Machine {
         sound.silence();
         ports.network.stop();
         ports.modem.stop();
+        ports.radio.stop();
         ports.clearOutputs();
         terminal.clear();
         terminal.takeBells();

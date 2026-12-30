@@ -5,6 +5,13 @@
     "atrf:compick_prismario",
     "atrf:serial_port",
     "atrf:cobble_hub",
-    "atrf:phone_jack"
+    "atrf:phone_jack",
+    "atrf:hollowcrafters_s38",
+    "atrf:kenwoodland_ts440",
+    "atrf:cactuscraft_whip",
+    "atrf:cactuscraft_beam",
+    "atrf:tellystone_33",
+    "atrf:xerocks_telecopier",
+    "atrf:quartztronics_tnc"
   ]
 }

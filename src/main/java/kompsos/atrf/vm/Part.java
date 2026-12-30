@@ -43,6 +43,7 @@ public enum Part {
     PICKAXE_D5(Kind.BOARD, Fit.SERVER, "Hewlett-Pickaxe", "D5 server board", 0),
     SUNFLOWER_U2(Kind.BOARD, Fit.SERVER, "Sunflower", "U2 server board", 0),
     MINESTONE_DISC(Kind.DISC, Fit.ANY, "Microbloc", "Minestone install disc", 0),
+    QUARTZTRONICS_SKYLINK(Kind.CARD, Role.RADIO, "Quartztronics", "SkyLink radio card", RadioCard.BYTES_PER_TICK),
     KINGSTONE_SLIM_16(Kind.RAM, Fit.LAPTOP, "Kingstone", "Slim", 16),
     MINECRON_SLIM_32(Kind.RAM, Fit.LAPTOP, "Minecron", "Slim", 32),
     SEAGRAVEL_PEBBLE_40(Kind.DISK, Fit.LAPTOP, "Seagravel", "ST-Pebble", 40),
@@ -57,7 +58,7 @@ public enum Part {
     public enum Kind {CPU, RAM, DISK, CARD, POWER, BATTERY, BOARD, DISC}
 
     /** What a card is for. Everything that isn't a card has none. */
-    public enum Role {NONE, VIDEO, NETWORK, MODEM, SOUND}
+    public enum Role {NONE, VIDEO, NETWORK, MODEM, SOUND, RADIO}
 
     /**
      * Where a part goes. Socket 5 is for Pentablock-class processors and the boards that take them, and those

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/kenwoodland_ts440"
+    },
+    "facing=east": {
+      "model": "atrf:block/kenwoodland_ts440",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/kenwoodland_ts440",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/kenwoodland_ts440",
+      "y": 270
+    }
+  }
+}

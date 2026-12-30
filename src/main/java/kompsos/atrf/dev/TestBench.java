@@ -4,6 +4,9 @@ import kompsos.atrf.AtRf;
 import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.Gear;
+import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.GearBlockEntity;
 import kompsos.atrf.block.JackBlock;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
@@ -57,7 +60,42 @@ public final class TestBench {
     /** A hub beside the first computer, and two phone jacks. */
     public static final BlockPos HUB = new BlockPos(1, -59, 0), JACK = new BlockPos(3, -60, -3), SERVER_JACK = new BlockPos(4, -60, 2);
 
+    /** Two radio stations in the north, with a teletype and a photo fax each, and an old receiver between them. */
+    public static final BlockPos RADIO_A = new BlockPos(-4, -59, -10), RADIO_B = new BlockPos(4, -59, -10), RECEIVER = new BlockPos(0, -59, -10),
+            TELETYPE_A = RADIO_A.east(), TELETYPE_B = RADIO_B.west(), FAX_A = RADIO_A.west(), FAX_B = RADIO_B.east(), BARREL3 = new BlockPos(2, -60, -10);
+
     private TestBench() {}
+
+    private static BlockState gear(Gear gear) {
+        return AtRf.GEAR.get(gear).get().defaultBlockState().setValue(GearBlock.FACING, Direction.SOUTH);
+    }
+
+    private static void radios(ServerLevel level) {
+        for (BlockPos at : BlockPos.betweenClosed(-6, -61, -13, 6, -61, -8)) {
+            final boolean edge = Math.abs(at.getX()) == 6 || at.getZ() == -13;
+            put(level, at, (edge ? Blocks.POLISHED_DEEPSLATE : Blocks.POLISHED_ANDESITE).defaultBlockState());
+        }
+        for (int x : new int[]{-5, -4, -3, 0, 3, 4, 5}) put(level, new BlockPos(x, -60, -10), Blocks.SPRUCE_PLANKS.defaultBlockState());
+        for (BlockPos radio : List.of(RADIO_A, RADIO_B, RECEIVER)) {
+            for (int y = 0; y < 3; y++) put(level, radio.offset(0, y - 1, -2), Blocks.COBBLESTONE_WALL.defaultBlockState());
+            put(level, radio.offset(0, 2, -2), gear(Gear.CACTUSCRAFT_WHIP));
+            put(level, radio, gear(radio == RECEIVER ? Gear.HOLLOWCRAFTERS_S38 : Gear.KENWOODLAND_TS440));
+            if (!(level.getBlockEntity(radio) instanceof GearBlockEntity set)) continue;
+            set.plug(0, radio.offset(0, 2, -2));
+            if (radio == RECEIVER) continue;
+            final int side = radio == RADIO_A ? 1 : -1;
+            put(level, radio.east(side), gear(Gear.TELLYSTONE_33));
+            put(level, radio.east(-side), gear(Gear.XEROCKS_TELECOPIER));
+            // The first audio socket is nearest to the one side, and the last to the other.
+            set.plug(side > 0 ? 1 : 3, radio.west());
+            set.plug(side > 0 ? 3 : 1, radio.east());
+        }
+        put(level, BARREL3, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+        final List<ItemStack> items = new ArrayList<>(List.of(new ItemStack(AtRf.CAMERA.get()), new ItemStack(Items.PAPER, 64), AtRf.stack(Part.QUARTZTRONICS_SKYLINK), AtRf.stack(Part.QUARTZTRONICS_SKYLINK)));
+        for (var item : AtRf.GEAR_ITEMS.values()) items.add(item.toStack(2));
+        for (var item : List.of(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.SERIAL_CABLE)) items.add(item.toStack(16));
+        fill(level, BARREL3, items);
+    }
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
@@ -127,6 +165,8 @@ public final class TestBench {
         fill(level, BARREL, parts);
         fill(level, BARREL2, others);
 
+        radios(level);
+
         player.teleportTo(level, 0.5, -60, -2.2, 0, 12);
         player.getInventory().clearContent();
         player.getInventory().add(guide());
@@ -188,6 +228,10 @@ public final class TestBench {
                 "Aim a monitor\n\nA monitor looks at you when you place it, in 16 directions like a sign. That also works on top of a computer.",
                 "Build your own\n\nOpen the empty case behind the barrels. It takes a motherboard, a power supply, a processor for its socket, memory and a hard disk. A graphics card holds the display port.\n\nBrand name boards only work in their own cases.",
                 "Install Minestone\n\nClick the drive in the front with the install disc and start the computer. Setup asks for the disk, the type and a name.\n\nThen type package list, service list or system.\n\nClick the drive with an empty hand to eject.",
+                "Radio\n\nBehind the laptop stand two radio stations. Switch both radios on with the button at their top left.\n\nClick a teletype and type. The other one prints it.\n\nThe old radio in the middle hears both. Its left knob is the switch.",
+                "Tuning\n\nRadios hear each other on the same frequency and mode. Click the left or right half of the big knob, or sneak and click for the close-up with all signals nearby.\n\nHigh antennas reach farther, and a beam where it points.",
+                "Photos\n\nThe camera is in the barrel. Lay a photo on the fax and it goes out as sound, for about 20 seconds.\n\nThe teletype on the other side prints nonsense while it hears a photo. So did real ones.",
+                "Computers and radio\n\nFit a SkyLink radio card, or join the TNC-1200 to a serial port. Then an audio cable to a radio, and type:\n\nradio\nradio screen\nradio say Hello\nradio network on",
                 "The server\n\nIt stands past the lamp and is already plugged in. The first start sets it up with its services running.\n\nIts disks sit in the front. Switch it off, then click one to slide it out, or an empty bay with a disk to slide it in.",
                 "Second disk\n\nFit one from the barrel, start the computer and type:\n\ndisk list\ndisk format\n\nIt then opens at /disk1 or /disk2, by its number.\n\nPieces can share a block: click a computer with a monitor, keyboard or mouse in hand."
         ).map(text -> Filterable.passThrough((Component) Component.literal(text))).toList();

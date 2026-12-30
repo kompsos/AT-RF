@@ -1,11 +1,14 @@
 #!/bin/sh
 # Shows the network this computer is on.
 N=/mnt/atrf
-net=$(cat $N/net/address) modem=$(cat $N/modem/address)
-[ -n "$net$modem" ] || { echo "This computer has no network card and no modem." >&2; exit 1; }
-mine=" $net $modem "
+net=$(cat $N/net/address) modem=$(cat $N/modem/address) radio=
+[ ! -d $N/radio ] || set -- $(cat $N/radio/state)
+[ "$7" != on ] || radio=$(cat $N/radio/address)
+[ -n "$net$modem$radio" ] || { echo "This computer has no network card, no modem and no radio network." >&2; exit 1; }
+mine=" $net $modem $radio "
 if [ -n "$net" ]; then echo "network  $net  cable $(cat $N/net/cable)"; fi
 if [ -n "$modem" ]; then echo "modem    $modem  $(cat $N/modem/line)"; fi
+if [ -n "$radio" ]; then echo "radio    $radio  $1 kHz"; fi
 echo
 grep -v localhost $N/net/hosts | while read -r address name; do
 	case "$mine" in *" $address "*) [ -n "$seen" ] || echo "$name  $address  this computer"; seen=1 ;; *) echo "$name  $address" ;; esac

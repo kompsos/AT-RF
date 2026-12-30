@@ -46,6 +46,8 @@ final class CableShape {
                 case PERIPHERAL -> new Look(0.24, 0.5, 1.2, 0xB5B2A3, cable == ComputerBlockEntity.MOUSE ? 0x4FA66A : 0x8A5FC0, true);
                 case NETWORK -> new Look(0.3, 0.55, 1.1, 0x4E7FC4, 0xD7E3EE, false);
                 case PHONE -> new Look(0.2, 0.45, 0.9, 0xD8D4C4, 0xE8EEF0, false);
+                case ANTENNA -> new Look(0.35, 0.6, 1.4, 0x1E1F23, 0xD6C27A, false);
+                case AUDIO -> new Look(0.22, 0.42, 1.1, 0x2C2D33, 0xC9553C, false);
             };
         }
     }

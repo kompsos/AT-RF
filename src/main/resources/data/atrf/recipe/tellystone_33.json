@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "I4I",
+    "BMB",
+    "TRT"
+  ],
+  "key": {
+    "4": {
+      "item": "minecraft:paper"
+    },
+    "B": {
+      "item": "minecraft:stone_button"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "M": {
+      "item": "minecraft:comparator"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "T": {
+      "item": "minecraft:stone"
+    }
+  },
+  "result": {
+    "id": "atrf:tellystone_33",
+    "count": 1
+  }
+}

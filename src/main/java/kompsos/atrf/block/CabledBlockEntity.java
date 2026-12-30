@@ -1,5 +1,6 @@
 package kompsos.atrf.block;
 
+import kompsos.atrf.radio.Air;
 import kompsos.atrf.vm.Nic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -18,10 +19,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * Something with sockets that holds one end of its cables: a computer or a network hub. The other end is a smaller thing
- * that only knows where its cable goes, or for a network cable another of these. Then one of the two owns the cable:
+ * Something with sockets that holds one end of its cables: a computer, a network hub or a radio. The other end is a smaller thing
+ * that only knows where its cable goes, or another of these. Then one of the two owns the cable:
  * it has the route, draws the cable and drops it.
  */
 public abstract class CabledBlockEntity extends BlockEntity {
@@ -78,18 +80,23 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** Whether this end draws the cable and drops it. */
     public final boolean owns(int cable) {
-        return cables[cable] != null && (kindOf(cable) != CableItem.Kind.NETWORK || routes[cable] != null);
+        return cables[cable] != null && (routes[cable] != null || this instanceof ComputerBlockEntity && kindOf(cable) != CableItem.Kind.NETWORK);
     }
 
-    /** The network socket with a cable to a block, or -1. */
-    final int networkTo(BlockPos other) {
-        for (int i = 0; i < cables.length; i++) if (kindOf(i) == CableItem.Kind.NETWORK && other.equals(cables[i])) return i;
+    /** What a cable is plugged into when that has sockets of its own, or null. */
+    final CabledBlockEntity peer(int cable, BlockPos other) {
+        return kindOf(cable).pieces() || !(level.getBlockEntity(other) instanceof CabledBlockEntity there) ? null : there;
+    }
+
+    /** The socket with a cable of this kind to a block, or -1. */
+    final int socketTo(CableItem.Kind kind, BlockPos other) {
+        for (int i = 0; i < cables.length; i++) if (kindOf(i) == kind && other.equals(cables[i])) return i;
         return -1;
     }
 
-    /** The first free network socket, or -1. */
-    int freeNetwork() {
-        for (int i = 0; i < cables.length; i++) if (kindOf(i) == CableItem.Kind.NETWORK && cables[i] == null) return i;
+    /** The first free socket for a kind of cable, or -1. */
+    int freeSocket(CableItem.Kind kind) {
+        for (int i = 0; i < cables.length; i++) if (kindOf(i) == kind && cables[i] == null) return i;
         return -1;
     }
 
@@ -114,8 +121,9 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** Tells the other end about a new cable. */
     void attach(int cable, BlockPos other) {
-        if (kindOf(cable) != CableItem.Kind.NETWORK || !(level.getBlockEntity(other) instanceof CabledBlockEntity there)) return;
-        final int socket = there.freeNetwork();
+        final CabledBlockEntity there = peer(cable, other);
+        if (there == null) return;
+        final int socket = there.freeSocket(kindOf(cable));
         if (socket < 0) return;
         there.cables[socket] = worldPosition;
         there.routes[socket] = null;
@@ -124,8 +132,9 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** Tells the other end that its cable is gone. */
     void detach(int cable, BlockPos other) {
-        if (kindOf(cable) != CableItem.Kind.NETWORK || !(level.getBlockEntity(other) instanceof CabledBlockEntity there)) return;
-        final int socket = there.networkTo(worldPosition);
+        final CabledBlockEntity there = peer(cable, other);
+        if (there == null) return;
+        final int socket = there.socketTo(kindOf(cable), worldPosition);
         if (socket < 0) return;
         there.cables[socket] = null;
         there.routes[socket] = null;
@@ -136,7 +145,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
     void unplug(int cable) {
         final BlockPos at = cables[cable];
         if (at == null) return;
-        final boolean near = level.isLoaded(at), drop = owns(cable) || near && level.getBlockEntity(at) instanceof CabledBlockEntity there && there.networkTo(worldPosition) >= 0;
+        final boolean near = level.isLoaded(at), drop = owns(cable) || near && peer(cable, at) != null && peer(cable, at).socketTo(kindOf(cable), worldPosition) >= 0;
         cables[cable] = null;
         routes[cable] = null;
         if (near) detach(cable, at);
@@ -150,7 +159,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** Whether the other end of a cable is still there. */
     boolean connected(int cable, BlockPos other) {
-        return level.getBlockEntity(other) instanceof CabledBlockEntity there && there.networkTo(worldPosition) >= 0;
+        return peer(cable, other) != null && peer(cable, other).socketTo(kindOf(cable), worldPosition) >= 0;
     }
 
     /** Drops cables whose other end is gone, and lays the others again when something is in their way. */
@@ -175,8 +184,9 @@ public abstract class CabledBlockEntity extends BlockEntity {
     public final CableRoute.Plug farEnd(int cable) {
         final BlockPos at = cables[cable];
         if (at == null || !level.isLoaded(at)) return null;
-        if (level.getBlockEntity(at) instanceof CabledBlockEntity there && kindOf(cable) == CableItem.Kind.NETWORK) {
-            final int socket = there.networkTo(worldPosition);
+        final CabledBlockEntity there = peer(cable, at);
+        if (there != null) {
+            final int socket = there.socketTo(kindOf(cable), worldPosition);
             return socket < 0 ? null : there.plug(socket);
         }
         return otherEnd(cable, at);
@@ -199,6 +209,17 @@ public abstract class CabledBlockEntity extends BlockEntity {
             }
         }
         return found;
+    }
+
+    /** What this put into an audio cable in the tick before, or null. */
+    Air.Burst audioOut(long tick) {
+        return null;
+    }
+
+    /** What comes out of an audio cable, or null. */
+    final Air.Burst audioIn(int cable) {
+        final BlockPos at = cables[cable];
+        return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof CabledBlockEntity there ? there.audioOut(level.getGameTime()) : null;
     }
 
     final void changed() {
@@ -226,9 +247,11 @@ public abstract class CabledBlockEntity extends BlockEntity {
         for (int i = 0; i < cables.length; i++) {
             final BlockPos at = position(tag, "com" + (i + 1));
             if (loaded && at != null && cables[i] == null) plugTicks[i] = 0;
+            final BlockPos before = cables[i];
+            final CableRoute old = routes[i];
             cables[i] = at;
             routes[i] = tag.contains("route" + (i + 1)) ? CableRoute.CODEC.parse(NbtOps.INSTANCE, tag.get("route" + (i + 1))).result().orElse(CableRoute.HANGING) : null;
-            shapes[i] = null;
+            if (!Objects.equals(before, at) || !Objects.equals(old, routes[i])) shapes[i] = null;
         }
         loaded = true;
     }

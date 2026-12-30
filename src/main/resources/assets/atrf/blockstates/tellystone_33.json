@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/tellystone_33"
+    },
+    "facing=east": {
+      "model": "atrf:block/tellystone_33",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/tellystone_33",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/tellystone_33",
+      "y": 270
+    }
+  }
+}

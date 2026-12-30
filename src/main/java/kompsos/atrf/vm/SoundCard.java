@@ -159,6 +159,25 @@ public final class SoundCard {
         }
     }
 
+    /** Packs any sound for {@link #unpack}, such as that of a radio. */
+    public static final class Packer {
+        private final SoundCard state = new SoundCard();
+
+        /** One tick at half the rate, which is what radios have. Loud is from 0 to 1. */
+        public byte[] pack(short[] samples, double loud) {
+            final byte[] packed = new byte[3 + TICK / 2];
+            packed[0] = (byte) state.guess;
+            packed[1] = (byte) (state.guess >> 8);
+            packed[2] = (byte) state.index;
+            for (int i = 0; i < TICK / 2 * 2; i++) {
+                final int at = i / 2, next = Math.min(at + 1, samples.length - 1);
+                final double sample = (i & 1) == 0 ? samples[at] : (samples[at] + samples[next]) / 2.0;
+                packed[3 + i / 2] |= (byte) (state.pack((int) (sample * loud)) << (i & 1) * 4);
+            }
+            return packed;
+        }
+    }
+
     private int pack(int sample) {
         final int step = STEPS[index];
         final int off = sample - guess;
