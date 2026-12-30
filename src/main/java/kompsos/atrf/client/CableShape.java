@@ -9,11 +9,14 @@ import kompsos.atrf.block.CablePath;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.CabledBlockEntity;
 import kompsos.atrf.block.ComputerBlockEntity;
+import kompsos.atrf.block.Piece;
+import kompsos.atrf.net.PlugPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,7 +24,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -223,8 +229,8 @@ final class CableShape {
         final Vec3[] a = new Vec3[4], b = new Vec3[4];
         for (int i = 0; i < 4; i++) {
             final Vec3 side = around[i].scale(thick);
-            a[i] = leg.a.add(side).add(leg.way.scale(leg.before == null ? 0 : cut(leg.before, leg.way, -side.dot(leg.before))));
-            b[i] = leg.b.add(side).add(leg.way.scale(leg.after == null ? 0 : cut(leg.after, leg.way, side.dot(leg.after))));
+            a[i] = leg.a.add(side).add(leg.way.scale(leg.before == null ? 0 : cut(leg.before, leg.way, side)));
+            b[i] = leg.b.add(side).add(leg.way.scale(leg.after == null ? 0 : cut(leg.after, leg.way, side)));
         }
         final int parts = leg.light.length - 1;
         for (int i = 0; i < 4; i++) {
@@ -240,9 +246,10 @@ final class CableShape {
         }
     }
 
-    /** How far to move a corner for a cut halfway between two pieces. Behind a turned monitor they don't meet at a right angle, so there they simply overlap. */
-    private static double cut(Vec3 other, Vec3 way, double right) {
-        return Math.abs(other.dot(way)) < 1e-4 ? right : 0;
+    /** How far to move an edge along its piece for a cut halfway between two pieces. When they nearly turn back that would be far away, so there they simply overlap. */
+    private static double cut(Vec3 other, Vec3 way, Vec3 side) {
+        final double both = 1 + other.dot(way);
+        return both < 0.25 ? 0 : -side.dot(other) / both;
     }
 
     /** A plug that is in its socket: most of it is hidden there. A thinner part holds the cable. */
@@ -277,51 +284,135 @@ final class CableShape {
 
     // ---------------------------------------------------------------- the cable in the player's hand
 
+    private static final int WAIT = 2;
     /** The last one that was worked out: for this start and end, at this time. */
-    private static BlockPos heldFrom = BlockPos.ZERO, heldTo = BlockPos.ZERO;
+    private static CableItem.End heldFrom;
+    private static BlockPos heldTo = BlockPos.ZERO;
     private static CableRoute heldRoute;
+    private static CableRoute.Plug heldPlug;
     private static long heldAt;
+    private static double heldLength;
     private static List<Leg> heldLegs;
+    /** The longest that this took so far, in milliseconds. For the self test. */
+    static double slowest;
 
-    /** Shows where a cable goes while it is being laid. */
+    /** Shows where a cable goes while it is being laid, and the plug that a click would pull. */
     static void onRender(RenderLevelStageEvent event) {
         final Minecraft game = Minecraft.getInstance();
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || game.player == null) return;
+        final Vec3 camera = event.getCamera().getPosition();
+        final PoseStack pose = event.getPoseStack();
+        final Aimed aimed = game.options.hideGui ? null : aimed(event.getPartialTick().getGameTimeDeltaPartialTick(true));
+        if (aimed != null) {
+            pose.pushPose();
+            pose.translate(-camera.x, -camera.y, -camera.z);
+            LevelRenderer.renderLineBox(pose, game.renderBuffers().bufferSource().getBuffer(RenderType.lines()), aimed.box, 1, 1, 1, 0.8F);
+            game.renderBuffers().bufferSource().endBatch(RenderType.lines());
+            pose.popPose();
+        }
         final ItemStack stack = game.player.getMainHandItem();
         final CableItem.End start = stack.get(AtRf.CABLE_START);
         if (start == null || !(stack.getItem() instanceof CableItem item) || start.at().dimension() != game.level.dimension() || !start.at().pos().closerThan(game.player.blockPosition(), 64)) return;
         final HitResult hit = game.hitResult;
         final float partial = event.getPartialTick().getGameTimeDeltaPartialTick(true);
-        final Vec3 to = hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK
-                ? hit.getLocation().add(Vec3.atLowerCornerOf(block.getDirection().getNormal()).scale(CableRoute.LIFT))
+        final boolean lies = hit instanceof BlockHitResult && hit.getType() == HitResult.Type.BLOCK;
+        final Vec3 to = lies ? hit.getLocation().add(Vec3.atLowerCornerOf(((BlockHitResult) hit).getDirection().getNormal()).scale(CableRoute.LIFT))
                 : game.player.getEyePosition(partial).add(game.player.getViewVector(partial).scale(1.6)).add(0, -0.3, 0);
         final CableRoute route = stack.getOrDefault(AtRf.CABLE_ROUTE, CableRoute.AUTOMATIC);
         final BlockPos from = start.at().pos();
         final Vec3 origin = Vec3.atLowerCornerOf(from);
         final BlockPos dot = BlockPos.containing(to.scale(16));
-        final Look look = Look.of(item.kind, ComputerBlockEntity.KEYBOARD);
+        final Look look = Look.of(item.kind, start.piece() == Piece.MOUSE.ordinal() ? ComputerBlockEntity.MOUSE : ComputerBlockEntity.KEYBOARD);
         final long now = game.level.getGameTime();
-        if (heldLegs == null || !from.equals(heldFrom) || !route.equals(heldRoute) || now != heldAt && !dot.equals(heldTo)) {
-            final var shape = game.level.getBlockState(from).getShape(game.level, from);
-            final Vec3 up = new Vec3(0, 1, 0), top = origin.add(0.5, shape.isEmpty() ? 0.5 : shape.max(net.minecraft.core.Direction.Axis.Y), 0.5);
-            final CableRoute.Plug a = new CableRoute.Plug(top, up), b = new CableRoute.Plug(to, up);
-            final CablePath path = new CablePath(game.level, new LongOpenHashSet());
-            final List<Vec3> corners = path.find(a, 0, b, 0, route.points()).corners();
-            heldLegs = corners.size() < 2 ? List.of() : legs(game.level, origin, look, corners, top.subtract(origin), up, corners.getLast().subtract(origin), unit(corners.get(corners.size() - 2).subtract(corners.getLast())), 0);
-            heldFrom = from;
+        if (heldLegs == null || !start.equals(heldFrom) || !route.equals(heldRoute) || Math.abs(now - heldAt) >= WAIT && !dot.equals(heldTo)) {
+            final long before = System.nanoTime();
+            CableRoute.Plug a = item.socket(game.level, start);
+            heldPlug = a;
+            if (a == null) {
+                final var shape = game.level.getBlockState(from).getShape(game.level, from);
+                a = new CableRoute.Plug(origin.add(0.5, shape.isEmpty() ? 0.5 : shape.max(net.minecraft.core.Direction.Axis.Y), 0.5), new Vec3(0, 1, 0));
+            }
+            final CablePath path = CablePath.quick(game.level, !lies);
+            heldLength = heldPlug == null ? 0 : path.room(a, look.length / 16);
+            final List<Vec3> corners = path.find(a, heldLength, new CableRoute.Plug(to, new Vec3(0, 1, 0)), 0, route.points()).corners();
+            heldLegs = corners.size() < 2 ? List.of() : legs(game.level, origin, look, corners, a.at().subtract(origin).add(a.way().scale(heldLength)), a.way(), corners.getLast().subtract(origin), unit(corners.get(corners.size() - 2).subtract(corners.getLast())), 0);
+            heldFrom = start;
             heldRoute = route;
             heldTo = dot;
             heldAt = now;
+            slowest = Math.max(slowest, (System.nanoTime() - before) / 1e6);
         }
-        final Vec3 camera = event.getCamera().getPosition();
-        final PoseStack pose = event.getPoseStack();
         pose.pushPose();
         pose.translate(origin.x - camera.x, origin.y - camera.y, origin.z - camera.z);
         final var buffers = game.renderBuffers().bufferSource();
         final VertexConsumer out = buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE));
         for (Leg leg : heldLegs) leg(pose.last(), out, leg, look.thick / 16, look.color);
+        if (!heldLegs.isEmpty()) {
+            final Leg last = heldLegs.getLast();
+            if (heldPlug != null) plug(pose.last(), out, heldPlug.at().subtract(origin), heldPlug.way(), heldLength, look, heldLegs.getFirst().light[0]);
+            // The loose plug is at the end that follows the player's eyes.
+            plug(pose.last(), out, last.b.add(last.way.scale(look.length / 16)), last.way.scale(-1), look.length / 16, look, last.light[last.light.length - 1]);
+        }
         pins(pose.last(), out, route, from, look, heldLegs.isEmpty() ? Shapes3d.GLOW : heldLegs.getLast().light[0]);
         buffers.endBatch(RenderType.entitySolid(DeskRenderer.WHITE));
         pose.popPose();
+    }
+
+    // ---------------------------------------------------------------- pulling a plug
+
+    /** A plug that the player looks at, with its place in the world. */
+    private record Aimed(CabledBlockEntity owner, int cable, boolean far, AABB box) {}
+
+    /** How much larger than it looks a plug is for a click, in blocks. */
+    private static final double GRACE = 0.7 / 16;
+
+    private static AABB box(CableRoute.Plug plug, double length, Look look) {
+        final Vec3 end = plug.at().add(plug.way().scale(length));
+        final double side = Math.max(look.wide, look.high) / 16;
+        // It is as wide as its plug across, and exactly as long as it sticks out.
+        return new AABB(plug.at(), end).inflate(side * (1 - Math.abs(plug.way().x)), Math.max(look.high / 16, side * 0.7) * (1 - Math.abs(plug.way().y)), side * (1 - Math.abs(plug.way().z)));
+    }
+
+    /** The plug in the middle of the view, unless something is in front of it or the player is about to plug a cable in. */
+    private static Aimed aimed(float partial) {
+        final Minecraft game = Minecraft.getInstance();
+        if (game.player == null || game.level == null || game.screen != null || game.player.isSpectator() || game.player.getMainHandItem().has(AtRf.CABLE_START)) return null;
+        final Vec3 eye = game.player.getEyePosition(partial), look = game.player.getViewVector(partial);
+        double nearest = game.player.blockInteractionRange();
+        // A plug is thinner than what is behind it, and part of it may be inside the outline of its own block.
+        if (game.hitResult != null && game.hitResult.getType() != HitResult.Type.MISS) nearest = Math.min(nearest, game.hitResult.getLocation().distanceTo(eye) + 1.5 / 16);
+        final Vec3 end = eye.add(look.scale(nearest));
+        Aimed found = null;
+        for (CabledBlockEntity owner : OWNERS) {
+            if (owner.isRemoved() || owner.getLevel() != game.level) continue;
+            for (int i = 0; i < owner.sockets(); i++) {
+                if (!owner.owns(i) || !(owner.shapes[i] instanceof Shape shape)) continue;
+                for (boolean far : new boolean[]{false, true}) {
+                    final CableRoute.Plug plug = far ? shape.to : shape.from;
+                    if (plug.at().distanceToSqr(eye) > (nearest + 1) * (nearest + 1)) continue;
+                    final AABB box = box(plug, far ? shape.toLength : shape.fromLength, Look.of(owner.kindOf(i), i));
+                    final Vec3 hit = box.inflate(GRACE).contains(eye) ? eye : box.inflate(GRACE).clip(eye, end).orElse(null);
+                    if (hit == null || hit.distanceTo(eye) >= nearest) continue;
+                    nearest = hit.distanceTo(eye);
+                    found = new Aimed(owner, i, far, box);
+                }
+            }
+        }
+        return found;
+    }
+
+    /** A click on a plug pulls it out of its socket, or while sneaking the whole cable out of both. */
+    static void onUse(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isUseItem()) return;
+        final Aimed aimed = aimed(1);
+        if (aimed == null) return;
+        event.setCanceled(true);
+        event.setSwingHand(true);
+        if (event.getHand() == InteractionHand.MAIN_HAND) PacketDistributor.sendToServer(new PlugPayload(aimed.owner.getBlockPos(), aimed.cable, aimed.far, Minecraft.getInstance().player.isSecondaryUseActive()));
+    }
+
+    /** The outline of the block behind a plug would say that the click goes there. */
+    static void onHighlight(RenderHighlightEvent.Block event) {
+        if (aimed(event.getDeltaTracker().getGameTimeDeltaPartialTick(true)) != null) event.setCanceled(true);
     }
 }

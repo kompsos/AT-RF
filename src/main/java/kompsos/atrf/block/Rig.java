@@ -1,0 +1,66 @@
+package kompsos.atrf.block;
+
+import kompsos.atrf.radio.Air;
+
+import java.util.List;
+
+/** What a radio can do. Frequencies are in kHz. */
+public enum Rig {
+    HOLLOWCRAFTERS(540, 30_000, 10, 0, 0, Air.Mode.AM, List.of(3_500, 7_000, 14_000, 21_000, 28_000)),
+    KENWOODLAND(1_800, 148_000, 1, 10, 100, null, List.of(3_500, 7_000, 14_000, 21_000, 28_000, 144_000)),
+    /** Forty-five channels for everyone, ten kHz apart. */
+    MIDLANTERN(26_965, 27_405, 10, 4, 12, Air.Mode.AM, List.of(26_965, 27_065, 27_185, 27_285, 27_405)),
+    ICOAL(144_000, 148_000, 1, 5, 50, Air.Mode.FM, List.of(144_000, 145_000, 146_000, 147_000)),
+    /** Only listens, and looks for stations by itself. */
+    SCANNER(25_000, 1_300_000, 1, 0, 0, null, List.of(27_000, 50_000, 144_000, 440_000, 900_000));
+
+    /** The sockets of all small radios. */
+    static final List<Gear.Socket> SMALL = List.of(new Gear.Socket(CableItem.Kind.ANTENNA, 4.5, 2.2), new Gear.Socket(CableItem.Kind.AUDIO, 8, 1.6), new Gear.Socket(CableItem.Kind.AUDIO, 11, 1.6));
+
+    public final int low, high, step, watts, mostWatts;
+    /** The only mode it knows, or null for one with both. */
+    public final Air.Mode mode;
+    /** Where the buttons for bands lead. */
+    public final List<Integer> bands;
+
+    Rig(int low, int high, int step, int watts, int mostWatts, Air.Mode mode, List<Integer> bands) {
+        this.low = low;
+        this.high = high;
+        this.step = step;
+        this.watts = watts;
+        this.mostWatts = mostWatts;
+        this.mode = mode;
+        this.bands = bands;
+    }
+
+    static Rig of(Gear gear) {
+        return switch (gear) {
+            case KENWOODLAND_TS440 -> KENWOODLAND;
+            case MIDLANTERN_CB -> MIDLANTERN;
+            case ICOAL_MOBILE -> ICOAL;
+            case REDSTONE_SHACK_SCANNER -> SCANNER;
+            default -> HOLLOWCRAFTERS;
+        };
+    }
+
+    public boolean sends() {
+        return watts > 0;
+    }
+
+    /** With tubes and a hand on a dial. */
+    public boolean old() {
+        return this == HOLLOWCRAFTERS;
+    }
+
+    public boolean small() {
+        return this == MIDLANTERN || this == ICOAL || this == SCANNER;
+    }
+
+    /** The nearest frequency that it can be tuned to from where it is. */
+    int fit(int to, int from) {
+        to = Math.clamp(to, low, high);
+        // There is nothing between short wave and the two meter band. Turning on from one leads to the other.
+        if (this == KENWOODLAND && to > RadioBlockEntity.SHORT_WAVE && to < RadioBlockEntity.TWO_METERS) return from < RadioBlockEntity.TWO_METERS ? RadioBlockEntity.TWO_METERS : RadioBlockEntity.SHORT_WAVE;
+        return this == MIDLANTERN ? low + Math.round((to - low) / (float) step) * step : to;
+    }
+}

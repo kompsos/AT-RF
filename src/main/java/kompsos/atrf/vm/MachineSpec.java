@@ -57,6 +57,15 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
                 "Hewlett-Pickaxe", "Netherserver LC", "Hewlett-Pickaxe BIOS D.03.11", 1996, "Hewlett-Pickaxe D5 server board", 512, 4, true, null, null, false);
         public static final Model ULTRA_PETAL = new Model(
                 "Sunflower", "Ultra Petal 2", "Sunflower OpenBloom 3.5", 1997, "Sunflower U2 server board", 512, 4, true, null, null, false);
+        public static final Model ASUSTONE_PVI = new Model(
+                "Asustone", "PVI-486", "Asustone AmberBIOS 2.05", 1993, "Asustone PVI-486", 256, 4, false, null, null, false);
+        public static final Model ASUSTONE_P55 = new Model(
+                "Asustone", "P55T", "Asustone AmberBIOS 4.60", 1997, "Asustone P55T", 512, 4, false, null, null, false);
+        public static final Model GIGABLOCK_GA586 = new Model(
+                "Gigablock", "GA-586", "Gigablock AmberBIOS 3.20", 1996, "Gigablock GA-586", 384, 4, false, null, null, false);
+        /** A server board that fits any server case without a brand of its own. */
+        public static final Model ASUSTONE_XG = new Model(
+                "Asustone", "XG", "Asustone AmberBIOS 6.00", 1998, "Asustone XG server board", 512, 4, false, null, null, false);
         /** A case without a board in it. */
         public static final Model NONE = new Model("", "", "", 0, "", 0, 0, false, null, null, false);
 
@@ -67,6 +76,10 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
                 case BLOCKWAY_B5 -> BLOCKWAY_P5;
                 case GIGABLOCK_GA486 -> GIGABLOCK_GA486;
                 case MINESTAR_MS5 -> MINESTAR_MS5;
+                case ASUSTONE_PVI -> ASUSTONE_PVI;
+                case ASUSTONE_P55 -> ASUSTONE_P55;
+                case GIGABLOCK_GA586 -> GIGABLOCK_GA586;
+                case ASUSTONE_XG -> ASUSTONE_XG;
                 case PICKAXE_D5 -> NETHERSERVER_LC;
                 case SUNFLOWER_U2 -> ULTRA_PETAL;
                 case null, default -> NONE;
@@ -74,7 +87,7 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
         }
 
         public static List<Model> values() {
-            return List.of(DELLSLATE_433D, TOSHIBAMBOO_425, COMPICK_PRISMARIO, BLOCKWAY_P5, GIGABLOCK_GA486, MINESTAR_MS5, NETHERSERVER_LC, ULTRA_PETAL);
+            return List.of(DELLSLATE_433D, TOSHIBAMBOO_425, COMPICK_PRISMARIO, BLOCKWAY_P5, GIGABLOCK_GA486, MINESTAR_MS5, NETHERSERVER_LC, ULTRA_PETAL, ASUSTONE_PVI, ASUSTONE_P55, GIGABLOCK_GA586, ASUSTONE_XG);
         }
 
         /** What is soldered to the board besides the graphics chip. */
@@ -84,7 +97,7 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
 
         /** A new one comes with the server installation instead of a workstation. */
         public boolean server() {
-            return this == NETHERSERVER_LC || this == ULTRA_PETAL;
+            return this == NETHERSERVER_LC || this == ULTRA_PETAL || this == ASUSTONE_XG;
         }
 
         @Override

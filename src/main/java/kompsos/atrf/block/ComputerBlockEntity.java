@@ -561,9 +561,13 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     @Override
     CableRoute.Plug otherEnd(int cable, BlockPos at) {
+        return end(level, at, pieceOn(cable));
+    }
+
+    /** The socket of a monitor, a keyboard or a mouse, or without a piece that of a serial port or a phone jack. Null when it isn't there. */
+    static CableRoute.Plug end(net.minecraft.world.level.Level level, BlockPos at, Piece piece) {
         final BlockState other = level.getBlockState(at);
         final Vec3 corner = Vec3.atLowerCornerOf(at);
-        final Piece piece = pieceOn(cable);
         if (piece == null) {
             final boolean jack = other.getBlock() instanceof JackBlock;
             if (!jack && !(other.getBlock() instanceof SerialPortBlock)) return null;
@@ -646,7 +650,8 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         final Part card = machine.spec().card(Part.Role.TV);
         final SdrBlockEntity sdr = card == null ? usb(SdrBlockEntity.class) : null;
         tv.kind = card != null ? card.label() : sdr != null ? "Netherelec SmartStone USB receiver" : "";
-        final Air.Antenna antenna = sdr != null ? sdr.aerial() : card != null && cables[ANTENNA] != null && level.isLoaded(cables[ANTENNA]) && level.getBlockEntity(cables[ANTENNA]) instanceof AntennaBlockEntity mast ? mast.antenna() : null;
+        final Feed feed = sdr == null && card != null ? Feed.from(level, worldPosition, cables[ANTENNA]) : null;
+        final Air.Antenna antenna = sdr != null ? sdr.aerial() : feed != null ? feed.antenna() : null;
         final boolean in = card != null && cables[VIDEO] != null;
         final Frame direct = in && tv.wantsVideo() ? videoIn() : null;
         final short[] sound = tv.tick(now, antenna, in, direct, AntennaBlockEntity::loss, noise);
@@ -715,8 +720,8 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     }
 
     @Override
-    void unplug(int cable) {
-        super.unplug(cable);
+    boolean pull(int cable) {
+        final boolean whole = super.pull(cable);
         if (cable < Ports.COUNT) {
             ports.setDevice(cable, null);
             ports.setIn(cable, 0);
@@ -725,6 +730,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             ports.modem.number = null;
             ports.modem.unplug();
         } else if (cable == NETWORK) joinNetwork();
+        return whole;
     }
 
     @Override

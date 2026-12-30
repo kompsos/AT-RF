@@ -140,7 +140,12 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** Pulls a cable out. It drops here. */
     void unplug(int cable) {
-        if (take(cable)) Block.popResource(level, worldPosition, new ItemStack(kindOf(cable).item()));
+        if (pull(cable)) Block.popResource(level, worldPosition, new ItemStack(kindOf(cable).item()));
+    }
+
+    /** Pulls a cable out for somebody who holds on to it. Returns whether there was one. */
+    boolean pull(int cable) {
+        return take(cable);
     }
 
     /** Takes a cable away. Returns whether there was one. */

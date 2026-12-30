@@ -34,6 +34,10 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
     public CableRoute.Plug plug(int cable) {
         final Direction facing = getBlockState().getValue(GearBlock.FACING);
         final Gear.Socket socket = gear.sockets.get(cable);
+        if (getBlockState().getValue(GearBlock.WALL)) { // On the side of the box below the arm
+            final Vec3 at = DeskBlock.toWorld(facing, 9.85, 5.5, 14);
+            return new CableRoute.Plug(at.add(Vec3.atLowerCornerOf(worldPosition)), DeskBlock.toWorld(facing, 25.85, 5.5, 14).subtract(at));
+        }
         return new CableRoute.Plug(DeskBlock.toWorld(facing, socket.x(), socket.y(), back()).add(Vec3.atLowerCornerOf(worldPosition)), Vec3.atLowerCornerOf(facing.getOpposite().getNormal()));
     }
 
@@ -77,8 +81,13 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
 
     /** The antenna on the cable, or null. */
     final Air.Antenna aerial() {
-        final BlockPos at = socketed(CableItem.Kind.ANTENNA);
-        return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof AntennaBlockEntity antenna ? antenna.antenna() : null;
+        final Feed feed = feed();
+        return feed == null ? null : feed.antenna();
+    }
+
+    /** The antenna on the cable and everything in between, or null. */
+    final Feed feed() {
+        return Feed.from(level, worldPosition, socketed(CableItem.Kind.ANTENNA));
     }
 
     /** Decibels in equal steps around a frequency. The span is in kHz. */

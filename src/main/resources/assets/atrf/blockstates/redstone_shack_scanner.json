@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/redstone_shack_scanner"
+    },
+    "facing=east": {
+      "model": "atrf:block/redstone_shack_scanner",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/redstone_shack_scanner",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/redstone_shack_scanner",
+      "y": 270
+    }
+  }
+}

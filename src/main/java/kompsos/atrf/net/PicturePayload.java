@@ -14,7 +14,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  */
 public record PicturePayload(BlockPos pos, int pointer, Gpu.Frame frame) implements CustomPacketPayload {
     /** Larger than any picture of these cards, even one that can't be packed. */
-    private static final int MAX = 600_000;
+    private static final int MAX = 900_000;
     public static final Type<PicturePayload> TYPE = new Type<>(AtRf.id("picture"));
     public static final StreamCodec<RegistryFriendlyByteBuf, PicturePayload> CODEC = StreamCodec.of(PicturePayload::write, PicturePayload::read);
 

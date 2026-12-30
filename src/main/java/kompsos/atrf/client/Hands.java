@@ -59,6 +59,8 @@ public final class Hands {
         final float[] lifted = new float[2];
         /** The hand that does the work. It stays the same until the work is over. */
         HumanoidArm main;
+        /** Whether the other hand took the second of its two places. It doesn't change its mind while it holds on. */
+        boolean second;
 
         float reach(int side) {
             return at[side] == null || Util.getMillis() - seen[side] > FORGET ? 0 : reach[side];
@@ -162,12 +164,17 @@ public final class Hands {
         if (player != null) hold(player, nearest(player, stack, at), stack, at, away, inside, reach, roll, buffers, light);
     }
 
-    /** The other hand steadies something, at the point that is closer to its side. */
+    /** The other hand steadies something that doesn't move, at the point that is closer to its side. When one is above the other, as on a tower, it takes the upper one. */
     static void other(ComputerBlockEntity computer, PoseStack stack, Vec3 a, Vec3 b, Vec3 away, float reach, MultiBufferSource buffers, int light) {
         final AbstractClientPlayer player = reach <= 0 ? null : worker(computer);
         if (player == null) return;
         final HumanoidArm side = nearest(player, stack, a).getOpposite(); // The other one is at work already.
-        hold(player, side, stack, right(player, stack, a, b) == (side == HumanoidArm.RIGHT) ? b : a, away, 0, reach, 0, buffers, light);
+        final Work work = WORK.get(player.getId());
+        if (work.reach(side == HumanoidArm.RIGHT ? 1 : 0) <= 0) {
+            final Vector3f across = stack.last().pose().transformDirection(b.subtract(a).toVector3f()).normalize();
+            work.second = Math.abs(across.y) > 0.7F ? across.y > 0 : right(player, stack, a, b) == (side == HumanoidArm.RIGHT);
+        }
+        hold(player, side, stack, work.second ? b : a, away, 0, reach, 0, buffers, light);
     }
 
     /** Whether the second point is further to the right for this player. */

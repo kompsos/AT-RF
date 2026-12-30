@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "DOD",
+    "OMO",
+    "DOD"
+  ],
+  "key": {
+    "D": {
+      "tag": "c:gems/diamond"
+    },
+    "M": {
+      "item": "minecraft:comparator"
+    },
+    "O": {
+      "tag": "c:ingots/gold"
+    }
+  },
+  "result": {
+    "id": "atrf:inblock_pentablock_zeon_400",
+    "count": 1
+  }
+}

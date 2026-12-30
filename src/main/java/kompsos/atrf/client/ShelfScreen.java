@@ -54,9 +54,10 @@ final class ShelfScreen {
         NETWORK(AtRf.HUB_ITEM::get, stack -> stack.is(AtRf.HUB_ITEM) || stack.is(AtRf.JACK_ITEM) || stack.is(AtRf.SERIAL_PORT_ITEM) || card(stack, Part.Role.NETWORK, Part.Role.MODEM)
                 || cable(stack, CableItem.Kind.NETWORK, CableItem.Kind.PHONE, CableItem.Kind.SERIAL)),
         RADIO(() -> AtRf.GEAR_ITEMS.get(Gear.HOLLOWCRAFTERS_S38).get(), stack -> card(stack, Part.Role.RADIO) || cable(stack, CableItem.Kind.ANTENNA, CableItem.Kind.AUDIO, CableItem.Kind.USB)
-                || gear(stack, Gear.HOLLOWCRAFTERS_S38, Gear.KENWOODLAND_TS440, Gear.CACTUSCRAFT_WHIP, Gear.CACTUSCRAFT_BEAM, Gear.TELLYSTONE_33, Gear.XEROCKS_TELECOPIER, Gear.QUARTZTRONICS_TNC, Gear.NETHERELEC_SDR, Gear.SHURESTONE_55)),
+                || antenna(stack) || gear(stack, Gear.HOLLOWCRAFTERS_S38, Gear.KENWOODLAND_TS440, Gear.MIDLANTERN_CB, Gear.ICOAL_MOBILE, Gear.REDSTONE_SHACK_SCANNER, Gear.AMETHYTRON_AMPLIFIER, Gear.AMETHYTRON_TUNER, Gear.AMETHYTRON_SWITCH,
+                        Gear.VIBROBLOCK_PADDLE, Gear.REDSTONE_SHACK_SPEAKER, Gear.TELLYSTONE_33, Gear.XEROCKS_TELECOPIER, Gear.QUARTZTRONICS_TNC, Gear.NETHERELEC_SDR, Gear.SHURESTONE_55)),
         PICTURES(() -> AtRf.GEAR_ITEMS.get(Gear.STONY_TRINIBRICK).get(), stack -> stack.is(AtRf.CAMERA) || stack.is(AtRf.CAMCORDER) || card(stack, Part.Role.TV) || cable(stack, CableItem.Kind.VIDEO, CableItem.Kind.ANTENNA)
-                || gear(stack, Gear.STONY_STUDIOCAM, Gear.STONY_TRINIBRICK, Gear.HARRISITE_TRANSMITTER, Gear.XEROCKS_TELECOPIER, Gear.CACTUSCRAFT_WHIP, Gear.CACTUSCRAFT_BEAM)),
+                || antenna(stack) || gear(stack, Gear.STONY_STUDIOCAM, Gear.STONY_TRINIBRICK, Gear.HARRISITE_TRANSMITTER, Gear.XEROCKS_TELECOPIER)),
         CABLES(AtRf.NETWORK_CABLE::get, stack -> stack.getItem() instanceof CableItem || stack.is(AtRf.SCREWDRIVER));
 
         private final Supplier<? extends ItemLike> icon;
@@ -77,6 +78,11 @@ final class ShelfScreen {
 
         private static boolean gear(ItemStack stack, Gear... gears) {
             for (Gear gear : gears) if (stack.is(AtRf.GEAR_ITEMS.get(gear).get())) return true;
+            return false;
+        }
+
+        private static boolean antenna(ItemStack stack) {
+            for (Gear gear : Gear.values()) if (gear.antenna && gear(stack, gear)) return true;
             return false;
         }
 

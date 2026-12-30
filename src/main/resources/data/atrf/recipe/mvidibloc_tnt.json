@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IDD",
+    "IYD",
+    " O "
+  ],
+  "key": {
+    "D": {
+      "tag": "c:gems/diamond"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "O": {
+      "tag": "c:ingots/gold"
+    },
+    "Y": {
+      "tag": "c:dyes/green"
+    }
+  },
+  "result": {
+    "id": "atrf:mvidibloc_tnt",
+    "count": 1
+  }
+}

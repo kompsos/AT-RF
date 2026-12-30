@@ -133,6 +133,135 @@
       "when": {
         "facing": "north",
         "case": "true",
+        "chassis": "chestec_crate"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_crate_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "chassis": "chestec_crate"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_crate_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "chassis": "chestec_crate"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_crate_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "chassis": "chestec_crate"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_crate_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "case": "true",
+        "chassis": "chestec_shulker"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_shulker_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "chassis": "chestec_shulker"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_shulker_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "chassis": "chestec_shulker"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_shulker_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "chassis": "chestec_shulker"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_shulker_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "case": "true",
+        "chassis": "chestec_stack"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_stack_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "chassis": "chestec_stack"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_stack_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "chassis": "chestec_stack"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_stack_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "chassis": "chestec_stack"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_stack_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "case": "true",
         "chassis": "netherserver_lc"
       },
       "apply": {

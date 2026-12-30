@@ -98,8 +98,8 @@ class RadioTest {
     @Test
     void beamsAndTuning() {
         final Air.Antenna beam = new Air.Antenna("world", 0, 80, 0, 9, -90); // Looks east.
-        assertEquals(9, beam.toward(away(500)), 0.01);
-        assertTrue(beam.toward(new Air.Antenna("world", -500, 80, 0, 0, Double.NaN)) < -10);
+        assertEquals(9, beam.toward(away(500), 7_000), 0.01);
+        assertTrue(beam.toward(new Air.Antenna("world", -500, 80, 0, 0, Double.NaN), 14_000) < -10);
         final Air air = new Air();
         air.send(5, new Air.Emission(HERE, 7000, Air.Mode.AM, 10, new Air.Burst(new Tone().tick(700)), null));
         assertTrue(air.listen(6, away(200), 7001, Air.Mode.AM, OPEN, new Random(1)).strength() > 20);
@@ -121,5 +121,26 @@ class RadioTest {
         for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) picture.set(x, y, random.nextInt(0x1000000));
         assertTrue(new Frame(picture).packed().length < 32_000);
         assertNull(Frame.unpack(new byte[]{1, 2, 3}));
+    }
+
+    @Test
+    void antennasHaveTheirOwnFrequencies() {
+        final Air.Pattern dipole = new Air.Pattern(3, 6500, 30_000, 45, 20, true), dish = new Air.Pattern(18, 450_000, 3_000_000, 14, 32, false);
+        final Air.Antenna here = new Air.Antenna("world", 0, 80, 0, 0, 0, dipole), there = new Air.Antenna("world", 0, 80, 500, 0, 180, dish);
+        assertEquals(3, here.toward(there, 14_000), 1e-6);
+        assertEquals(-3, here.toward(there, 60_000), 1e-6); // One octave too high
+        assertEquals(3, new Air.Antenna("world", 0, 80, 1000, 0, 0, dipole).toward(there, 14_000), 1e-6); // To its back
+        assertEquals(-17, new Air.Antenna("world", 500, 80, 500, 0, 0, dipole).toward(there, 14_000), 1e-6); // To its side
+        assertEquals(18, there.toward(here, 600_000), 1e-6);
+        assertEquals(-14, new Air.Antenna("world", 0, 80, 500, 0, 0, dish).toward(here, 600_000), 1e-6);
+        assertEquals(-2, there.toward(here, 7_000), 1e-6);
+    }
+
+    @Test
+    void morseIsRead() {
+        assertEquals('A', Morse.letter(".-"));
+        assertEquals('0', Morse.letter("-----"));
+        assertEquals('=', Morse.letter("-...-"));
+        assertEquals('*', Morse.letter("........"));
     }
 }

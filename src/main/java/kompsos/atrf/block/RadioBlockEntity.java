@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * A radio: the old receiver, or the transceiver that also sends. It sends whatever sound comes in through its audio cables,
+ * A radio, see {@link Rig} for what each can do. One that sends takes whatever sound comes in through its audio cables,
  * and a beep while it gets a redstone signal. Everything it hears goes to its speaker and into the audio cables.
  */
 public final class RadioBlockEntity extends GearBlockEntity implements RadioCard.Tuner {
@@ -27,9 +27,10 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     /** How long nobody has to look before the signals around aren't measured any more. */
     private static final int WATCHED = 40;
 
+    public final Rig rig = Rig.of(gear);
     private boolean on, squelch = true;
-    private int khz = 7000, volume = 2, watts = 10;
-    private Air.Mode mode = Air.Mode.AM;
+    private int khz = Math.max(rig.low, 7000), volume = 2, watts = rig.watts;
+    private Air.Mode mode = rig.mode == null ? Air.Mode.AM : rig.mode;
 
     // What it does right now
     private boolean sending;
@@ -100,14 +101,12 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     @Override
     public boolean canSend() {
-        return gear == Gear.KENWOODLAND_TS440;
+        return rig.sends();
     }
 
     @Override
     public void tune(int to) {
-        to = Math.clamp(to, canSend() ? 1800 : LOWEST, canSend() ? HIGHEST : SHORT_WAVE);
-        // There is nothing between short wave and the two meter band. Turning on from one leads to the other.
-        if (to > SHORT_WAVE && to < TWO_METERS) to = khz < TWO_METERS ? TWO_METERS : SHORT_WAVE;
+        to = rig.fit(to, khz);
         if (to == khz) return;
         khz = to;
         changed();
@@ -115,7 +114,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     @Override
     public void mode(Air.Mode to) {
-        if (to == mode || !canSend() || to == Air.Mode.TV) return;
+        if (to == mode || rig.mode != null || to == Air.Mode.TV) return;
         mode = to;
         changed();
     }
@@ -143,13 +142,15 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         sending = false;
         heard = -30;
         if (on) {
-            final Air.Antenna antenna = aerial();
+            final Feed feed = feed();
+            final Air.Antenna antenna = feed == null ? null : feed.antenna();
             Air.Burst burst = canSend() && antenna != null ? audioIn() : null;
             final boolean power = level.hasNeighborSignal(worldPosition);
             if (power && canSend() && antenna != null) burst = new Air.Burst(key.tick(700));
             if (burst != null) {
                 sending = true;
-                Air.WORLD.send(now, new Air.Emission(antenna, khz, mode, 10 * Math.log10(watts), burst, null));
+                Air.WORLD.send(now, new Air.Emission(antenna, khz, mode, 10 * Math.log10(watts) + feed.boost(), burst, null));
+                feed.sent(now);
                 play(burst.sound(), 0.25);
             } else {
                 final Air.Reception reception = antenna == null ? new Air.Reception(-30, noise(), null, List.of())
@@ -186,12 +187,13 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     // ---------------------------------------------------------------- the front
 
     /** Where the big knob and the power button are, in model units. */
-    public static final double KNOB_X = 8, OLD_KNOB_X = 11.5;
+    public static final double KNOB_X = 8, OLD_KNOB_X = 11.5, SMALL_KNOB_X = 11.1;
 
     @Override
     boolean use(Player player, ItemStack stack, Vec3 point, boolean sneaking) {
         if (sneaking || point.z > front() + 0.7) return false;
-        final boolean old = !canSend();
+        if (rig.small()) return small(player, 16 - point.x, point.y);
+        final boolean old = rig.old();
         // Seen from the front, the model's x runs to the left.
         final double x = 16 - point.x, y = point.y;
         if (old ? x < 6 && y < 3.4 : x < 3.6 && y > 4.2) {
@@ -204,6 +206,36 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             say(player, "radio.tuned", khz);
         }
         return true;
+    }
+
+    /** The small radios have their knob on the right and the switch below the numbers. */
+    private boolean small(Player player, double x, double y) {
+        if (x < 5.8 && y < 1.7) {
+            if (!level.isClientSide) act("power", 0);
+            return true;
+        }
+        if (Math.abs(x - SMALL_KNOB_X) > 1.7) return false;
+        if (!level.isClientSide) {
+            act("tune", khz + (x > SMALL_KNOB_X ? 1 : -1) * rig.step);
+            say(player, "radio.tuned", khz);
+        }
+        return true;
+    }
+
+    /** Goes to the next station above this one, and from the last back to the first. */
+    private void scan() {
+        final Air.Antenna antenna = aerial();
+        if (antenna == null) return;
+        Air.Emission next = null, first = null;
+        for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, (rig.low + rig.high) / 2, (rig.high - rig.low) / 2.0, AntennaBlockEntity::loss)) {
+            if (h.what().burst() == null || h.strength() < Air.AUDIBLE) continue;
+            if (first == null || h.what().khz() < first.khz()) first = h.what();
+            if (h.what().khz() > khz && (next == null || h.what().khz() < next.khz())) next = h.what();
+        }
+        if (next == null) next = first;
+        if (next == null) return;
+        mode(next.mode());
+        tune(next.khz());
     }
 
     @Override
@@ -224,7 +256,11 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             }
             case "mode" -> mode(mode == Air.Mode.AM ? Air.Mode.FM : Air.Mode.AM);
             case "volume" -> volume = Mth.clamp(value, 0, MOST_VOLUME);
-            case "watts" -> watts = watts == 10 ? 100 : 10;
+            case "watts" -> watts = watts == rig.watts ? rig.mostWatts : rig.watts;
+            case "scan" -> {
+                if (rig == Rig.SCANNER && on) scan();
+                return;
+            }
             case "squelch" -> squelch = !squelch;
             default -> {
                 return;
@@ -273,10 +309,10 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         if (!tag.contains("khz")) return;
         on = tag.getBoolean("on");
         squelch = tag.getBoolean("squelch");
-        khz = tag.getInt("khz");
+        khz = rig.fit(tag.getInt("khz"), tag.getInt("khz"));
         volume = tag.getInt("volume");
-        watts = tag.getInt("watts") == 100 ? 100 : 10;
-        mode = tag.getBoolean("fm") ? Air.Mode.FM : Air.Mode.AM;
+        watts = tag.getInt("watts") == rig.mostWatts ? rig.mostWatts : rig.watts;
+        mode = rig.mode != null ? rig.mode : tag.getBoolean("fm") ? Air.Mode.FM : Air.Mode.AM;
         sending = tag.getBoolean("sending");
         strength = tag.getInt("strength");
     }

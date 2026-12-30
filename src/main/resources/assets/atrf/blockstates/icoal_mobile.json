@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/icoal_mobile"
+    },
+    "facing=east": {
+      "model": "atrf:block/icoal_mobile",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/icoal_mobile",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/icoal_mobile",
+      "y": 270
+    }
+  }
+}

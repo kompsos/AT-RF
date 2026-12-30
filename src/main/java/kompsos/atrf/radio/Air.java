@@ -29,17 +29,49 @@ public final class Air {
      * @param world antennas in different worlds never hear each other
      * @param gain decibels to the front, compared to a simple whip near the ground
      * @param yaw where a beam points, in degrees as Minecraft counts them. NaN for an antenna that works the same all around
+     * @param pattern what it does with each frequency and direction, or null for one that takes every frequency
      */
-    public record Antenna(Object world, double x, double y, double z, double gain, double yaw) {
-        double toward(Antenna other) {
-            if (Double.isNaN(yaw)) return gain;
+    public record Antenna(Object world, double x, double y, double z, double gain, double yaw, Pattern pattern) {
+        public Antenna(Object world, double x, double y, double z, double gain, double yaw) {
+            this(world, x, y, z, gain, yaw, null);
+        }
+
+        double toward(Antenna other, int khz) {
+            final double best = gain + (pattern == null ? 0 : pattern.gain(khz));
+            if (Double.isNaN(yaw)) return best;
             final double to = Math.toDegrees(Math.atan2(-(other.x - x), other.z - z));
             final double off = Math.abs(((to - yaw) % 360 + 540) % 360 - 180);
-            return gain - Math.min(gain + 12, 3 * off * off / 900);
+            return best - (pattern == null ? Math.min(gain + 12, 3 * off * off / 900) : pattern.loss(off));
         }
 
         double distance(Antenna other) {
             return Math.sqrt((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y) + (z - other.z) * (z - other.z));
+        }
+    }
+
+    /**
+     * How a kind of antenna works.
+     *
+     * @param gain decibels compared to a simple whip, on the frequencies it is made for
+     * @param low the first of these, in kHz
+     * @param high the last
+     * @param half degrees to the side at which half of the power is gone
+     * @param least the most decibels that a wrong direction takes. 0 for an antenna that works the same all around
+     * @param twoSided it works as well to the back as to the front, and not to the sides
+     */
+    public record Pattern(double gain, int low, int high, double half, double least, boolean twoSided) {
+        /** What every doubling away from its own frequencies takes, and the most that all of them do. */
+        private static final double OCTAVE = 6, MOST = 20;
+
+        double gain(int khz) {
+            final double off = khz < low ? (double) low / khz : khz > high ? (double) khz / high : 1;
+            return gain - Math.min(MOST, OCTAVE * Math.log(off) / Math.log(2));
+        }
+
+        double loss(double off) {
+            if (least == 0) return 0;
+            if (twoSided) return Math.min(least, -20 * Math.log10(Math.abs(Math.cos(Math.toRadians(off))) + 1e-9));
+            return Math.min(least, 3 * off * off / (half * half));
         }
     }
 
@@ -134,7 +166,7 @@ public final class Air {
         final List<Heard> found = new ArrayList<>();
         for (Emission e : of(tick - 1)) {
             if (!e.from.world().equals(at.world()) || Math.abs(e.khz - khz) > width || e.from.equals(at)) continue;
-            final double strength = e.power + START + e.from.toward(at) + at.toward(e.from) - 20 * Math.log10(Math.max(1, e.from.distance(at))) - land.loss(e.from, at, e.khz);
+            final double strength = e.power + START + e.from.toward(at, e.khz) + at.toward(e.from, e.khz) - 20 * Math.log10(Math.max(1, e.from.distance(at))) - land.loss(e.from, at, e.khz);
             if (strength > -20) found.add(new Heard(e, strength));
         }
         found.sort((a, b) -> Double.compare(b.strength, a.strength));

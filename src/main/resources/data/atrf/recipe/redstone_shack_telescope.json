@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " 1 ",
+    " N ",
+    "NEN"
+  ],
+  "key": {
+    "1": {
+      "item": "minecraft:lightning_rod"
+    },
+    "E": {
+      "tag": "c:dyes/red"
+    },
+    "N": {
+      "tag": "c:nuggets/iron"
+    }
+  },
+  "result": {
+    "id": "atrf:redstone_shack_telescope",
+    "count": 1
+  }
+}

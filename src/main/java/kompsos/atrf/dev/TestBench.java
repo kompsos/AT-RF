@@ -126,13 +126,16 @@ public final class TestBench {
             sender.plug(0, TV_MAST);
             sender.plug(1, TV_CAMERA);
         }
-        put(level, BARREL3, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
         final List<ItemStack> items = new ArrayList<>(List.of(new ItemStack(AtRf.CAMERA.get()), new ItemStack(Items.PAPER, 64), AtRf.stack(Part.QUARTZTRONICS_SKYLINK), AtRf.stack(Part.QUARTZTRONICS_SKYLINK),
                 AtRf.CAMCORDER.toStack(), AtRf.stack(Part.HOPPERAUGE_WINTV)));
         for (Part part : DISCS) items.add(AtRf.stack(part));
         for (var item : AtRf.GEAR_ITEMS.values()) items.add(item.toStack(2));
         for (var item : List.of(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.SERIAL_CABLE, AtRf.USB_CABLE, AtRf.VIDEO_CABLE)) items.add(item.toStack(16));
-        fill(level, BARREL3, items);
+        for (int i = 0; i * 27 < items.size(); i++) {
+            final BlockPos at = BARREL3.north(i);
+            put(level, at, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
+            fill(level, at, items.subList(i * 27, Math.min(items.size(), i * 27 + 27)));
+        }
     }
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
@@ -188,8 +191,6 @@ public final class TestBench {
 
         put(level, WORKSHOP, desk(Direction.EAST, Piece.CASE));
         put(level, CUSTOM, desk(Direction.EAST, Piece.CASE).setValue(DeskBlock.CHASSIS, Chassis.CHESTEC_PALLET));
-        put(level, BARREL, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
-        put(level, BARREL2, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
         final List<ItemStack> parts = new ArrayList<>(), others = new ArrayList<>();
         for (var items : List.of(AtRf.CASES.values(), AtRf.LAPTOP_ITEMS.values(), List.of(AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM))) {
             for (var item : items) others.add(new ItemStack(item.get()));
@@ -200,9 +201,12 @@ public final class TestBench {
             stack.setCount(Math.min(4, stack.getMaxStackSize()));
             (part.fit == Part.Fit.LAPTOP || part.fit == Part.Fit.SERVER ? others : parts).add(stack);
         }
-        while (parts.size() > 27) others.add(parts.removeLast());
-        fill(level, BARREL, parts);
-        fill(level, BARREL2, others);
+        parts.addAll(others);
+        for (int i = 0; i * 27 < parts.size(); i++) {
+            final BlockPos at = i < 2 ? BARREL.south(i) : BARREL.offset(-1, 0, i - 2);
+            put(level, at, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
+            fill(level, at, parts.subList(i * 27, Math.min(parts.size(), i * 27 + 27)));
+        }
 
         radios(level);
 
@@ -251,7 +255,7 @@ public final class TestBench {
     private static ItemStack guide() {
         final ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         final List<Filterable<Component>> pages = java.util.stream.Stream.of(
-                "AT/RF test bench\n\nIn front of you: a setup in one block, already plugged in.\n\nOn your left: the same pieces in blocks of their own, not plugged in.\n\nOn your right: a computer to open, two barrels of parts and an empty case.\n\nBehind you: a laptop.",
+                "AT/RF test bench\n\nIn front of you: a setup in one block, already plugged in.\n\nOn your left: the same pieces in blocks of their own, not plugged in.\n\nOn your right: a computer to open, barrels of parts and an empty case.\n\nBehind you: a laptop.",
                 "Start it\n\n1. Click the power button on the case.\n\n2. Click the monitor or the keyboard to use it. Shift+Esc steps away.\n\n3. Sneak and click for the close-up screen.\n\nThe prompt takes about 20 seconds.",
                 "Redstone\n\nWith a serial cable, click the port on the lamp, then the case. That is com1. Do the same for the port on the iron block, which gets com2. Then type:\n\ndriver install lamp\ndriver attach lamp com1\nlamp on",
                 "driver install lever\ndriver attach lever com2\nlever\n\nPull the lever and run lever again.\n\nminestone-help lists the other commands. poweroff shuts down.",
@@ -269,6 +273,9 @@ public final class TestBench {
                 "Install Minestone\n\nClick the drive in the front with the install disc and start the computer. Setup asks for the disk, the type and a name.\n\nThen type package list, service list or system.\n\nClick the drive with an empty hand to eject.",
                 "Radio\n\nBehind the laptop stand two radio stations. Switch both radios on with the button at their top left.\n\nClick a teletype and type. The other one prints it.\n\nThe old radio in the middle hears both. Its left knob is the switch.",
                 "Tuning\n\nRadios hear each other on the same frequency and mode. Click the left or right half of the big knob, or sneak and click for the close-up with all signals nearby.\n\nHigh antennas reach farther, and a beam where it points.",
+                "Antennas\n\nEvery antenna has frequencies it is made for. Point at one in your inventory to see them.\n\nClick the side of a block to hang one on a wall. Click a telescoping one to pull it out, sneak and click to push it in.",
+                "Between radio and antenna\n\nThe Amethytron boxes go in the antenna cable: an amplifier, a tuner that makes a wrong antenna fit, and a switch for three antennas.\n\nThe Vibroblock paddle sends Morse: left half for dots, right half for dashes.",
+                "Unplugging\n\nLook at the plug of a cable and click it. You then hold that end and can plug it in somewhere else.\n\nSneak and click takes the whole cable.",
                 "Microphone\n\nThe microphone beside the teletype is joined to the left radio, and is off. Click it, switch both radios on, and play a note block or a jukebox near it.\n\nThe radio sends while there is something to hear.",
                 "Photos\n\nThe camera is in the barrel. Lay a photo on the fax and it goes out as sound, for about 20 seconds.\n\nThe teletype on the other side prints nonsense while it hears a photo. So did real ones.",
                 "Computers and radio\n\nFit a SkyLink radio card, or join the TNC-1200 to a serial port. Then an audio cable to a radio, and type:\n\nradio\nradio screen\nradio say Hello\nradio network on",

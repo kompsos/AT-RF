@@ -1,0 +1,45 @@
+package kompsos.atrf.block;
+
+import kompsos.atrf.radio.Air;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * An antenna as a radio finds it at the end of its cable.
+ *
+ * @param boost decibels that amplifiers on the way add to what is sent
+ * @param through the boxes on the way
+ */
+record Feed(Air.Antenna antenna, double boost, List<FeedBlockEntity> through) {
+    private static final int MOST = 8;
+
+    /** Follows a cable from one place to the next until there is an antenna. Null when there is none. */
+    static Feed from(Level level, BlockPos from, BlockPos at) {
+        final List<FeedBlockEntity> through = new ArrayList<>();
+        while (at != null && level.isLoaded(at) && through.size() < MOST) {
+            final var there = level.getBlockEntity(at);
+            if (there instanceof AntennaBlockEntity mast) {
+                Air.Antenna antenna = mast.antenna();
+                double boost = 0;
+                for (FeedBlockEntity box : through) {
+                    antenna = box.match(antenna);
+                    boost += box.boost();
+                }
+                return new Feed(antenna, boost, through);
+            }
+            if (!(there instanceof FeedBlockEntity box)) return null;
+            through.add(box);
+            final BlockPos next = box.next(from);
+            from = at;
+            at = next;
+        }
+        return null;
+    }
+
+    void sent(long now) {
+        for (FeedBlockEntity box : through) box.sent(now);
+    }
+}

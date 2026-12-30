@@ -3,6 +3,7 @@ package kompsos.atrf.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.RadioBlockEntity;
+import kompsos.atrf.block.Rig;
 import kompsos.atrf.net.GearPayload;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -22,8 +23,6 @@ import java.util.function.Supplier;
 /** The front of a radio, close up: tuning, signal meter, and for the transceiver a picture of all signals nearby. */
 final class RadioScreen extends Screen {
     private static final int WIDE = 288, HIGH = 214, ROWS = 56, BINS = RadioBlockEntity.SCOPE;
-    private static final int[] BANDS = {3500, 7000, 14000, 21000, 28000, RadioBlockEntity.TWO_METERS};
-    private static final String[] NAMES = {"80 m", "40 m", "20 m", "15 m", "10 m", "2 m"};
     private static final ResourceLocation WATERFALL = AtRf.id("waterfall");
 
     private final RadioBlockEntity radio;
@@ -56,6 +55,17 @@ final class RadioScreen extends Screen {
         return Component.translatable("screen.atrf.radio." + key, args);
     }
 
+    /** Short wave bands go by their length, and everything else by its number. */
+    private String band(int khz) {
+        if (radio.rig.small()) return khz % 1000 == 0 ? khz / 1000 + "M" : "ch " + channel(khz);
+        return khz < RadioBlockEntity.SHORT_WAVE ? Math.round(300_000F / khz / 5) * 5 + " m" : "2 m";
+    }
+
+    /** The number of a channel for everyone, simply counted from the lowest one. */
+    static int channel(int khz) {
+        return (khz - Rig.MIDLANTERN.low) / 10 + 1;
+    }
+
     @Override
     protected void init() {
         labels.clear();
@@ -66,17 +76,15 @@ final class RadioScreen extends Screen {
         button(62, y, 16, () -> Component.literal("-"), () -> act("volume", radio.volume() - 1));
         button(130, y, 16, () -> Component.literal("+"), () -> act("volume", radio.volume() + 1));
         button(150, y, 62, () -> word(radio.squelch() ? "quiet" : "open"), () -> act("squelch", 0));
-        if (radio.canSend()) {
-            button(216, y, 28, () -> Component.literal(radio.mode().name()), () -> act("mode", 0));
-            button(248, y, 32, () -> Component.literal(radio.watts() + "W"), () -> act("watts", 0));
-        }
-        final int bands = radio.canSend() ? BANDS.length : BANDS.length - 1;
-        for (int i = 0; i < bands; i++) {
-            final int band = BANDS[i];
-            final String name = NAMES[i];
+        if (radio.rig.mode == null) button(216, y, 28, () -> Component.literal(radio.mode().name()), () -> act("mode", 0));
+        if (radio.canSend()) button(248, y, 32, () -> Component.literal(radio.watts() + "W"), () -> act("watts", 0));
+        else if (radio.rig == Rig.SCANNER) button(248, y, 32, () -> word("scan"), () -> act("scan", 0));
+        for (int i = 0; i < radio.rig.bands.size(); i++) {
+            final int band = radio.rig.bands.get(i);
+            final String name = band(band);
             button(8 + i * 46, HIGH - 22, 42, () -> Component.literal(name), () -> tune(band));
         }
-        if (radio.canSend() && texture == null) {
+        if (!radio.rig.old() && texture == null) {
             water = new NativeImage(BINS, ROWS, true);
             water.fillRect(0, 0, BINS, ROWS, 0xFF1A0E08);
             texture = new DynamicTexture(water);
@@ -118,13 +126,13 @@ final class RadioScreen extends Screen {
         wheel += up;
         final int steps = (int) wheel;
         wheel -= steps;
-        if (steps != 0) tune(wanted + steps * (hasControlDown() ? 100 : hasShiftDown() || !radio.canSend() ? 10 : 1));
+        if (steps != 0) tune(wanted + steps * (hasControlDown() ? 100 : hasShiftDown() ? 10 : radio.rig.step));
         return true;
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        final int step = hasControlDown() ? 100 : hasShiftDown() ? 10 : 1;
+        final int step = hasControlDown() ? 100 : hasShiftDown() ? 10 : radio.rig == Rig.MIDLANTERN ? 10 : 1;
         if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN) tune(wanted - step);
         else if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP) tune(wanted + step);
         else return super.keyPressed(key, scan, modifiers);
@@ -135,7 +143,7 @@ final class RadioScreen extends Screen {
     public boolean mouseClicked(double x, double y, int button) {
         if (super.mouseClicked(x, y, button)) return true;
         final double bin = (x - left - 16) / 2;
-        if (!radio.canSend() || bin < 0 || bin >= BINS || y < top + 52 || y > top + 166) return false;
+        if (radio.rig.old() || bin < 0 || bin >= BINS || y < top + 52 || y > top + 166) return false;
         tune(radio.khz() + (int) Math.round(bin) - BINS / 2);
         return true;
     }
@@ -145,7 +153,7 @@ final class RadioScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         super.render(g, mouseX, mouseY, partial);
-        if (radio.canSend()) modern(g, mouseX, mouseY);
+        if (!radio.rig.old()) modern(g, mouseX, mouseY);
         else old(g);
         g.drawCenteredString(font, word("volume", radio.volume()), left + 104, top + HIGH - 38, 0xE0E0DC);
         final String missing = !radio.on() ? null : !radio.hasAntenna() ? "no_antenna" : null;
@@ -156,7 +164,7 @@ final class RadioScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
         super.renderBackground(g, mouseX, mouseY, partial);
-        final int body = radio.canSend() ? 0xFF2B2D32 : 0xFF3E3E42;
+        final int body = radio.rig.old() ? 0xFF3E3E42 : 0xFF2B2D32;
         g.fill(left - 2, top - 2, left + WIDE + 2, top + HIGH + 2, 0xFF17181B);
         g.fill(left, top, left + WIDE, top + HIGH, body);
         g.fill(left, top, left + WIDE, top + 1, 0xFF5A5D64);
@@ -173,6 +181,7 @@ final class RadioScreen extends Screen {
             g.drawString(font, "MHz", left + 136, top + 28, 0xFF4FB4BE, false);
             g.drawString(font, radio.mode().name(), left + 170, top + 12, 0xFFFFC860, false);
             if (radio.sending()) g.drawString(font, "TX", left + 190, top + 12, 0xFFFF5040, false);
+            if (radio.rig == Rig.MIDLANTERN) g.drawString(font, "CH " + channel(radio.khz()), left + 214, top + 12, 0xFFFFC860, false);
             meter(g, left + 170, top + 26);
         }
         final int x = left + 16, y = top + 52;

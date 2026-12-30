@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IGI",
+    "2R3",
+    "PPP"
+  ],
+  "key": {
+    "2": {
+      "item": "minecraft:note_block"
+    },
+    "3": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "result": {
+    "id": "atrf:midlantern_cb",
+    "count": 1
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "1 1",
+    " E ",
+    "PPP"
+  ],
+  "key": {
+    "1": {
+      "item": "minecraft:lightning_rod"
+    },
+    "E": {
+      "tag": "c:dyes/red"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "result": {
+    "id": "atrf:redstone_shack_rabbit_ears",
+    "count": 1
+  }
+}

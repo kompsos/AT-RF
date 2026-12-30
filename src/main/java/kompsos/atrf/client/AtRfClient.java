@@ -19,6 +19,7 @@ import kompsos.atrf.radio.Eye;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -57,7 +58,7 @@ public final class AtRfClient {
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 AtRf.GEAR_ENTITIES.values().forEach(type -> event.registerBlockEntityRenderer(type.get(), GearRenderer::new)));
         bus.addListener((ModelEvent.RegisterAdditional event) ->
-                Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
+                Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), GearRenderer.HEADS.values(), LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
 
         bus.addListener((RegisterClientExtensionsEvent event) -> event.registerItem(new IClientItemExtensions() {
             private ComputerItemRenderer renderer;
@@ -120,6 +121,8 @@ public final class AtRfClient {
         BrandBanners.register(NeoForge.EVENT_BUS);
         ShelfScreen.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(CableShape::onRender);
+        NeoForge.EVENT_BUS.addListener(CableShape::onUse);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, CableShape::onHighlight);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ComputerSound.forget());
         NeoForge.EVENT_BUS.addListener(CaseHints::onHighlight);
         NeoForge.EVENT_BUS.addListener(CaseHints::onGui);

@@ -49,14 +49,33 @@ public final class CablePath {
 
     private final Level level;
     private final LongSet taken;
+    /** How much looking is allowed, and how much more it counts to get closer than to find the very best way. */
+    private final int mostBlocks, mostDots;
+    private final double hurry;
     private final Map<BlockPos, long[]> blocks = new HashMap<>();
     /** The dot that the numbers of all others count from. */
     private BlockPos origin = BlockPos.ZERO;
 
     /** @param taken the dots of other cables, see {@link #dots} */
     public CablePath(Level level, LongSet taken) {
+        this(level, taken, MOST_BLOCKS, MOST_DOTS, 1);
+    }
+
+    private CablePath(Level level, LongSet taken, int mostBlocks, int mostDots, double hurry) {
         this.level = level;
         this.taken = taken;
+        this.mostBlocks = mostBlocks;
+        this.mostDots = mostDots;
+        this.hurry = hurry;
+    }
+
+    /**
+     * For a cable that a player still moves about. It takes a good way instead of the best one, and gives up soon.
+     *
+     * @param hanging the end is in the air, where every dot costs so much that a careful search would look everywhere else first
+     */
+    public static CablePath quick(Level level, boolean hanging) {
+        return new CablePath(level, it.unimi.dsi.fastutil.longs.LongSets.EMPTY_SET, 600, 5000, hanging ? AIR : 1.8);
     }
 
     // ---------------------------------------------------------------- what is where
@@ -189,7 +208,7 @@ public final class CablePath {
         final PriorityQueue<Open> open = new PriorityQueue<>((a, b) -> Double.compare(a.total, b.total));
         costs.put(start.asLong(), 0);
         open.add(new Open(start.asLong(), 0, 0));
-        for (int i = 0; i < MOST_BLOCKS && !open.isEmpty(); i++) {
+        for (int i = 0; i < mostBlocks && !open.isEmpty(); i++) {
             final Open now = open.poll();
             if (now.cost > costs.get(now.key)) continue;
             final BlockPos at = BlockPos.of(now.key);
@@ -216,7 +235,7 @@ public final class CablePath {
                 if (place < 0 || cost >= costs.get(next.asLong())) continue;
                 costs.put(next.asLong(), cost);
                 before.put(next.asLong(), now.key);
-                open.add(new Open(next.asLong(), cost, cost + next.distManhattan(goal)));
+                open.add(new Open(next.asLong(), cost, cost + hurry * next.distManhattan(goal)));
             }
         }
         return null;
@@ -237,7 +256,7 @@ public final class CablePath {
         final long from = key(start.getX(), start.getY(), start.getZ(), first.ordinal());
         costs.put(from, 0);
         open.add(new Open(from, 0, 0));
-        for (int i = 0; i < MOST_DOTS && !open.isEmpty(); i++) {
+        for (int i = 0; i < mostDots && !open.isEmpty(); i++) {
             final Open now = open.poll();
             if (now.cost > costs.get(now.key)) continue;
             final int x = (int) (now.key >> 27) - HALF + origin.getX(), y = (int) (now.key >> 15 & 4095) - HALF + origin.getY(), z = (int) (now.key >> 3 & 4095) - HALF + origin.getZ(), way = (int) (now.key & 7);
@@ -253,7 +272,7 @@ public final class CablePath {
                 if (cost >= costs.get(next)) continue;
                 costs.put(next, cost);
                 before.put(next, now.key);
-                open.add(new Open(next, cost, cost + Math.abs(nx - goal.getX()) + Math.abs(ny - goal.getY()) + Math.abs(nz - goal.getZ())));
+                open.add(new Open(next, cost, cost + hurry * (Math.abs(nx - goal.getX()) + Math.abs(ny - goal.getY()) + Math.abs(nz - goal.getZ()))));
             }
         }
         return null;

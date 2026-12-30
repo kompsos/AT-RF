@@ -77,6 +77,11 @@ public final class Gpu {
             case OCS_FLINT_MGA -> new Gpu(640, 400, 2, 3_000_000, 0);
             case MVIDIBLOC_PRISM_2M -> new Gpu(800, 600, 256, 40_000_000, 0);
             case OCS_OBSIDIAN_3D -> new Gpu(640, 480, 256, 25_000_000, 1);
+            case OCS_GRAVEL_1M -> new Gpu(640, 480, 256, 25_000_000, 0);
+            case TRIDENTITE_9000 -> new Gpu(800, 600, 16, 15_000_000, 0);
+            case MATROCKS_MILLSTONE -> new Gpu(1024, 768, 256, 160_000_000, 0);
+            case BLAZE_VOODROCK -> new Gpu(640, 480, 256, 200_000_000, 2);
+            case MVIDIBLOC_TNT -> new Gpu(1024, 768, 256, 260_000_000, 2);
             case MVIDIBLOC_RIVET -> new Gpu(800, 600, 256, 120_000_000, 2);
             default -> new Gpu(640, 480, 16, 12_000_000, 0);
         };

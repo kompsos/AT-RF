@@ -42,7 +42,8 @@ public final class TransmitterBlockEntity extends GearBlockEntity {
 
     @Override
     void serverTick(long now) {
-        final Air.Antenna antenna = on ? aerial() : null;
+        final Feed feed = on ? feed() : null;
+        final Air.Antenna antenna = feed == null ? null : feed.antenna();
         if (antenna != null != sending) {
             sending = !sending;
             changed();
@@ -50,7 +51,8 @@ public final class TransmitterBlockEntity extends GearBlockEntity {
         if (antenna == null) return;
         final Frame frame = videoIn();
         final Air.Burst sound = audioIn();
-        final double power = 10 * Math.log10(watts);
+        final double power = 10 * Math.log10(watts) + feed.boost();
+        feed.sent(now);
         Air.WORLD.send(now, new Air.Emission(antenna, Tv.khz(channel), Air.Mode.TV, power, null, frame == null ? Tv.CARD : frame));
         Air.WORLD.send(now, new Air.Emission(antenna, Tv.khz(channel) + Tv.SOUND, Air.Mode.FM, power - 7, sound == null ? SILENCE : sound, null));
     }

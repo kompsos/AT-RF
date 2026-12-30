@@ -3,6 +3,7 @@ package kompsos.atrf.block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import kompsos.atrf.AtRf;
+import kompsos.atrf.net.PlugPayload;
 import kompsos.atrf.vm.MachineSpec;
 import kompsos.atrf.vm.Part;
 import net.minecraft.ChatFormatting;
@@ -13,6 +14,8 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -24,6 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -185,7 +189,7 @@ public final class CableItem extends Item {
         }
         final boolean same = switch (kind) {
             case NETWORK, AUDIO, VIDEO -> pos.equals(start.at.pos());
-            case ANTENNA -> antenna(level, start) == antenna(level, here);
+            case ANTENNA -> antenna(level, start) == antenna(level, here) && !between(level, start) && !between(level, here);
             default -> (first == Thing.COMPUTER) == (thing == Thing.COMPUTER);
         };
         if (same) {
@@ -257,6 +261,11 @@ public final class CableItem extends Item {
         return level.getBlockEntity(end.at.pos()) instanceof GearBlockEntity gear && gear.gear.antenna;
     }
 
+    /** A box that goes between a radio and an antenna, or another box. */
+    private static boolean between(Level level, End end) {
+        return level.getBlockEntity(end.at.pos()) instanceof FeedBlockEntity;
+    }
+
     private static GearBlockEntity gear(Level level, End end) {
         return (GearBlockEntity) level.getBlockEntity(end.at.pos());
     }
@@ -289,6 +298,71 @@ public final class CableItem extends Item {
         else if (thing == Thing.JACK) JackBlock.pull(level, end.at.pos());
         else if (thing == Thing.COMPUTER) ((ComputerBlockEntity) level.getBlockEntity(end.at.pos())).unplug(kind == Kind.USB ? ComputerBlockEntity.USB2 : single());
         else if (level.getBlockEntity(end.at.pos()) instanceof DeskBlockEntity desk) desk.unplugPiece(end.desk());
+    }
+
+    /** The socket that a held cable is plugged into at its first end, or null when it isn't clear which one. */
+    public CableRoute.Plug socket(Level level, End end) {
+        final Thing thing = end.thing(level);
+        if (thing == null || !(level.getBlockEntity(end.at.pos()) instanceof BlockEntity entity)) return null;
+        if (entity instanceof CabledBlockEntity holder && (end.piece <= 0 || !kind.pieces())) {
+            final int port = !(holder instanceof ComputerBlockEntity computer) ? holder.freeSocket(kind) : kind == Kind.PERIPHERAL ? computer.freePort(kind, Piece.KEYBOARD) : computer.freePort(kind, Piece.MONITOR);
+            return port < 0 ? null : holder.plug(port);
+        }
+        final Piece piece = end.desk();
+        return ComputerBlockEntity.end(level, end.at.pos(), piece == Piece.CASE ? null : piece);
+    }
+
+    /** A player pulls a plug. The other end stays where it is and the player holds the cable, or both come out. */
+    public static void pull(ServerPlayer player, PlugPayload p) {
+        final Level level = player.level();
+        if (player.isSpectator() || !player.mayBuild() || !level.isLoaded(p.pos()) || !(level.getBlockEntity(p.pos()) instanceof CabledBlockEntity owner) || p.cable() < 0 || p.cable() >= owner.sockets() || !owner.owns(p.cable())) return;
+        final BlockPos other = owner.cable(p.cable()), here = p.far() ? other : p.pos();
+        if (!player.canInteractWithBlock(here, 2)) return;
+        final Kind kind = owner.kindOf(p.cable());
+        final Item item = kind.item();
+        final int slot = p.whole() ? -1 : room(player, item);
+        if (!p.whole() && slot < 0) {
+            say(player, "no_hand");
+            return;
+        }
+        final CableRoute route = owner.route(p.cable());
+        final Piece piece = ComputerBlockEntity.pieceOn(p.cable());
+        final boolean computer = owner instanceof ComputerBlockEntity;
+        final End rest = p.far() ? new End(GlobalPos.of(level.dimension(), p.pos()), computer ? Piece.CASE.ordinal() : -1)
+                : new End(GlobalPos.of(level.dimension(), other), computer && piece != null ? piece.ordinal() : level.getBlockEntity(other) instanceof ComputerBlockEntity ? Piece.CASE.ordinal() : -1);
+        if (!owner.pull(p.cable())) return;
+        level.playSound(null, here, SoundEvents.TRIPWIRE_CLICK_OFF, SoundSource.BLOCKS, 0.6F, 1.2F);
+        if (p.whole()) {
+            final ItemStack cable = new ItemStack(item);
+            if (!player.hasInfiniteMaterials() || !player.getInventory().contains(cable)) player.getInventory().placeItemBackInInventory(cable);
+            say(player, "off");
+            return;
+        }
+        final ItemStack held = player.getInventory().getItem(slot);
+        if (held.isEmpty()) player.getInventory().setItem(slot, new ItemStack(item));
+        else if (!player.hasInfiniteMaterials()) held.grow(1);
+        final ItemStack cable = player.getInventory().getItem(slot);
+        forget(cable);
+        cable.set(AtRf.CABLE_START, rest);
+        if (route != null && route.byHand()) cable.set(AtRf.CABLE_ROUTE, p.far() ? route : route.reversed());
+        if (player.getInventory().selected != slot) {
+            player.getInventory().selected = slot;
+            player.connection.send(new ClientboundSetCarriedItemPacket(slot));
+        }
+        say(player, "in_hand");
+    }
+
+    /** The place in the hotbar where a pulled cable goes, or -1. What the player holds is moved out of the way if it has to be. */
+    private static int room(Player player, Item cable) {
+        final var inventory = player.getInventory();
+        final ItemStack held = inventory.getSelected();
+        if (held.isEmpty() || held.is(cable) && (held.getCount() < held.getMaxStackSize() || player.hasInfiniteMaterials())) return inventory.selected;
+        for (int i = 0; i < 9; i++) if (inventory.getItem(i).isEmpty()) return i;
+        final int free = inventory.getFreeSlot();
+        if (free < 0) return -1;
+        inventory.setItem(free, held);
+        inventory.setItem(inventory.selected, ItemStack.EMPTY);
+        return inventory.selected;
     }
 
     private static void click(Level level, BlockPos pos) {

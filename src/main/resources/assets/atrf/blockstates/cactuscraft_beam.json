@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=north": {
+    "facing=north,wall=false": {
       "model": "atrf:block/cactuscraft_beam"
     },
-    "facing=east": {
+    "facing=north,wall=true": {
+      "model": "atrf:block/cactuscraft_beam_wall"
+    },
+    "facing=east,wall=false": {
       "model": "atrf:block/cactuscraft_beam",
       "y": 90
     },
-    "facing=south": {
+    "facing=east,wall=true": {
+      "model": "atrf:block/cactuscraft_beam_wall",
+      "y": 90
+    },
+    "facing=south,wall=false": {
       "model": "atrf:block/cactuscraft_beam",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,wall=true": {
+      "model": "atrf:block/cactuscraft_beam_wall",
+      "y": 180
+    },
+    "facing=west,wall=false": {
       "model": "atrf:block/cactuscraft_beam",
+      "y": 270
+    },
+    "facing=west,wall=true": {
+      "model": "atrf:block/cactuscraft_beam_wall",
       "y": 270
     }
   }

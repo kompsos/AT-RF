@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IAI",
+    "I J",
+    "III"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "J": {
+      "tag": "c:chests/wooden"
+    }
+  },
+  "result": {
+    "id": "atrf:chestec_shulker",
+    "count": 1
+  }
+}

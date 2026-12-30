@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/vibroblock_paddle"
+    },
+    "facing=east": {
+      "model": "atrf:block/vibroblock_paddle",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/vibroblock_paddle",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/vibroblock_paddle",
+      "y": 270
+    }
+  }
+}

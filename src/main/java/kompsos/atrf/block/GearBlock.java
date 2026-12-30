@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -44,17 +45,22 @@ import java.util.function.Consumer;
 /** Any piece of radio equipment. What it does is in its {@link GearBlockEntity}. */
 public final class GearBlock extends BaseEntityBlock {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    /** An antenna that hangs on the wall behind it. */
+    public static final BooleanProperty WALL = BooleanProperty.create("wall");
     /** Opens the screen of a piece of equipment. Set on the client. */
     public static Consumer<GearBlockEntity> onOpen = gear -> {};
 
     public final Gear gear;
-    private final Map<Direction, VoxelShape> shapes = new EnumMap<>(Direction.class);
+    private final Map<Direction, VoxelShape> shapes = new EnumMap<>(Direction.class), wallShapes = new EnumMap<>(Direction.class);
 
     public GearBlock(Gear gear, Properties properties) {
         super(properties);
         this.gear = gear;
-        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
-        for (Direction facing : Direction.Plane.HORIZONTAL) shapes.put(facing, Shapes.create(DeskBlock.toWorld(facing, gear.box)));
+        registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH).setValue(WALL, false));
+        for (Direction facing : Direction.Plane.HORIZONTAL) {
+            shapes.put(facing, Shapes.create(DeskBlock.toWorld(facing, gear.box)));
+            wallShapes.put(facing, Shapes.create(DeskBlock.toWorld(facing, gear.wallBox)));
+        }
     }
 
     @Override
@@ -64,18 +70,20 @@ public final class GearBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+        builder.add(FACING, WALL);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
+        final Direction side = context.getClickedFace();
+        if (gear.antenna && side.getAxis().isHorizontal()) return defaultBlockState().setValue(FACING, side).setValue(WALL, true);
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (placer instanceof Player player && level.getBlockEntity(pos) instanceof VideoCameraBlockEntity camera) camera.aim(player);
-        if (placer != null && level.getBlockEntity(pos) instanceof AntennaBlockEntity antenna) antenna.pointAlong(placer.getYRot());
+        if (placer != null && level.getBlockEntity(pos) instanceof AntennaBlockEntity antenna) antenna.pointAlong(state.getValue(WALL) ? state.getValue(FACING).toYRot() : placer.getYRot());
     }
 
     @Override
@@ -95,7 +103,7 @@ public final class GearBlock extends BaseEntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return shapes.get(state.getValue(FACING));
+        return (state.getValue(WALL) ? wallShapes : shapes).get(state.getValue(FACING));
     }
 
     @Override
@@ -148,5 +156,9 @@ public final class GearBlock extends BaseEntityBlock {
     @Override
     public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("tooltip.atrf.gear." + gear.id()).withStyle(ChatFormatting.GRAY));
+        if (gear.antenna) {
+            lines.add(AntennaBlockEntity.range(gear.aerial).withStyle(ChatFormatting.DARK_AQUA));
+            lines.add(Component.translatable("tooltip.atrf.antenna.wall").withStyle(ChatFormatting.DARK_GRAY));
+        }
     }
 }

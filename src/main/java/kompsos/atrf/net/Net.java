@@ -1,5 +1,6 @@
 package kompsos.atrf.net;
 
+import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CamcorderItem;
 import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.ComputerBlockEntity;
@@ -33,7 +34,7 @@ public final class Net {
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("9");
+        final PayloadRegistrar registrar = event.registrar("10");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
             if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
         });
@@ -60,6 +61,7 @@ public final class Net {
             final byte[] packed = Photos.read(((ServerPlayer) context.player()).server, p.photo());
             context.reply(new PhotoPayload(p.photo(), packed == null ? new byte[0] : packed));
         });
+        registrar.playToServer(PlugPayload.TYPE, PlugPayload.CODEC, (p, context) -> CableItem.pull((ServerPlayer) context.player(), p));
         registrar.playToServer(MousePayload.TYPE, MousePayload.CODEC, (p, context) -> withComputer(context, p.pos(), d -> {
             d.moveMouse(p);
             d.touched(context.player(), 2, 0);

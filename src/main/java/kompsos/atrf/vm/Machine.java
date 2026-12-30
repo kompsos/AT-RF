@@ -352,6 +352,7 @@ public final class Machine {
             media[i] = new CountingDisk(ByteBufferBlockDevice.createFromFile(disk.image().toFile(), disk.part().amount * 1024L * 1024, false));
         }
         gpu = Gpu.of(spec.video());
+        sound.fit(spec.card(Part.Role.SOUND));
         final List<Nic> nics = new ArrayList<>();
         for (Part.Role role : List.of(Part.Role.NETWORK, Part.Role.MODEM)) {
             final Nic nic = role == Part.Role.NETWORK ? ports.network : ports.modem;

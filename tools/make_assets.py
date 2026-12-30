@@ -142,6 +142,7 @@ class Atlas:
         self.x = self.y = self.row = 0
         self.rng = random.Random(433)
         self.elements, self.sides, self.coarse = [], [], None
+        self.shared = None  # A dictionary here lets plain sides of the same size and color use one picture.
 
     def region(self, w, h):
         w, h = w + w % 2, h + h % 2
@@ -160,11 +161,15 @@ class Atlas:
             if side in skip:
                 continue
             w, h = (max(1, int(-(-round((b[i] - a[i]) * self.fine, 3) // 1))) for i in (u, v))
-            x0, y0 = self.region(w, h)
-            face = Face(self.img, x0, y0, w, h)
-            face.rect(0, 0, w, h, color)
-            if paint and side in paint: paint[side](face)
-            self.sides.append((face, tuple(color), glow))
+            plain = self.shared is not None and not (paint and side in paint) and (w, h, tuple(color))
+            if plain and plain in self.shared: x0, y0 = self.shared[plain]
+            else:
+                x0, y0 = self.region(w, h)
+                if plain: self.shared[plain] = (x0, y0)
+                face = Face(self.img, x0, y0, w, h)
+                face.rect(0, 0, w, h, color)
+                if paint and side in paint: paint[side](face)
+                self.sides.append((face, tuple(color), glow))
             w, h = w + w % 2, h + h % 2
             k = 16 / self.size
             faces[side] = {"uv": [x0 * k, y0 * k, (x0 + w) * k, (y0 + h) * k], "texture": "#all"}
@@ -307,28 +312,30 @@ def recess(f, x0, y0, x1, y1, color):
     f.rect(x0, y0, x1, y1, tint(color, -58))
 
 
-def flat_case():
-    a = Atlas("dellslate_433d", 256, 4)
+def flat_case(name="dellslate_433d", CASE=CASE, badge=None, lid_paint=None, plate=None):
+    a = Atlas(name, 256, 4)
+    plate = plate or CASE
 
     def front(f):
+        if badge: badge(f)
         for x in (16, 40): f.rect(x, 2, x + 2, -2, tint(CASE, -34))
-        f.pixels(2, 2, ("bwbwwb", "dwdwdd"), {"b": BLUE, "d": tint(BLUE, -26), "w": (226, 232, 240)})
+        if not badge: f.pixels(2, 2, ("bwbwwb", "dwdwdd"), {"b": BLUE, "d": tint(BLUE, -26), "w": (226, 232, 240)})
         # The USB socket is under the badge. See Chassis.usb.
         recess(f, 46, 2, 54, 10, CASE)
 
     side = lambda f: slits(f, 5, 4, f.w - 5, 11, CASE)
-    a.box([1, 0, 5], [15, 3.5, 5.5], paint={"north": front, "south": hollow})
-    drive(a.box, 2.02, CASE)
-    drive(a.box, 0.4, CASE, False)
-    a.box([1, 0, 15.5], [15, 3.5, 16], paint={"south": lambda f: rear(f, CASE), "north": hollow})
-    a.box([1, 0, 5.5], [1.5, 3.5, 15.5], paint={"west": side, "east": hollow}, skip=("north", "south"))
-    a.box([14.5, 0, 5.5], [15, 3.5, 15.5], paint={"east": side, "west": hollow}, skip=("north", "south"))
+    a.box([1, 0, 5], [15, 3.5, 5.5], CASE, paint={"north": front, "south": hollow})
+    drive(a.box, 2.02, plate)
+    drive(a.box, 0.4, plate, False)
+    a.box([1, 0, 15.5], [15, 3.5, 16], CASE, paint={"south": lambda f: rear(f, CASE), "north": hollow})
+    a.box([1, 0, 5.5], [1.5, 3.5, 15.5], CASE, paint={"west": side, "east": hollow}, skip=("north", "south"))
+    a.box([14.5, 0, 5.5], [15, 3.5, 15.5], CASE, paint={"east": side, "west": hollow}, skip=("north", "south"))
     a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], INSIDE, skip=("north", "south", "east", "west"))
     cables_inside(a.box)
     a.save_texture()
-    a.model("block/dellslate_433d_case", BEHIND)
-    lid("dellslate_433d", CASE, lambda f: slits(f, 6, 30, 22, 38, CASE))
-    live_item("dellslate_433d", "atrf:block/dellslate_433d", {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3})
+    a.model(f"block/{name}_case", BEHIND)
+    lid(name, CASE, lid_paint or (lambda f: slits(f, 6, 30, 22, 38, CASE)))
+    live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3})
 
 
 def lid(name, color, paint=None):
@@ -472,6 +479,31 @@ def cases():
 
     tower_case("chestec_pallet", grey, chestec, lambda f: slits(f, 34, 12, 50, 32, grey), plate=(74, 76, 80))
 
+    def crate(f):
+        """Planks with a frame around them."""
+        for y in range(f.h):
+            for x in range(f.w): f.dot(x, y, tint(wood, -14 if y % 5 == 4 else 6 if y % 5 == 0 else 0))
+        for x0, x1 in ((0, 2), (f.w - 2, f.w)): f.rect(x0, 0, x1, f.h, dark_wood)
+        f.rect(0, 0, f.w, 1, dark_wood); f.rect(0, f.h - 1, f.w, f.h, dark_wood)
+    crate_lid = lambda f: (crate(f), [f.rect(x, 4, x + 2, f.h - 4, dark_wood) for x in (14, f.w - 16)])
+    flat_case("chestec_crate", wood, crate, crate_lid, (74, 76, 80))
+
+    purple, shell = (142, 100, 146), (108, 72, 112)
+
+    def shulker(f):
+        """Two shells, and somebody looks out between them."""
+        f.rect(0, 0, f.w, 1, tint(purple, 24))
+        for y in (18, 33): f.rect(0, y, f.w, y + 1, shell)
+        f.rect(1, 1, 2, 18, tint(purple, 14)); f.rect(-2, 1, -1, 18, tint(purple, -20))
+        recess(f, 2, 20, 11, 30, shell)
+        f.rect(1, 35, f.w - 1, 43, (60, 40, 64))
+        f.pixels(4, 36, ("yyy", "kyk", "yyy"), {"y": (226, 220, 150), "k": (40, 34, 30)})
+        slits(f, 3, 47, 11, 53, purple, 2)
+    ribs = lambda f: [f.rect(4, y, f.w - 4, y + 2, shell) for y in range(6, f.h - 6, 10)]
+    tower_case("chestec_shulker", purple, shulker, ribs, ribs, plate=(96, 64, 100))
+    latches = lambda f: f.pixels(4, 2, ("wwww", "wllw", "dlkd", "dddd"), {"w": wood, "l": latch, "k": (84, 88, 96), "d": dark_wood})
+    server_case("chestec_stack", (70, 72, 78), (104, 106, 112), latches)
+
 
 def boards():
     """Drawn as large as they are, with the sockets where the slots are."""
@@ -530,6 +562,10 @@ def boards():
     board("gigablock_ga486", (32, 80, 168), (72, 124, 208), (212, 140, 40), ["yyy", "y..", "y.y", "yyy"], False)
     board("pickaxe_d5", (28, 92, 70), (56, 140, 108), (190, 194, 200), ["bbb", ".b.", ".b."], True)
     board("sunflower_u2", (84, 70, 130), (124, 108, 176), (222, 178, 60), ["y.y", ".k.", "y.y"], True)
+    board("asustone_pvi", (44, 62, 92), (84, 106, 146), CHIP, ["www", "w.w", "www"], False)
+    board("asustone_p55", (38, 42, 60), (86, 94, 128), (90, 130, 200), ["ww.", "w.w", "ww."], True)
+    board("gigablock_ga586", (36, 88, 184), (82, 134, 222), (212, 140, 40), ["yyy", "y..", "y.y", "yyy"], True)
+    board("asustone_xg", (30, 32, 38), (90, 92, 100), GOLD, ["y.y", ".y.", "y.y"], True)
     board("minestar_ms5", (150, 34, 34), (194, 70, 62), (60, 60, 68), ["k..k", ".kk.", "kkkk", "k..k"], True)
 
 
@@ -760,7 +796,7 @@ def laptop(name, GREY, KEY, NUB, LOGO, ENTER):
 
 def desk():
     parts = []
-    for model, when in (*((f"{c}_case", {"case": "true", "chassis": c}) for c in ("dellslate_433d", "blockway_p5", "chestec_pallet", "netherserver_lc", "ultra_petal")),
+    for model, when in (*((f"{c}_case", {"case": "true", "chassis": c}) for c in ("dellslate_433d", "blockway_p5", "chestec_pallet", "chestec_crate", "chestec_shulker", "chestec_stack", "netherserver_lc", "ultra_petal")),
                         ("dellslate_keyboard", {"keyboard": "true"}), ("dellslate_mouse", {"mouse": "true"})):
         for f, y in FACINGS:
             parts.append({"when": {"facing": f, **when}, "apply": {"model": f"atrf:block/{model}", **({"y": y} if y else {})}})
@@ -872,6 +908,10 @@ def parts():
                        "ocs_shard_dx4_100": cpu((59, 42, 84), "", (112, 76, 168), pins=3),
                        "inblock_pentablock_75": cpu((160, 142, 102), "", silver, fins=4), "inblock_pentablock_133": cpu((160, 142, 102), "", (66, 124, 206), fins=4, fan=(66, 124, 206)),
                        "ocs_obelisk_100": cpu((38, 28, 60), "", dark, pins=4), "inblock_pentablock_pro_200": cpu((196, 170, 96), "", (214, 178, 84), fins=5, fan=GOLD),
+                       "inblock_i486sx_25": cpu((120, 114, 124), "", lid=(170, 172, 178)), "inblock_i486dx4_100": cpu((104, 96, 112), "", (48, 98, 184), fins=5),
+                       "ocs_shard_5x_133": cpu((59, 42, 84), "", (150, 84, 230), pins=3, fan=(190, 140, 255)), "inblock_pentablock_100": cpu((160, 142, 102), "", (196, 178, 120), fins=4),
+                       "cyrock_6b86_166": cpu((146, 110, 92), "", (196, 92, 54), pins=4), "inblock_pentablock_mmx_233": cpu((36, 60, 52), "", (200, 204, 212), fins=5, fan=(226, 178, 48)),
+                       "ocs_obelisk_k6_300": cpu((38, 28, 60), "", (150, 84, 230), fins=5, fan=(230, 120, 60)), "inblock_pentablock_zeon_400": cpu((28, 34, 44), "", GOLD, fins=6, fan=(90, 170, 240)),
                        "ocs_obelisk_mp_266": cpu((24, 20, 36), "", dark, fins=5, fan=(150, 84, 230))}.items():
         part(name, (3.2, 1.6, 3.2), 3.6, draw)
 
@@ -904,6 +944,10 @@ def parts():
     part("minecron_64", (3.8, 1.8, 0.5), 3.4, ram(blue, 8, (60, 130, 220), "64"))
     part("kingstone_ecc_128", (3.8, 1.8, 0.5), 3.4, ram((128, 28, 62), 9, GOLD, "128"))
 
+    part("kingstone_64", (3.8, 1.8, 0.5), 3.4, ram(red, 8, (212, 60, 48), "64"))
+    part("corsalt_128", (3.8, 1.8, 0.5), 3.4, ram((40, 44, 52), 8, (242, 211, 74), "128"))
+    part("minecron_ecc_256", (3.8, 1.8, 0.5), 3.4, ram((30, 62, 120), 9, GOLD, "256"))
+
     def slim(color, chips):
         def draw(box):
             box([0, 0.1, 0], [3.6, 0.22, 1.36], color)
@@ -915,6 +959,7 @@ def parts():
 
     part("kingstone_slim_16", (3.6, 0.4, 1.6), 3.6, slim(red, 3))
     part("minecron_slim_32", (3.6, 0.4, 1.6), 3.6, slim(blue, 4))
+    part("minecron_slim_64", (3.6, 0.4, 1.6), 3.6, slim((30, 62, 120), 5))
 
     # -------------------------------------------------------------- hard disks
     def disk(color, words, small, wide=3.4, tall=1.4):
@@ -937,6 +982,9 @@ def parts():
     sand, sky, amber, navy = (110, 118, 112), (74, 150, 208), (214, 150, 60), (52, 88, 178)
     for name, color, words, small in (("seagravel_rock_40", sand, "40", "SG"), ("western_diggital_cavern_80", sky, "80", "WD"), ("seagravel_boulder_170", amber, "170", "SG"), ("western_diggital_quarry_500", navy, "500", "WD")):
         part(name, (3.4, 1.4, 4.4), 3, disk(color, words, small))
+    flame, violet = (226, 122, 40), (108, 72, 168)
+    for name, color, words, small in (("maxtorch_lantern_250", flame, "250", "MX"), ("maxtorch_beacon_800", (206, 74, 40), "800", "MX"), ("quantumine_bigboot_340", violet, "340", "QM")): part(name, (3.4, 1.4, 4.4), 3, disk(color, words, small))
+    part("maxtorch_candle_200", (3.2, 0.9, 4.4), 3, disk(flame, "200", "MX", 3.2, 0.9))
     part("seagravel_pebble_40", (3.2, 0.9, 4.4), 3, disk(sand, "40", "SG", 3.2, 0.9))
     part("western_diggital_burrow_120", (3.2, 0.9, 4.4), 3, disk(sky, "120", "WD", 3.2, 0.9))
 
@@ -984,6 +1032,13 @@ def parts():
     part("ocs_obsidian_3d", slab, 3, card((40, 32, 58), [(0.45, 0.65, 1.4, 1.4), *memory(2.4)], vga(BLUE), sink=(0.5, 0.7, 1.3, (120, 74, 190), None), extra=caps((2.05, 1.8), (2.05, 0.6))))
     part("mvidibloc_rivet", slab, 3, card((30, 100, 54), [(0.4, 0.5, 1.6, 1.6), *memory(2.5)], vga(BLUE), sink=(0.35, 0.5, 1.6, (150, 220, 60), (150, 220, 60)), extra=caps((2.15, 1.95), (2.15, 1.6), (2.15, 0.5))))
 
+    part("ocs_gravel_1m", slab, 3, card((96, 74, 140), [(0.5, 0.8, 1, 1), *memory(2.3, (0.65,))], vga(BLUE), extra=both(crystal(2.4, 1.8), caps((1.8, 1.7), (1.8, 0.6), (3.2, 1.8)))))
+    part("tridentite_9000", slab, 3, card((34, 120, 128), [(0.45, 0.7, 1.3, 1), *memory(2.3)], vga(BLUE), extra=both(crystal(0.6, 1.95), caps((1.95, 0.6)))))
+    part("matrocks_millstone", slab, 3, card((36, 62, 128), [(0.4, 0.6, 1.5, 1.5), *memory(2.4)], vga(BLUE), sink=(0.6, 0.8, 1.1, (206, 210, 218), None), extra=both(crystal(3.6, 1), caps((2.05, 1.9), (2.05, 1.55), (2.05, 0.5)))))
+    part("blaze_voodrock", slab, 3, card((38, 32, 34), [(0.4, 0.6, 0.8, 0.8), (0.4, 1.5, 0.8, 0.6), *memory(1.5), (2.9, 0.65, 0.8, 0.8)], [(1.6, 2.3, 5.1, BLUE, METAL), (0.6, 1.3, 5.1, BLUE, METAL)],
+                                          sink=(2.8, 1.5, 0.75, (236, 130, 30), None), extra=caps((2.7, 0.5), (3.7, 1.8))))
+    part("mvidibloc_tnt", slab, 3, card((24, 78, 44), [(0.4, 0.5, 1.7, 1.7), *memory(2.6)], vga(BLUE), sink=(0.35, 0.45, 1.75, (190, 196, 204), (110, 200, 50)), extra=caps((2.25, 2), (2.25, 1.65), (2.25, 0.5), (2.25, 0.85), (3.8, 0.5))))
+
     lan = [(1.55, 2.3, 4.9, INK, SILVER)]
     phones = [(1.7, 2.3, 4.8, INK, CREAM), (0.9, 1.5, 4.8, INK, CREAM)]
     teal, copper = (48, 112, 122), (150, 100, 62)
@@ -991,14 +1046,22 @@ def parts():
     part("cobble_etherstone", slab, 3, card(teal, [(0.6, 0.8, 1, 1), (2.1, 1.5, 0.5, 0.5), (2, 0.6, 0.9, 0.5)], lan, extra=both(crystal(2.8, 1.7), lamps)))
     part("golem_ironlink", slab, 3, card(copper, [(0.5, 0.6, 1.3, 1.3), (2.3, 1.5, 0.45, 0.55), (3, 1.5, 0.45, 0.55), (2.3, 0.65, 0.8, 0.5)], lan, sink=(0.65, 0.75, 1, (196, 200, 206), None), extra=both(crystal(3.4, 0.9), lamps)))
 
+    part("realtuff_8029", slab, 3, card((60, 116, 84), [(0.9, 0.8, 0.9, 0.9)], lan, extra=both(crystal(2.3, 1.7), lamps)))
+    part("cobble_etherstone_xl", slab, 3, card(teal, [(0.5, 0.6, 1.3, 1.3), (2.2, 0.65, 0.8, 0.6), (3.2, 0.65, 0.5, 0.6)], lan, sink=(0.65, 0.75, 1, (110, 184, 192), None), extra=both(crystal(2.3, 1.7), caps((3.4, 1.7)), lamps)))
+
     def speaker(color):
         """The little speaker that sings while it dials."""
         return lambda box: box([0.24, 0.65, 2.7], [0.52, 1.5, 3.55], color, paint={"east": lambda f: (f.disk(f.w / 2, f.h / 2, 2.6, tint(color, 40)), f.disk(f.w / 2, f.h / 2, 1.2, (20, 20, 24)))}, skip=("west",))
     part("cobble_dialstone", slab, 3, card(teal, [(0.5, 0.7, 0.9, 1.1), (1.7, 0.7, 0.7, 0.7)], phones, extra=both(speaker(CHIP), caps((1.7, 1.75), (2.1, 1.75)), crystal(2.7, 1.85))))
     part("golem_courier", slab, 3, card(copper, [(0.45, 0.6, 1.2, 1.2), (2, 0.65, 0.5, 0.7), (1.95, 1.65, 0.9, 0.4)], phones, extra=both(speaker((150, 44, 36)), caps((3.1, 1.8), (3.4, 1.8)))))
+    part("cobble_dialstone_2400", slab, 3, card(teal, [(0.5, 0.6, 0.6, 1), (1.3, 0.6, 0.6, 1), (2.1, 0.6, 0.5, 1)], phones, extra=both(speaker(CHIP), crystal(0.6, 1.8), caps((1.7, 1.8), (2.1, 1.8), (2.5, 1.8)))))
+    part("golem_courier_56k", slab, 3, card(copper, [(0.45, 0.6, 1.3, 1.3), (2, 0.65, 0.5, 0.7)], phones, sink=(0.6, 0.75, 1, (196, 200, 206), None), extra=both(speaker((60, 110, 170)), caps((2, 1.8), (2.4, 1.8), (3.1, 1.8), (3.4, 1.8)))))
     jacks = [(2.0, 2.28, 4.5, INK, (232, 120, 168)), (1.65, 1.93, 4.5, INK, (110, 200, 110)), (1.3, 1.58, 4.5, INK, (90, 150, 220)), (0.45, 1.15, 4.55, INK, GOLD)]
     notes = lambda box: box([0.24, 1.75, 0.45], [0.26, 2.15, 1.7], (58, 130, 62), paint={"east": lambda f: f.art(0, 0, ("..www", "..w.w", ".ww.w"), {"w": WHITE})}, skip=("west",))
     part("creeptive_noteblaster", slab, 3, card((58, 134, 64), [(0.45, 0.55, 1.1, 1.1), (1.9, 1.5, 0.6, 0.6), (1.9, 0.6, 0.6, 0.6)], jacks, extra=both(caps((2.8, 2), (3.15, 2), (3.5, 2), (2.8, 0.7), (3.15, 0.7)), notes)))
+
+    part("adlith_music", slab, 3, card((70, 72, 150), [(0.6, 0.9, 0.5, 0.9), (1.5, 0.9, 0.7, 0.6)], [(1.5, 1.85, 4.6, INK, (206, 208, 214))], extra=both(caps((2.6, 0.7), (3, 0.7), (3.4, 0.7), (2.6, 1.6)), notes, crystal(1.4, 0.5))))
+    part("creeptive_noteblaster_32", slab, 3, card((40, 104, 52), [(0.4, 0.5, 1, 1), (1.55, 0.5, 0.8, 0.8), (1.9, 1.5, 0.5, 0.6), (2.5, 0.5, 0.5, 0.8), (2.6, 1.5, 0.5, 0.6)], jacks, sink=(0.5, 0.6, 0.8, GOLD, None), extra=both(caps((3.2, 2), (3.5, 2), (3.2, 0.7), (3.5, 0.7)), notes)))
 
     purple = (112, 52, 116)
     part("quartztronics_skylink", slab, 3, card(purple, [(0.5, 0.6, 1.1, 1.1), (1.95, 0.65, 0.6, 0.6)], [(1.75, 2.15, 4.6, INK, (216, 96, 70)), (1.15, 1.55, 4.6, INK, (216, 96, 70))],
@@ -1023,7 +1086,8 @@ def parts():
         return draw
 
     for name, body, color, words in (("dellslate_145w", (168, 171, 177), (74, 84, 100), "145"), ("blockway_200w", (222, 220, 212), (40, 40, 44), "200"), ("redsonic_150w", (140, 34, 32), (226, 70, 44), "150"),
-                                     ("enerminer_250w", (58, 60, 67), (226, 172, 48), "250"), ("pickaxe_350w", (152, 158, 168), (36, 108, 180), "350"), ("sunflower_380w", (100, 90, 142), (240, 186, 40), "380")):
+                                     ("enerminer_250w", (58, 60, 67), (226, 172, 48), "250"), ("pickaxe_350w", (152, 158, 168), (36, 108, 180), "350"), ("sunflower_380w", (100, 90, 142), (240, 186, 40), "380"),
+                                     ("chestec_235w", (150, 118, 76), (108, 72, 32), "235"), ("redsonic_300w", (160, 36, 32), (250, 130, 50), "300"), ("corsalt_400w", (34, 37, 44), (242, 211, 74), "400")):
         part(name, (3.9, 2.9, 4.4), 2.6, supply(body, color, words))
 
     # -------------------------------------------------------------- batteries of laptops
@@ -1041,6 +1105,7 @@ def parts():
         return draw
 
     part("toshibamboo_pa24", (5.8, 1.4, 3.4), 2.4, battery((58, 60, 67), (188, 58, 46), "PA24"))
+    part("toshibamboo_pa30", (5.8, 1.4, 3.4), 2.4, battery((44, 46, 52), (214, 120, 40), "PA30"))
     part("compick_cell_60", (5.8, 1.4, 3.4), 2.4, battery((34, 42, 50), (38, 136, 130), "60"))
 
 
@@ -1180,6 +1245,188 @@ def placed(name, item):
     if item: write(ASSETS / f"models/item/{name}.json", {"parent": f"atrf:block/{name}", "display": item})
 
 
+ALU, COPPER, WHITE_PAINT, RED = (196, 201, 208), (190, 112, 70), (222, 226, 230), (214, 60, 46)
+
+
+def aerial(name, top, wall, head, scale, up, foot, fixed=False, cap=None, drawn=False, size=512):
+    """
+    An antenna: one model for the ground, one for a wall, one for what turns on top of it, and the item. All share a texture.
+
+    top is where the mast ends and wall how far in front of a wall it stands. A fixed head is part of both blocks. Some heads are drawn by GearRenderer.
+    """
+    a = Atlas(name, size, 4)
+    a.shared = {}
+    take = lambda draw: (a.elements.clear(), draw(), list(a.elements))[2]
+    ground = take(lambda: (foot(a, top), cap and a.box([6.8, top - 1, 6.8], [9.2, top + 1.4, 9.2], cap)))
+    tops = take(lambda: head(a))
+
+    def bracket():
+        steel, z = (96, 100, 106), wall
+        a.box([6.2, 3, 15.2], [9.8, 13, 16], steel, skip=("south",), paint={"north": lambda f: [f.rect(x, y, x + 2, y + 2, (40, 42, 46)) for x in (2, f.w - 4) for y in (2, f.h - 4)]})
+        a.box([6.6, 3.8, 13], [9.4, 7.2, 15.2], (76, 138, 70), skip=("south",))
+        a.box([9.4, 5, 13.5], [9.85, 6, 14.5], (198, 170, 96), skip=("west",), paint={"east": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
+        a.box([7.4, 9.4, z - 0.6], [8.6, 10.6, 15.2], ALU, skip=("south",))
+        long = min(6, (14.6 - z) * 0.7)
+        if long > 2: a.box([7.6, 9.7 - 0.4, 15 - long], [8.4, 9.7 + 0.4, 15 + long * 0.35], tint(ALU, -20), turn=("x", 45, (8, 9.7 - long * 0.5, 15 - long * 0.5)))
+        a.box([7.2, 9, z - 0.9], [8.8, 11, z + 0.9], steel)
+        if top > 11: a.box([7.4, 11, z - 0.6], [8.6, top, z + 0.6], ALU, skip=("down",))
+        if cap: a.box([6.8, max(top, 11) - 1, z - 1.2], [9.2, max(top, 11) + 1.4, z + 1.2], cap)
+    held = take(bracket)
+
+    def save(path, elements, shift=(0, 0, 0), **extra):
+        a.elements = elements
+        a.model(path, shift, **extra)
+    a.save_texture()
+    save(f"block/{name}", ground + (tops if fixed else []))
+    if fixed: held += [{**e, "from": [e["from"][0], e["from"][1], round(e["from"][2] + wall - 8, 3)], "to": [e["to"][0], e["to"][1], round(e["to"][2] + wall - 8, 3)],
+                        **({"rotation": {**e["rotation"], "origin": [e["rotation"]["origin"][0], e["rotation"]["origin"][1], e["rotation"]["origin"][2] + wall - 8]}} if "rotation" in e else {})} for e in tops]
+    save(f"block/{name}_wall", held)
+    if not fixed and not drawn: save(f"block/{name}_head", tops)
+    save(f"item/{name}", ground + tops, display={"gui": {"rotation": [30, 225, 0], "translation": [0, up, 0], "scale": [scale] * 3}})
+    wall_state(name)
+
+
+def wall_state(name):
+    write(ASSETS / f"blockstates/{name}.json", {"variants": {f"facing={f},wall={w}": {"model": f"atrf:block/{name}{'_wall' if w == 'true' else ''}", **({"y": y} if y else {})} for f, y in FACINGS for w in ("false", "true")}})
+
+
+def antennas(foot):
+    """What turns on top of the masts. The front is at the south."""
+    green, dark = (76, 138, 70), (70, 74, 80)
+    rod = lambda a, p, q, c=ALU, r=0.3, **kw: a.box([min(u, v) - (0 if u != v else r) for u, v in zip(p, q)], [max(u, v) + (0 if u != v else r) for u, v in zip(p, q)], c, **kw)
+
+    def dipole(a):
+        a.box([6.6, 14, 7], [9.4, 16, 9], green)
+        for s in (-1, 1):
+            rod(a, (8 + s * 1.4, 15, 8), (8 + s * 16, 15, 8), r=0.35); rod(a, (8 + s * 16, 15, 8), (8 + s * 17, 15, 8), RED, 0.45)
+            a.box([8 + s * 8 - 0.6, 14.4, 7.4], [8 + s * 8 + 0.6, 15.6, 8.6], dark)
+
+    def folded(a):
+        a.box([6.6, 13.4, 7], [9.4, 15.2, 9], green)
+        for s in (-1, 1):
+            rod(a, (8 + s * 1.4, 14.4, 8), (8 + s * 13, 14.4, 8)); a.box([8 + s * 13.3 - 0.4, 14.1, 7.6], [8 + s * 13.3 + 0.4, 18.3, 8.4], COPPER)
+        rod(a, (-5, 18, 8), (21, 18, 8)); a.box([7.6, 15.2, 7.6], [8.4, 18.4, 8.4], dark)
+
+    def inverted(a):
+        a.box([7.4, 14, 7.4], [8.6, 28, 8.6], ALU, skip=("down",)); a.box([6.8, 27, 6.8], [9.2, 29.4, 9.2], green)
+        for s in (-1, 1):
+            turn = ("z", -45 * s, (8, 28, 8))
+            a.box([8, 27.8, 7.8] if s > 0 else [-9, 27.8, 7.8], [25, 28.2, 8.2] if s > 0 else [8, 28.2, 8.2], COPPER, turn=turn)
+            a.box([24.6, 27.4, 7.4] if s > 0 else [-9.6, 27.4, 7.4], [25.6, 28.6, 8.6] if s > 0 else [-8.6, 28.6, 8.6], WHITE_PAINT, turn=turn)
+
+    def loop(a):
+        y, r, h = 21, 8.5, 3.6  # The middle, half of its height and half of a side
+        for s in (-1, 1):
+            rod(a, (8, y + s * r, 8 - h), (8, y + s * r, 8 + h), COPPER, 0.4); rod(a, (8, y - h, 8 + s * r), (8, y + h, 8 + s * r), COPPER, 0.4)
+            for t in (-1, 1): a.box([7.6, y + s * (r + h) / 2 - 0.4, 8 + t * (r + h) / 2 - 3.6], [8.4, y + s * (r + h) / 2 + 0.4, 8 + t * (r + h) / 2 + 3.6], COPPER, turn=("x", 45 * s * t, (8, y + s * (r + h) / 2, 8 + t * (r + h) / 2)))
+        a.box([6.9, y + r - 1.6, 6.6], [9.1, y + r + 1.4, 9.4], green)
+        a.box([7.5, 14, 7.5], [8.5, y - r + 0.2, 8.5], dark, skip=("down",))
+        for s in (-1, 1): rod(a, (8, y - r + 0.4, 8 + s * 1.6), (8, y - r + 3.6, 8 + s * 1.6), ALU, 0.2)
+        rod(a, (8, y - r + 3.6, 6.2), (8, y - r + 3.6, 9.8), ALU, 0.2)
+
+    def ground_plane(a):
+        a.box([6.9, 13, 6.9], [9.1, 15.4, 9.1], green); a.box([7.65, 15.4, 7.65], [8.35, 30, 8.35], ALU, skip=("down",)); a.box([7.4, 30, 7.4], [8.6, 31, 8.6], RED)
+        for p, q, turn in (([8, 13.7, 7.75], [19, 14.2, 8.25], ("z", -45, (8, 14, 8))), ([-3, 13.7, 7.75], [8, 14.2, 8.25], ("z", 45, (8, 14, 8))), ([7.75, 13.7, 8], [8.25, 14.2, 19], ("x", 45, (8, 14, 8))), ([7.75, 13.7, -3], [8.25, 14.2, 8], ("x", -45, (8, 14, 8)))): a.box(p, q, ALU, turn=turn)
+
+    def j_pole(a):
+        a.box([7.6, 9, 7.6], [8.4, 32, 8.4], COPPER, skip=("down",)); a.box([9.9, 11, 7.6], [10.7, 20, 8.4], COPPER)
+        a.box([8.4, 11, 7.6], [9.9, 11.8, 8.4], tint(COPPER, -16)); a.box([8.4, 13, 7.7], [9.9, 13.5, 8.3], CHIP)
+        a.box([7.3, 8.4, 7.3], [8.7, 10, 8.7], green); a.box([9.7, 20, 7.4], [10.9, 20.8, 8.6], WHITE_PAINT)
+
+    def discone(a):
+        a.box([7.3, 13, 7.3], [8.7, 26, 8.7], dark, skip=("down",)); a.box([6.8, 25, 6.8], [9.2, 27, 9.2], green)
+        for t in (0, 45):
+            turn = ("y", t, (8, 27.4, 8)) if t else None
+            a.box([1, 27.1, 7.75], [15, 27.6, 8.25], ALU, turn=turn); a.box([7.75, 27.1, 1], [8.25, 27.6, 15], ALU, turn=turn)
+        for p, q, axis, k in (((8, 7.75), (8.5, 8.25), "z", 1), ((7.5, 7.75), (8, 8.25), "z", -1), ((7.75, 8), (8.25, 8.5), "x", -1), ((7.75, 7.5), (8.25, 8), "x", 1)): a.box([p[0], 9.5, p[1]], [q[0], 26, q[1]], ALU, turn=(axis, 22.5 * k, (8, 26, 8)))
+        r, y = 6.2, 10.6
+        for s in (-1, 1): a.box([8 - r, y, 8 + s * r - 0.2], [8 + r, y + 0.4, 8 + s * r + 0.2], ALU); a.box([8 + s * r - 0.2, y, 8 - r], [8 + s * r + 0.2, y + 0.4, 8 + r], ALU)
+        for k in (-1, 1):
+            for s in (-1, 1): a.box([8 + k * r - 0.25, y, 8 + s * r - 0.25], [8 + k * r + 0.25, y + 0.9, 8 + s * r + 0.25], dark)
+
+    def turnstile(a):
+        a.box([7.4, 14, 7.4], [8.6, 24, 8.6], ALU, skip=("down",)); a.box([6.8, 22.6, 6.8], [9.2, 25.4, 9.2], green)
+        for y, half, c in ((24, 11, ALU), (16, 13, tint(ALU, -26))):
+            for s in (-1, 1): rod(a, (8 + s * 0.7, y, 8), (8 + s * half, y, 8), c); rod(a, (8, y, 8 + s * 0.7), (8, y, 8 + s * half), c)
+        for s in (-1, 1): rod(a, (8 + s * 11, 24, 8), (8 + s * 12, 24, 8), RED, 0.4); rod(a, (8, 24, 8 + s * 11), (8, 24, 8 + s * 12), RED, 0.4)
+
+    def fishbone(a):
+        for y in (14.6, 16.4): a.box([7.6, y - 0.35, -9], [8.4, y + 0.35, 25], ALU)
+        a.box([7.2, 13.6, 6.8], [8.8, 17.2, 9.2], dark)
+        half, z = 13, -8.0
+        for i in range(10):
+            for s in (-1, 1): rod(a, (8 + s * 0.4, 14.6 if (i % 2 == 0) == (s > 0) else 16.4, z), (8 + s * half, 14.6 if (i % 2 == 0) == (s > 0) else 16.4, z), r=0.22)
+            z += half * 0.42; half *= 0.83
+        a.box([7.4, 14, 24], [8.6, 17, 25.4], green)
+
+    def quad(a):
+        y = 20
+        a.box([7.4, 14, 7.4], [8.6, y, 8.6], ALU, skip=("down",)); a.box([7.4, y - 0.6, -2.6], [8.6, y + 0.6, 19], ALU)
+        for z, r, c in ((-2, 11, COPPER), (8, 10, RED), (18, 9, COPPER)):
+            for s in (-1, 1): rod(a, (8 - r, y + s * r, z), (8 + r, y + s * r, z), c, 0.2); rod(a, (8 + s * r, y - r, z), (8 + s * r, y + r, z), c, 0.2)
+            for t in (-45, 45): a.box([8 - r * 1.41, y - 0.25, z - 0.25], [8 + r * 1.41, y + 0.25, z + 0.25], (214, 206, 178), turn=("z", t, (8, y, z)))
+
+    def helix(a):
+        y, r = 17, 3.4
+        a.box([1.5, y - 6.5, 0], [14.5, y + 6.5, 0.7], ALU, paint={k: lambda f: [f.rect(x, 0, x + 1, f.h, tint(ALU, -46)) for x in range(3, f.w, 5)] + [f.rect(0, z, f.w, z + 1, tint(ALU, -46)) for z in range(3, f.h, 5)] for k in ("north", "south")})
+        a.box([7.5, y - 0.5, 0.7], [8.5, y + 0.5, 25], WHITE_PAINT); a.box([7.2, 13, 7.2], [8.8, y - 0.5, 8.8], dark)
+        ring, z = ((r, -r), (r, r), (-r, r), (-r, -r)), 2.0
+        for i in range(24):
+            (x0, y0), (x1, y1) = ring[i % 4], ring[(i + 1) % 4]
+            a.box([8 + min(x0, x1) - 0.3, y + min(y0, y1) - 0.3, z - 0.3], [8 + max(x0, x1) + 0.3, y + max(y0, y1) + 0.3, z + 0.3], COPPER)
+            a.box([8 + x1 - 0.3, y + y1 - 0.3, z + 0.3], [8 + x1 + 0.3, y + y1 + 0.3, z + 0.95], COPPER, skip=("north", "south"))
+            if i % 4 == 0: a.box([8 - r if i % 8 else 8, y - 0.2, z - 0.2], [8 if i % 8 else 8 + r, y + 0.2, z + 0.2], WHITE_PAINT)
+            z += 0.95
+
+    def dish(a):
+        y, n, cell = 17, 12, 2.0
+        deep = lambda i, j: (((i - (n - 1) / 2) ** 2 + (j - (n - 1) / 2) ** 2) * cell * cell)
+        level = lambda i, j: None if deep(i, j) > 134 else round((deep(i, j) / 134) ** 0.9 * 6) / 6 * 5
+        for j in range(n):
+            i = 0
+            while i < n:
+                k, z = i, level(i, j)
+                while k < n and level(k, j) == z: k += 1
+                if z is not None: a.box([8 + (i - n / 2) * cell, y + (j - n / 2) * cell, 4 + z], [8 + (k - n / 2) * cell, y + (j + 1 - n / 2) * cell, 5.4 + z], WHITE_PAINT if z < 5 else (176, 182, 190))
+                i = k
+        a.box([6.4, y - 1.6, 2.6], [9.6, y + 1.6, 4], dark); a.box([7.2, 13, 2.6], [8.8, y - 1.6, 5], dark); a.box([7.2, 13, 5], [8.8, 14.4, 8.8], dark)
+        a.box([7.7, y - 0.3, 5.4], [8.3, y + 0.3, 16], ALU); a.box([6.9, y - 1.1, 15.4], [9.1, y + 1.1, 17.6], (56, 60, 68)); a.box([7.2, y - 0.8, 14.8], [8.8, y + 0.8, 15.4], GOLD)
+    A = lambda name, top, wall, head, scale, up, **kw: aerial(name, top, wall, head, scale, up, foot, **kw)
+    A("cactuscraft_dipole", 14, -3, dipole, 0.42, -1); A("cactuscraft_folded_dipole", 13.4, 0, folded, 0.48, -1.5); A("cactuscraft_inverted_v", 14, 3, inverted, 0.44, -4)
+    A("cactuscraft_loop", 14, 6, loop, 0.48, -3.5); A("cactuscraft_ground_plane", 13, 7, ground_plane, 0.46, -3.6); A("cactuscraft_j_pole", 9, 8, j_pole, 0.46, -3.8)
+    A("cactuscraft_discone", 13, 8, discone, 0.52, -3.4); A("cactuscraft_turnstile", 14, 2, turnstile, 0.46, -2.6)
+    A("skyhopper_log_periodic", 13.6, -4, fishbone, 0.44, -1.5); A("skyhopper_quad", 14, 1, quad, 0.42, -3); A("skyhopper_helix", 13, -3, helix, 0.46, -2); A("skyhopper_dish", 13, 4, dish, 0.5, -3)
+
+    def tubes(a):  # As GearRenderer draws it, half pulled out
+        y = 6.5
+        for i, tall in enumerate((9, 5, 5, 5)):
+            r = 0.5 - i * 0.1
+            a.box([8 - r, y, 8 - r], [8 + r, y + tall, 8 + r], ALU if i % 2 == 0 else tint(ALU, -18)); y += tall
+        a.box([7.5, y, 7.5], [8.5, y + 1, 8.5], RED)
+    A("redstone_shack_telescope", 6.5, 8, tubes, 0.5, -3, cap=(48, 49, 55), drawn=True)
+
+    # Rabbit ears stand on a table, or have a little box on the wall.
+    a = Atlas("redstone_shack_rabbit_ears", 256, 4)
+    wood, black = (92, 58, 40), (48, 49, 55)
+    a.box([4, 0, 5], [12, 0.5, 9.7], black); a.box([4.4, 0.5, 5.4], [11.6, 2.6, 9.65], wood, skip=("down",), paint={"north": lambda f: (f.rect(3, 3, f.w - 3, f.h - 3, GOLD), f.disk(f.w / 2, f.h / 2, 1.6, black))})
+    for x in (6.8, 9.2): a.box([x - 0.9, 2.6, 7.1], [x + 0.9, 4, 8.9], black, skip=("down",))
+    a.box([7.6, 1.1, 9.65], [8.4, 1.9, 10], (198, 170, 96), skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
+    a.model("block/redstone_shack_rabbit_ears")
+    ground = list(a.elements)
+    for s in (-1, 1):
+        y = 3.4
+        for i, tall in enumerate((7, 4, 4, 4)):
+            r = 0.5 - i * 0.1
+            a.box([8 + s * 1.2 - r, y, 8 - r], [8 + s * 1.2 + r, y + tall, 8 + r], ALU if i % 2 == 0 else tint(ALU, -18), turn=("z", -22.5 * s, (8 + s * 1.2, 3.4, 8))); y += tall
+    a.model("item/redstone_shack_rabbit_ears", display={"gui": {"rotation": [20, 215, 0], "translation": [0, -3.4, 0], "scale": [0.66] * 3}})
+    a.elements = []
+    a.box([6.2, 3, 15.2], [9.8, 13, 16], black, skip=("south",)); a.box([6.6, 3.8, 13], [9.4, 7.2, 15.2], wood, skip=("south",))
+    a.box([9.4, 5, 13.5], [9.85, 6, 14.5], (198, 170, 96), skip=("west",), paint={"east": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
+    a.box([4.4, 8.4, 6.4], [11.6, 10.4, 15.2], wood, skip=("south",), paint={"north": lambda f: (f.rect(3, 2, f.w - 3, f.h - 2, GOLD), f.disk(f.w / 2, f.h / 2, 1.6, black))})
+    for x in (6.8, 9.2): a.box([x - 0.9, 10.4, 7.1], [x + 0.9, 11.8, 8.9], black, skip=("down",))
+    a.model("block/redstone_shack_rabbit_ears_wall"); a.save_texture(); wall_state("redstone_shack_rabbit_ears")
+
+
 def gear():
     """Everything for radio. The front is at the north, and a front seen by a player has its left at a high x."""
     at = lambda scale, up=0: {"gui": {"rotation": [30, 225, 0], "translation": [0, up, 0], "scale": [scale] * 3}}
@@ -1239,6 +1486,85 @@ def gear():
         for z in (4, 12): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
     a.save(); placed("kenwoodland_ts440", at(0.8, 2))
 
+    # The small radios share a shape: numbers and a meter behind glass, a switch below them and one big knob. See GearRenderer.small.
+    def small_radio(name, body, face, trim, grille, dial, extra):
+        a = Atlas(name, 128, 4)
+
+        def front(f):
+            f.rect(1, 1, f.w - 1, f.h - 1, face)
+            f.sunk(2, 1, 27, 9, (14, 16, 16))
+            f.raised(2, 11, 10, 14, trim); f.rect(3, 12, 5, 13, (214, 70, 46))
+            for x in range(12, 26, 4): f.raised(x, 11, x + 3, 13, tint(face, 26))
+            extra(f)
+        a.box([3, 0.3, 4], [13, 4, 12], body, paint={"north": front, "up": lambda f: f.slots(6, 6, f.w - 6, f.h - 6, grille, 3), "east": lambda f: f.slots(4, 4, f.w - 4, f.h - 4, grille, 3), "west": lambda f: f.slots(4, 4, f.w - 4, f.h - 4, grille, 3)})
+        knob(a, 11.1, 2.1, 1.2, 4, dial, tint(dial, 24), 0.6)
+        socket(a, 4.5, 2.2, 12, brass); socket(a, 8, 1.6, 12, jackred); socket(a, 11, 1.6, 12, jackred)
+        for x in (3.5, 11.5):
+            for z in (4.6, 10.6): a.box([x, 0, z], [x + 1, 0.3, z + 1], CHIP)
+        a.save(); placed(name, at(1.05, 4))
+    small_radio("midlantern_cb", (62, 58, 54), (40, 38, 36), (206, 208, 212), (36, 33, 30), (30, 30, 33), lambda f: (f.rect(0, 0, f.w, 1, (226, 150, 50)), f.rect(0, -1, f.w, f.h, (226, 150, 50))))
+    small_radio("icoal_mobile", (38, 39, 44), (28, 29, 33), (90, 94, 102), (22, 23, 26), (52, 54, 60), lambda f: f.rect(29, 12, 31, 13, (230, 70, 50)))
+    small_radio("redstone_shack_scanner", (196, 192, 180), (60, 62, 68), (120, 124, 132), (140, 136, 124), (34, 35, 40), lambda f: [f.dot(x, y, (230, 230, 226)) for x in (13, 17, 21, 25) for y in (11,)])
+
+    # The Amethytron boxes between a radio and its antenna. Needles and lamps are drawn by GearRenderer.
+    lilac, gem = (150, 138, 168), (154, 96, 206)
+
+    def dial(f, x0, y0, x1, y1):
+        f.sunk(x0, y0, x1, y1, (240, 232, 204))
+        for i in range(x0 + 2, x1 - 2, 2): f.dot(i, y0 + 2, (196, 56, 40) if i > x1 - 5 else (90, 84, 76))
+    a = Atlas("amethytron_amplifier", 256, 4)
+
+    def front(f):
+        f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214))
+        dial(f, 8, 4, 22, 15)
+        f.sunk(34, 5, 50, 16, (34, 22, 18))
+        for x in (36, 44): f.rect(x, 7, x + 5, 15, (96, 58, 40)); f.rect(x + 1, 8, x + 2, 14, (150, 110, 90))
+        f.pixels(12, 9, (".g.", "ggg", ".g."), {"g": gem})
+    vent = lambda f: f.slots(5, 5, f.w - 5, f.h - 5, (70, 62, 84), 3)
+    a.box([1, 0.4, 3], [15, 7, 14], lilac, paint={"north": front, "up": vent, "east": vent, "west": vent, "south": lambda f: rotor(f, f.w / 2, f.h / 2, 8, (196, 200, 206), (84, 88, 96), METAL)})
+    for v in (5.2, 8, 10.6): knob(a, v, 1.7, 0.85, 3, (34, 32, 40), gem, 0.6)
+    socket(a, 4, 4, 14, brass, 0.7); socket(a, 12, 4, 14, brass, 0.7)
+    for x in (2, 13):
+        for z in (4, 12): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
+    a.save(); placed("amethytron_amplifier", at(0.8, 2))
+
+    a = Atlas("amethytron_tuner", 128, 4)
+    a.box([3, 0.3, 4], [13, 4, 12], lilac, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214)), dial(f, 4, 2, 16, 11)), "up": lambda f: f.slots(6, 6, f.w - 6, f.h - 6, (110, 100, 128), 3)})
+    knob(a, 8.6, 2.6, 0.8, 4, (34, 32, 40), gem, 0.6); knob(a, 11, 2.6, 0.8, 4, (34, 32, 40), gem, 0.6)
+    socket(a, 5, 2, 12, brass); socket(a, 11, 2, 12, brass)
+    for x in (3.5, 11.5):
+        for z in (4.6, 10.6): a.box([x, 0, z], [x + 1, 0.3, z + 1], CHIP)
+    a.save(); placed("amethytron_tuner", at(1.05, 4))
+
+    a = Atlas("amethytron_switch", 128, 4)
+    a.box([4, 0, 6], [12, 3, 11], lilac, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214)), [f.rect(x, 1, x + 2, 3, (70, 64, 80)) for x in (6, 14, 22)]), "up": lambda f: f.rect(3, 3, f.w - 3, 4, gem)})
+    knob(a, 8, 1.1, 0.7, 6, (34, 32, 40), gem, 0.6)
+    for x in (5.2, 7.1, 8.9, 10.8): socket(a, x, 1.5, 11, brass, 0.5)
+    a.save(); placed("amethytron_switch", at(1.2, 5))
+
+    # Vibroblock paddle: brass on a heavy base, with two red finger pieces.
+    a = Atlas("vibroblock_paddle", 128, 4)
+    a.box([5.5, 0, 6.5], [10.5, 1.3, 11], (46, 47, 53), paint={"up": lambda f: f.rect(2, 2, f.w - 2, f.h - 2, (66, 68, 76))})
+    a.box([6.6, 1.3, 8.6], [9.4, 2.6, 10], brass); a.box([7.6, 2.6, 8.9], [8.4, 3, 9.7], tint(brass, 30), skip=("down",))
+    for x in (6.7, 8.8): a.box([x, 1.6, 5.8], [x + 0.5, 2.2, 8.6], tint(brass, -20), skip=("south",)); a.box([x - 0.1, 1.2, 4.5], [x + 0.6, 2.8, 6], (196, 52, 40))
+    for x in (5.9, 9.4): a.box([x, 1.3, 7.2], [x + 0.7, 2.3, 7.9], tint(brass, 14), skip=("down",))
+    socket(a, 8, 0.8, 11, jackred, 0.45)
+    a.save(); placed("vibroblock_paddle", at(1.6, 7))
+
+    # Redstone Shack speaker: walnut with a cloth front.
+    a = Atlas("redstone_shack_speaker", 128, 4)
+    walnut = (104, 68, 44)
+
+    def cloth(f):
+        f.rect(2, 2, f.w - 2, f.h - 2, (52, 48, 44))
+        for y in range(3, f.h - 3, 2): f.rect(3, y, f.w - 3, y + 1, (70, 64, 58))
+        f.disk(f.w / 2, f.h - 14, 8, (38, 36, 36)); f.disk(f.w / 2, f.h - 14, 3, (90, 88, 88)); f.disk(f.w / 2, 10, 4, (38, 36, 36)); f.disk(f.w / 2, 10, 1.4, (150, 148, 146))
+        f.rect(f.w - 8, f.h - 5, f.w - 4, f.h - 3, (206, 60, 46))
+    grain = lambda f: [f.rect(2 + x % 3, y, f.w - 2, y + 1, tint(walnut, -12)) for x, y in enumerate(range(3, f.h - 2, 4))]
+    a.box([4.5, 0, 5], [11.5, 11, 11], walnut, paint={"north": cloth, "east": grain, "west": grain, "up": grain})
+    socket(a, 8, 2, 11, jackred)
+    a.save(); placed("redstone_shack_speaker", at(0.95, 1))
+
     # Antennas. The head of the beam turns, so in the world it is drawn by GearRenderer.
     alu, green = (196, 201, 208), (76, 138, 70)
 
@@ -1246,22 +1572,19 @@ def gear():
         a.box([6, 0, 6], [10, 0.6, 10], (96, 100, 106), paint={"up": lambda f: [f.rect(x, y, x + 2, y + 2, (40, 42, 46)) for x in (2, f.w - 4) for y in (2, f.h - 4)]})
         a.box([7.1, 0.6, 7.1], [8.9, 2.6, 8.9], green, skip=("down",))
         a.box([7.4, 2.6, 7.4], [8.6, top, 8.6], alu, skip=("down",))
-        socket(a, 8, 1.5, 8.9, brass, 0.4)
-    a = Atlas("cactuscraft_whip", 128, 4)
-    foot(a, 9)
-    a.box([7, 9, 7], [9, 11.5, 9], green, paint={k: lambda f: f.slots(0, 0, f.w, f.h, (188, 120, 60), 2) for k in ("north", "south", "east", "west")})
-    a.box([7.7, 11.5, 7.7], [8.3, 31, 8.3], alu, skip=("down",)); a.box([7.55, 31, 7.55], [8.45, 32, 8.45], (214, 60, 46))
-    for p, q, turn in (([8, 8.7, 7.8], [14, 9, 8.2], ("z", -22.5, (8, 9, 8))), ([2, 8.7, 7.8], [8, 9, 8.2], ("z", 22.5, (8, 9, 8))), ([7.8, 8.7, 8], [8.2, 9, 14], ("x", 22.5, (8, 9, 8))), ([7.8, 8.7, 2], [8.2, 9, 8], ("x", -22.5, (8, 9, 8)))):
-        a.box(p, q, alu, turn=turn)
-    a.save(); placed("cactuscraft_whip", {"gui": {"rotation": [20, 225, 0], "translation": [0, -3.6, 0], "scale": [0.45] * 3}})
-    a = Atlas("cactuscraft_beam", 256, 4)
-    foot(a, 14)
-    a.box([6.8, 13, 6.8], [9.2, 15.4, 9.2], (70, 74, 80))
-    a.save(); placed("cactuscraft_beam", None)
-    a.box([7.6, 15.4, -9], [8.4, 16.2, 25], alu)
-    for z, half, c in ((-7, 8.5, alu), (0, 9.5, alu), (8, 10.5, alu), (15, 11.5, (214, 60, 46)), (23, 13, alu)): a.box([8 - half, 16.2, z - 0.25], [8 + half, 16.7, z + 0.25], c)
-    a.save_texture()
-    a.model("item/cactuscraft_beam", display={"gui": {"rotation": [30, 225, 0], "translation": [0, -2, 0], "scale": [0.46] * 3}})
+        a.box([7.6, 1.1, 8.9], [8.4, 1.9, 9.65], (96, 100, 106), skip=("north", "south"))
+        socket(a, 8, 1.5, 9.65, brass, 0.4)
+    whip = lambda a: [a.box([7, 9, 7], [9, 11.5, 9], green, paint={k: lambda f: f.slots(0, 0, f.w, f.h, (188, 120, 60), 2) for k in ("north", "south", "east", "west")}),
+                      a.box([7.7, 11.5, 7.7], [8.3, 31, 8.3], alu, skip=("down",)), a.box([7.55, 31, 7.55], [8.45, 32, 8.45], (214, 60, 46)),
+                      *(a.box(p, q, alu, turn=turn) for p, q, turn in (([8, 8.7, 7.8], [14, 9, 8.2], ("z", -22.5, (8, 9, 8))), ([2, 8.7, 7.8], [8, 9, 8.2], ("z", 22.5, (8, 9, 8))), ([7.8, 8.7, 8], [8.2, 9, 14], ("x", 22.5, (8, 9, 8))), ([7.8, 8.7, 2], [8.2, 9, 8], ("x", -22.5, (8, 9, 8)))))]
+
+    def beam(a):
+        a.box([7.6, 15.4, -9], [8.4, 16.2, 25], alu)
+        for z, half, c in ((-7, 8.5, alu), (0, 9.5, alu), (8, 10.5, alu), (15, 11.5, (214, 60, 46)), (23, 13, alu)): a.box([8 - half, 16.2, z - 0.25], [8 + half, 16.7, z + 0.25], c)
+    # The places on a wall are those in Aerial.java. The heads of these two don't turn with a model of their own.
+    aerial("cactuscraft_whip", 9, 6, whip, 0.45, -3.6, fixed=True, foot=foot)
+    aerial("cactuscraft_beam", 14, -4, beam, 0.46, -2, foot=foot, cap=(70, 74, 80), drawn=True)
+    antennas(foot)
 
     # Tellystone 33: a teletype. The paper is drawn by GearRenderer.
     a = Atlas("tellystone_33", 256, 4)
@@ -1483,23 +1806,41 @@ def brands():
     d = logo()                                                                  # MineStar
     d.polygon([(32 + (29 if i % 2 == 0 else 12) * math.sin(i * math.pi / 5), 34 - (29 if i % 2 == 0 else 12) * math.cos(i * math.pi / 5)) for i in range(10)], W)
     d.rectangle(R(6.4, 7, 7.4, 8.2), K); d.rectangle(R(8.8, 7, 9.8, 8.2), K); d.rectangle(R(7.4, 8.6, 8.8, 10.4), K)
+    d = logo((27, 63, 122))   # Asustone: a stone with wings
+    d.polygon(P((8, 4), (11, 8), (8, 13), (5, 8)), W); d.polygon(P((4.4, 7), (1.8, 4), (2.6, 9.6), (5, 11)), (150, 190, 240)); d.polygon(P((11.6, 7), (14.2, 4), (13.4, 9.6), (11, 11)), (150, 190, 240))
     d = logo()                                                                  # Inblock: a block in a ring
     d.ellipse((3, 12, 61, 52), outline=W, width=5); d.polygon(P((8, 4), (11.5, 5.8), (8, 7.6), (4.5, 5.8)), (190, 226, 255)); d.polygon(P((4.5, 5.8), (8, 7.6), (8, 12), (4.5, 10.2)), W); d.polygon(P((11.5, 5.8), (8, 7.6), (8, 12), (11.5, 10.2)), (140, 192, 236))
     d = logo((20, 14, 32))                                                      # OCS: a crying obsidian shard
     d.polygon(P((8, 2), (12.5, 7), (8, 14), (3.5, 7)), (122, 62, 220)); d.polygon(P((8, 2), (12.5, 7), (8, 8.5)), (190, 140, 255)); d.polygon(P((8, 2), (3.5, 7), (8, 8.5)), (154, 94, 244)); d.polygon(P((8, 14), (12.5, 7), (8, 8.5)), (92, 40, 180))
+    d = logo((184, 71, 42), "round")   # Cyrock: a C cut in rock
+    d.arc(R(3.4, 3.4, 12.6, 12.6), 45, 315, W, 10); d.polygon(P((9, 6.4), (11.6, 8), (9, 9.6)), (255, 206, 150))
     d = logo((22, 40, 12))                                                      # Mvidibloc: an eye
     d.polygon(P((2, 8), (6, 4), (14, 4), (14, 12), (6, 12)), (150, 220, 60)); d.ellipse((22, 20, 46, 44), (22, 40, 12)); d.ellipse((29, 27, 39, 37), W)
+    d = logo((35, 53, 107))   # Matrocks: rows of stones
+    for y in range(3):
+        for x in range(3): d.rounded_rectangle(R(3 + x * 3.6, 3 + y * 3.6, 5.8 + x * 3.6, 5.8 + y * 3.6), 3, W if x == y or x + y == 2 else (120, 150, 220))
+    d = logo((30, 111, 120), "round")   # Tridentite: a trident
+    d.line(P((8, 3), (8, 13.6)), W, 6); d.line(P((4.4, 4), (4.4, 7.4), (11.6, 7.4), (11.6, 4)), (150, 236, 230), 6, joint="curve")
+    d = logo((32, 18, 10))   # 3Dblaze: a cube on fire
+    d.polygon(P((8, 1.6), (11.6, 6.4), (8, 8), (4.4, 6.4)), (255, 176, 46)); d.polygon(P((3.6, 7), (7.7, 9), (7.7, 14), (3.6, 12)), (226, 96, 30)); d.polygon(P((12.4, 7), (8.3, 9), (8.3, 14), (12.4, 12)), (180, 58, 24))
     d = logo()                                                                  # Kingstone: a crown of stone
     d.polygon(P((2, 5), (5, 8.5), (8, 3), (11, 8.5), (14, 5), (13, 13), (3, 13)), (212, 214, 218)); d.rectangle(R(3, 11.4, 13, 13), (150, 152, 158))
     for x, y in ((2, 4.4), (8, 2.6), (14, 4.4)): d.ellipse((x * 4 - 5, y * 4 - 5, x * 4 + 5, y * 4 + 5), (255, 210, 80))
     d = logo((8, 40, 84), "round")                                              # Minecron: M in orbit
     d.line(P((4.5, 11.5), (5.5, 5), (8, 9.5), (10.5, 5), (11.5, 11.5)), (217, 240, 255), 7, joint="curve"); d.arc((6, 20, 58, 44), 150, 40, (90, 190, 255), 4)
+    d = logo((32, 36, 44), "round")   # Corsalt: a heap of salt
+    d.polygon(P((8, 4.4), (13, 12), (3, 12)), W); d.polygon(P((8, 4.4), (13, 12), (8, 12)), (206, 210, 218))
+    for x, y in ((4, 5), (11.4, 4.4), (12.6, 7)): d.rectangle(R(x, y, x + 1.1, y + 1.1), (242, 211, 74))
     d = logo((12, 78, 60), "round")                                             # Seagravel: waves over gravel
     for i, c in ((0, (150, 230, 200)), (1, (90, 190, 160))):
         for k in range(3): d.arc((8 + k * 16, 14 + i * 11, 24 + k * 16, 30 + i * 11), 180, 360, c, 5)
     for x, y, s in ((5, 11, 2.2), (7.6, 11.6, 2.6), (10.4, 11, 2)): d.ellipse(R(x, y, x + s, y + s * 0.8), (196, 196, 190))
     d = logo((245, 197, 66), "round")                                           # Western Diggital: a shovel like a sheriff
     d.line(P((8, 2.5), (8, 8.5)), (92, 60, 28), 7); d.polygon(P((5.4, 8), (10.6, 8), (10.2, 12), (8, 14), (5.8, 12)), (32, 56, 110)); d.rectangle(R(6.2, 2, 9.8, 3.2), (92, 60, 28))
+    d = logo((199, 100, 26))   # Maxtorch: a torch
+    d.rectangle(R(7, 7, 9, 14), (110, 72, 36)); d.rectangle(R(6.6, 4.6, 9.4, 7.4), (255, 226, 120)); d.polygon(P((8, 1.6), (10, 4.8), (6, 4.8)), W)
+    d = logo((75, 46, 131), "round")   # Quantumine: a shell with a gem in it
+    d.ellipse(R(2.6, 5.4, 13.4, 10.6), outline=(206, 180, 255), width=4); d.ellipse(R(5.4, 2.6, 10.6, 13.4), outline=(206, 180, 255), width=4); d.polygon(P((8, 6), (10, 8), (8, 10), (6, 8)), W)
     d = logo((40, 6, 6), "round")                                               # Redsonic: a spark
     d.polygon(P((9.5, 2), (4, 9), (7.4, 9), (6.2, 14), (12, 6.6), (8.6, 6.6)), (255, 96, 56))
     d = logo()                                                                  # Enerminer: a gold nugget with plus and minus
@@ -1507,8 +1848,13 @@ def brands():
     d = logo((190, 196, 200))                                                   # 3Cobble
     for box in ((2, 2, 7, 6), (8, 2, 14, 5), (2, 7, 5, 13), (11, 9, 14, 14), (6, 12, 10, 14)): d.rounded_rectangle(R(*box), 5, (128, 134, 140))
     d.line(P((6, 5), (10.5, 5), (8.4, 8), (10.8, 9.6), (9.6, 11.8), (6, 11.8)), (24, 70, 78), 7, joint="curve")
+    d = logo((92, 102, 96))   # Realtuff: a rough block with a socket
+    d.rounded_rectangle(R(3, 3, 13, 13), 5, (150, 160, 152)); d.rectangle(R(5, 6, 11, 10.5), K); d.rectangle(R(6.6, 4.8, 9.4, 6), K)
+    for x in (5.8, 7.2, 8.6, 10): d.rectangle(R(x, 8.6, x + 0.6, 10.5), (240, 190, 80))
     d = logo((228, 214, 196))                                                   # Golem Robotics
     d.rectangle(R(3, 5.5, 13, 7), (110, 74, 42)); d.rectangle(R(4, 7.2, 6.4, 8.8), (190, 40, 30)); d.rectangle(R(9.6, 7.2, 12, 8.8), (190, 40, 30)); d.rectangle(R(6.8, 7.4, 9.2, 12.4), (186, 150, 116))
+    d = logo((61, 63, 143), "round")   # Adlith: a note of stone
+    d.rectangle(R(6, 3.6, 7.4, 11.4), W); d.rectangle(R(11, 3, 12.4, 10.4), W); d.polygon(P((6, 3.6), (12.4, 2.6), (12.4, 5), (6, 6)), W); d.ellipse(R(3.6, 9.8, 7.4, 12.8), (255, 233, 168)); d.ellipse(R(8.6, 8.8, 12.4, 11.8), (255, 233, 168))
     d = logo((16, 60, 22))                                                      # Creeptive: a creeper that plays
     for box in ((3.5, 4, 6.5, 7), (9.5, 4, 12.5, 7), (6.5, 7, 9.5, 11), (5, 9, 7, 13), (9, 9, 11, 13)): d.rectangle(R(*box), (126, 230, 120))
     d = logo((4, 22, 28))                                                       # ViewSculk: a shrieking eye
@@ -1518,8 +1864,20 @@ def brands():
     for x in (5.8, 7.6, 9.4): d.rectangle(R(x, 12.6, x + 0.8, 14.4), (60, 28, 20))
     d = logo((255, 122, 42))                                                    # Kenwoodland: a dark oak that sends
     d.polygon(P((8, 5), (12, 11), (4, 11)), (35, 38, 44)); d.rectangle(R(7.3, 11, 8.7, 14), (35, 38, 44)); d.arc(R(4.4, 2, 11.6, 9), 215, 325, W, 5); d.arc(R(2, -0.4, 14, 11.6), 222, 318, W, 5)
+    d = logo((31, 31, 34))   # Icoal: a coal that glows
+    d.polygon(P((4, 6), (8, 3.4), (12.4, 5.6), (13, 10.4), (8.6, 13), (3.6, 11)), (64, 64, 72)); d.line(P((5, 9.6), (7.6, 7.4), (9, 10), (12, 7.4)), (255, 92, 50), 5, joint="curve")
+    d = logo((140, 74, 18), "round")   # Midlantern: a lantern
+    d.rectangle(R(5, 5.4, 11, 13), (70, 74, 84)); d.rectangle(R(6, 6.6, 10, 11.8), (255, 206, 100)); d.arc(R(6, 2, 10, 7), 180, 360, W, 4)
+    d = logo((106, 63, 160))   # Amethytron: a cluster of crystals
+    for p, c in ((((8, 2), (10, 5), (9.4, 13), (6.6, 13), (6, 5)), (226, 196, 255)), (((3.4, 6), (5.4, 7.4), (6.4, 13), (4.4, 13)), (182, 136, 236)), (((12.6, 6), (10.6, 7.4), (9.6, 13), (11.6, 13)), (182, 136, 236))): d.polygon(P(*p), c)
+    d = logo((176, 138, 46))   # Vibroblock: a dot and a dash
+    d.ellipse(R(3, 6.4, 6.2, 9.6), K); d.rounded_rectangle(R(7.6, 6.4, 13.4, 9.6), 6, K)
     d = logo(W, "round")                                                        # Cactuscraft: a cactus as an antenna
     d.rounded_rectangle(R(6.8, 2.5, 9.2, 13.6), 5, (60, 122, 58)); d.line(P((4, 5), (4, 8.6), (7, 8.6)), (60, 122, 58), 7, joint="curve"); d.line(P((12, 4), (12, 7), (9, 7)), (60, 122, 58), 7, joint="curve")
+    d = logo((22, 62, 108))                                                     # Skyhopper: a dish that catches a star
+    d.pieslice(R(2, 3.5, 12, 13.5), 45, 225, W); d.line(P((7, 8.5), (10.5, 5)), W, 4); d.polygon(P((12, 1.6), (12.7, 3.3), (14.4, 4), (12.7, 4.7), (12, 6.4), (11.3, 4.7), (9.6, 4), (11.3, 3.3)), (255, 206, 48)); d.rectangle(R(5, 12.4, 9, 13.6), W)
+    d = logo(W, "round")                                                        # Redstone Shack: a red ring with an R
+    d.ellipse((7, 7, 56, 56), outline=(179, 38, 30), width=6); d.rectangle(R(5.6, 4.6, 7.4, 11.6), (179, 38, 30)); d.arc(R(5, 4.6, 10.8, 9), 270, 90, (179, 38, 30), 7); d.line(P((7.6, 8.4), (10.4, 11.4)), (179, 38, 30), 7)
     d = logo((206, 198, 172))                                                   # Tellystone: a sheet with holes and letters
     d.rectangle(R(3.5, 2.5, 12.5, 13.5), W)
     for y in (3.4, 5.8, 8.2, 10.6): d.ellipse(R(4.2, y, 5.6, y + 1.4), (142, 138, 124))
@@ -1606,7 +1964,8 @@ def data():
     write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
-    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab")
+    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "midlantern_cb", "icoal_mobile", "redstone_shack_scanner", "amethytron_amplifier", "amethytron_tuner", "amethytron_switch", "vibroblock_paddle", "redstone_shack_speaker", "cactuscraft_whip", "cactuscraft_beam", *(f"cactuscraft_{n}" for n in ("dipole", "folded_dipole", "inverted_v", "loop", "ground_plane", "j_pole", "discone", "turnstile")),
+            *(f"skyhopper_{n}" for n in ("log_periodic", "quad", "helix", "dish")), "redstone_shack_telescope", "redstone_shack_rabbit_ears", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab")
     for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
@@ -1646,6 +2005,20 @@ def data():
     shaped("kenwoodland_ts440", 1, "IGI", "2MA", "IRI")
     shaped("cactuscraft_whip", 1, " 1 ", " C ", "NIN")
     shaped("cactuscraft_beam", 1, "111", " C ", "NIN")
+    shaped("cactuscraft_dipole", 1, "1C1", " I ", "NIN")
+    shaped("cactuscraft_folded_dipole", 1, "111", "1C1", "NIN")
+    shaped("cactuscraft_inverted_v", 1, " 1 ", "CIC", "NIN")
+    shaped("cactuscraft_loop", 1, "CCC", "C C", "NIN")
+    shaped("cactuscraft_ground_plane", 1, " 1 ", "CCC", "NIN")
+    shaped("cactuscraft_j_pole", 1, "1 C", "CC ", "NIN")
+    shaped("cactuscraft_discone", 1, "C1C", "1 1", "NIN")
+    shaped("cactuscraft_turnstile", 1, " 1 ", "1C1", "NIN")
+    shaped("skyhopper_log_periodic", 1, "111", "C1C", "NIN")
+    shaped("skyhopper_quad", 1, "C1C", "1D1", "NIN")
+    shaped("skyhopper_helix", 1, "ICC", "1DC", "NIN")
+    shaped("skyhopper_dish", 1, "I I", "I1I", "NDN")
+    shaped("redstone_shack_telescope", 1, " 1 ", " N ", "NEN")
+    shaped("redstone_shack_rabbit_ears", 1, "1 1", " E ", "PPP")
     shaped("tellystone_33", 1, "I4I", "BMB", "TRT")
     shaped("xerocks_telecopier", 1, "GGG", "3M3", "TRT")
     shaped("quartztronics_tnc", 1, "INI", "RAR", "TTT")
@@ -1661,6 +2034,52 @@ def data():
     shaped("stony_handycart", 1, "1I ", "GQ3", "IRI")
     shaped("hopperauge_wintv", 1, "I3Q", "IGR", " O ")
     shaped("polarock_600", 1, "IBI", "GR3", "I4I")
+    shaped("inblock_i486sx_25", 1, "OQO", "QRQ", "NQN")
+    shaped("inblock_i486dx4_100", 1, "OQO", "QDQ", "OLO")
+    shaped("ocs_shard_5x_133", 1, "ODO", "KAK", "ODO")
+    shaped("inblock_pentablock_100", 1, "OQO", "QMQ", "OLO")
+    shaped("cyrock_6b86_166", 1, "OCO", "QMQ", "ODO")
+    shaped("inblock_pentablock_mmx_233", 1, "ODO", "DMQ", "ODO")
+    shaped("ocs_obelisk_k6_300", 1, "ODO", "KMA", "ODO")
+    shaped("inblock_pentablock_zeon_400", 1, "DOD", "OMO", "DOD")
+    shaped("kingstone_64", 1, "QEQ", "QDQ", "OOO")
+    shaped("corsalt_128", 1, "DQD", "QRQ", "OOO")
+    shaped("minecron_ecc_256", 1, "DUD", "QRQ", "OOO")
+    shaped("minecron_slim_64", 1, "QUD", "OOO")
+    shaped("quantumine_bigboot_340", 1, "III", "ADA", "III")
+    shaped("maxtorch_lantern_250", 1, "III", "3D3", "III")
+    shaped("maxtorch_beacon_800", 1, "IDI", "3D3", "IDI")
+    shaped("maxtorch_candle_200", 1, "II", "3D", "II")
+    shaped("ocs_gravel_1m", 1, "IXQ", "ILR", " O ")
+    shaped("tridentite_9000", 1, "ILQ", "IYR", " O ")
+    shaped("matrocks_millstone", 1, "ITQ", "ILD", " O ")
+    shaped("blaze_voodrock", 1, "I3D", "I3D", " O ")
+    shaped("mvidibloc_tnt", 1, "IDD", "IYD", " O ")
+    shaped("realtuff_8029", 1, "IXQ", "ILC", " O ")
+    shaped("cobble_etherstone_xl", 1, "ITQ", "IDC", " O ")
+    shaped("cobble_dialstone_2400", 1, "ITQ", "ICN", " O ")
+    shaped("golem_courier_56k", 1, "IDQ", "IMR", " O ")
+    shaped("adlith_music", 1, "I2Q", "ICR", " O ")
+    shaped("creeptive_noteblaster_32", 1, "I2Q", "IAD", " O ")
+    shaped("chestec_235w", 1, "ICI", "PRP", "ICI")
+    shaped("redsonic_300w", 1, "IOI", "ERE", "IOI")
+    shaped("corsalt_400w", 1, "IOI", "DMD", "IOI")
+    shaped("asustone_pvi", 1, "NQN", "CTC", "RMR")
+    shaped("asustone_p55", 1, "OQN", "CTC", "RMR")
+    shaped("gigablock_ga586", 1, "OQN", "CUC", "RMR")
+    shaped("asustone_xg", 1, "OQO", "CTC", "RMR")
+    shaped("toshibamboo_pa30", 1, "ICI", "RDR", "III")
+    shaped("chestec_crate", 1, "PPP", "I J", "PPP")
+    shaped("chestec_shulker", 1, "IAI", "I J", "III")
+    shaped("chestec_stack", 1, "III", "J J", "PPP")
+    shaped("midlantern_cb", 1, "IGI", "2R3", "PPP")
+    shaped("icoal_mobile", 1, "IGI", "2RA", "III")
+    shaped("redstone_shack_scanner", 1, "IGI", "3MA", "IEI")
+    shaped("amethytron_amplifier", 1, "IAI", "3D3", "IRI")
+    shaped("amethytron_tuner", 1, "IAI", "CMC", "III")
+    shaped("amethytron_switch", 1, "IAI", "CBC", "III")
+    shaped("vibroblock_paddle", 1, "E E", "ORO", "III")
+    shaped("redstone_shack_speaker", 1, "PSP", "S2S", "PRP")
     shaped("screwdriver", 1, "I", "I", "E")
     shaped("inblock_i486dx_33", 1, "OQO", "QRQ", "OQO")
     shaped("inblock_i486dx2_66", 1, "OQO", "QLQ", "ODO")

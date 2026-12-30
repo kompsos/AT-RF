@@ -318,9 +318,10 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
             Shapes3d.box(stack.last(), solid, -0.8F, 3.6F, -0.8F, 0.8F, 4.1F, 0.8F, 0x7C241C, light);
             stack.mulPose(Axis.YP.rotationDegrees(-turn)); // The hand comes from the player, however far the screw has turned.
             Hands.one(desk, stack, new Vec3(0, 6, 0), UP, 2, reach, wrist * (desk.screwOut(i) ? -130 : 130), buffers, light);
-            Hands.other(desk, stack, new Vec3(1.4 - at.x, -0.6, 3), new Vec3(14.6 - at.x, -0.6, 3), UP, reach, buffers, light);
-        }
-        stack.popPose();
+            stack.popPose();
+            // The case doesn't move with the screw, and neither does the hand on it.
+            Hands.other(desk, stack, new Vec3(1.4, at.y, at.z + 3), new Vec3(14.6, at.y, at.z + 3), UP, reach, buffers, light);
+        } else stack.popPose();
     }
 
     private static void light(PoseStack.Pose pose, VertexConsumer out, float x, float y, boolean on, int bright, int dark, int light) {

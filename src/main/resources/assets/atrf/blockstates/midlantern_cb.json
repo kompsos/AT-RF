@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/midlantern_cb"
+    },
+    "facing=east": {
+      "model": "atrf:block/midlantern_cb",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/midlantern_cb",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/midlantern_cb",
+      "y": 270
+    }
+  }
+}

@@ -188,6 +188,14 @@ public final class SelfTest {
             discs();
             return;
         }
+        if ("gear".equals(System.getenv("ATRF_ONLY"))) {
+            gears();
+            return;
+        }
+        if ("parts".equals(System.getenv("ATRF_ONLY"))) {
+            parts();
+            return;
+        }
         if ("sdr".equals(System.getenv("ATRF_ONLY"))) {
             receiver();
             return;
@@ -217,6 +225,7 @@ public final class SelfTest {
             picture("22-separate-cables");
             view(6.6, -58, -5.6, 40, 30);
             picture("22b-separate-back");
+            pulling();
             networkCables();
             clearWays();
             step("fly through everything", () -> server(level -> level.players().getFirst().setGameMode(net.minecraft.world.level.GameType.SPECTATOR)), () -> GAME.player.isSpectator(), 40);
@@ -647,17 +656,17 @@ public final class SelfTest {
         hold(AtRf.stack(Part.KINGSTONE_32));
         step("memory without a board", () -> flat(at, top(Slot.RAM1)), null, 6);
         step("is refused", () -> {}, () -> computer().part(Slot.RAM1).isEmpty(), 2);
-        build(at, Part.MINESTAR_MS5, Slot.BOARD);
+        build(at, Part.ASUSTONE_P55, Slot.BOARD);
         hold(AtRf.stack(Part.INBLOCK_I486DX_33));
         step("a processor for another socket", () -> flat(at, top(Slot.CPU)), null, 6);
         step("is refused too", () -> {}, () -> computer().part(Slot.CPU).isEmpty(), 2);
         pause(10);
         picture("82-board");
-        build(at, Part.INBLOCK_PENTABLOCK_133, Slot.CPU);
-        build(at, Part.KINGSTONE_32, Slot.RAM1);
-        build(at, Part.MVIDIBLOC_PRISM_2M, Slot.CARD1);
-        build(at, Part.REDSONIC_150W, Slot.POWER);
-        build(at, Part.WESTERN_DIGGITAL_CAVERN_80, Slot.DISK1);
+        build(at, Part.OCS_OBELISK_K6_300, Slot.CPU);
+        build(at, Part.CORSALT_128, Slot.RAM1);
+        build(at, Part.MATROCKS_MILLSTONE, Slot.CARD1);
+        build(at, Part.REDSONIC_300W, Slot.POWER);
+        build(at, Part.MAXTORCH_LANTERN_250, Slot.DISK1);
         pause(14);
         picture("83-built");
         emptyHand();
@@ -680,7 +689,7 @@ public final class SelfTest {
         plug("monitor of the tower", AtRf.DISPLAY_CABLE.get(), screen, new Vec3(8, 6, 8), at, new Vec3(3, 3, 4), () -> screen.equals(computer().cable(ComputerBlockEntity.DISPLAY)));
         plug("keyboard of the tower", AtRf.PERIPHERAL_CABLE.get(), at, KEYBOARD, at, new Vec3(3, 3, 4), () -> at.equals(computer().cable(ComputerBlockEntity.KEYBOARD)));
         emptyHand();
-        step("start it without a system", () -> use(at, button), () -> text().contains("No system found") && text().contains("Pentablock 133"), 400);
+        step("start it without a system", () -> use(at, button), () -> text().contains("No system found") && text().contains("Obelisk K6"), 400);
         picture("84-no-system");
         hold(AtRf.stack(Part.MINESTONE_DISC));
         step("put the disc in", () -> use(at, drive), () -> !computer().part(Slot.DISC).isEmpty(), 40);
@@ -745,7 +754,7 @@ public final class SelfTest {
                 final int to = slot++;
                 if (to < 4) GAME.gameMode.handleCreativeModeItemAdd(entity.getItem().copy(), 36 + to);
             }
-            for (Chassis kind : Chassis.values()) GAME.gameMode.handleCreativeModeItemAdd(new ItemStack(AtRf.CASES.get(kind).get()), 40 + kind.ordinal());
+            for (Chassis kind : Chassis.values()) GAME.gameMode.handleCreativeModeItemAdd(new ItemStack(AtRf.CASES.get(kind).get()), 9 + kind.ordinal());
             final ItemStack over = new ItemStack(AtRf.LAPTOP_ITEM.get());
             over.set(AtRf.LOOK, ComputerBlockEntity.FLIPPED | ComputerBlockEntity.LID | ComputerBlockEntity.SCREW | ComputerBlockEntity.SCREW << 1);
             GAME.gameMode.handleCreativeModeItemAdd(over, 43);
@@ -1232,6 +1241,203 @@ public final class SelfTest {
 
     /** Hub, phone, sound, and cables that find their way or go where the player says. */
     /** Looks through the creative tab, where a banner stands above the items of each brand. */
+    /** Looks straight at a plug, a little from above. */
+    private static void lookAt(String name, java.util.function.Supplier<CableRoute.Plug> plug) {
+        step("look at " + name, () -> {
+            final var at = plug.get();
+            final Vec3 middle = at.at().add(at.way().scale(0.05)), eye = middle.add(at.way().scale(1.2)).add(0, 0.9, 0), way = middle.subtract(eye);
+            GAME.player.getAbilities().flying = true;
+            GAME.player.moveTo(eye.x, eye.y - GAME.player.getEyeHeight(), eye.z, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z))));
+        }, null, 8);
+    }
+
+    private static void rightClick() {
+        net.minecraft.client.KeyMapping.click(GAME.options.keyUse.getKey());
+    }
+
+    /** What the worst picture of a held cable took, in ms, from then on. */
+    private static double slowest() {
+        try {
+            final var field = Class.forName("kompsos.atrf.client.CableShape").getDeclaredField("slowest");
+            field.setAccessible(true);
+            final double was = field.getDouble(null);
+            field.setDouble(null, 0);
+            return was;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Takes plugs out by clicking on them, and holds a cable while looking far away. */
+    private static void pulling() {
+        step("back to the first computer", () -> subject = TestBench.COMPUTER, null, 1);
+        emptyHand();
+        lookAt("the plug in the lamp port", () -> computer().farEnd(0));
+        picture("23-plug-aimed");
+        step("click it", SelfTest::rightClick, () -> computer().cable(0) == null && GAME.player.getMainHandItem().has(AtRf.CABLE_START), 40);
+        picture("23b-plug-held");
+        step("plug it in again", () -> click(TestBench.LAMP_PORT, GAME.level.getBlockState(TestBench.LAMP_PORT).getValue(SerialPortBlock.FACING)), () -> TestBench.LAMP_PORT.equals(computer().cable(0)), 40);
+        emptyHand();
+        lookAt("the plug in the computer", () -> computer().plug(0));
+        step("click it", SelfTest::rightClick, () -> computer().cable(0) == null && GAME.player.getMainHandItem().has(AtRf.CABLE_START), 40);
+        step("plug it in again", () -> use(TestBench.COMPUTER, CASE_FRONT), () -> TestBench.LAMP_PORT.equals(computer().cable(0)), 40);
+        emptyHand();
+        lookAt("the plug in the lamp port", () -> computer().farEnd(0));
+        sneak(true);
+        step("sneak and click it", SelfTest::rightClick, () -> computer().cable(0) == null, 40);
+        step("the cable is whole again", () -> {}, () -> !GAME.player.getMainHandItem().has(AtRf.CABLE_START), 10);
+        sneak(false);
+        hold(new ItemStack(AtRf.SERIAL_CABLE.get()));
+        view(3.2, -58.4, 3.2, 135, 30);
+        step("hold one end", () -> click(TestBench.LAMP_PORT, GAME.level.getBlockState(TestBench.LAMP_PORT).getValue(SerialPortBlock.FACING)), () -> GAME.player.getMainHandItem().has(AtRf.CABLE_START), 40);
+        step("start to measure", SelfTest::slowest, null, 1);
+        for (int i = 0; i < 12; i++) {
+            final int turn = i;
+            step("look around, also far away", () -> {
+                GAME.player.setYRot(135 + turn * 30);
+                GAME.player.setXRot(turn % 3 == 0 ? 1 : turn % 3 == 1 ? -20 : 12);
+            }, null, 8);
+        }
+        picture("23c-held-far");
+        step("no picture took long", () -> {}, () -> {
+            final double ms = slowest();
+            RESULTS.add("Slowest held cable: %.1f ms".formatted(ms));
+            return ms > 0 && ms < 30;
+        }, 1);
+        emptyHand();
+        plugSerial("lamp", TestBench.LAMP_PORT, 0);
+        emptyHand();
+    }
+
+    /** Where the new radios stand for their check. */
+    private static final BlockPos ROW = new BlockPos(14, -60, -14);
+
+    private static void gearAt(BlockPos pos, Gear gear) {
+        server(level -> level.setBlockAndUpdate(pos, AtRf.GEAR.get(gear).get().defaultBlockState().setValue(GearBlock.FACING, Direction.SOUTH)));
+    }
+
+    private static void joint(String name, CableItem cable, BlockPos from, int socket, BlockPos to, int other) {
+        hold(new ItemStack(cable));
+        step("cable for the " + name, () -> click(from, Direction.SOUTH), () -> GAME.player.getMainHandItem().has(AtRf.CABLE_START), 20);
+        step("plug in the " + name, () -> click(to, Direction.SOUTH), () -> !GAME.player.getMainHandItem().has(AtRf.CABLE_START) && java.util.stream.IntStream.range(0, cabled(from).sockets()).anyMatch(i -> to.equals(cabled(from).cable(i))), 40);
+    }
+
+    /** From a Morse paddle through a CB radio and all boxes to an antenna on a wall, and to a scanner that finds it by itself. */
+    private static void gears() {
+        final BlockPos paddle = ROW.west(), cb = ROW, amplifier = ROW.east(), tuner = ROW.east(2), box = ROW.east(3), scanner = ROW.east(5), speaker = ROW.east(6), mobile = ROW.east(7);
+        final BlockPos telescope = new BlockPos(ROW.getX() + 2, -58, ROW.getZ() - 1), ears = telescope.east(2), dipole = telescope.east(4);
+        step("a wall", () -> server(level -> {
+            for (int x = -2; x < 9; x++) for (int y = 0; y < 4; y++) level.setBlockAndUpdate(ROW.offset(x, y, -2), Blocks.SMOOTH_STONE.defaultBlockState());
+        }), null, 10);
+        step("put everything down", () -> {
+            gearAt(paddle, Gear.VIBROBLOCK_PADDLE);
+            gearAt(cb, Gear.MIDLANTERN_CB);
+            gearAt(amplifier, Gear.AMETHYTRON_AMPLIFIER);
+            gearAt(tuner, Gear.AMETHYTRON_TUNER);
+            gearAt(box, Gear.AMETHYTRON_SWITCH);
+            gearAt(scanner, Gear.REDSTONE_SHACK_SCANNER);
+            gearAt(speaker, Gear.REDSTONE_SHACK_SPEAKER);
+            gearAt(mobile, Gear.ICOAL_MOBILE);
+        }, () -> GAME.level.getBlockEntity(mobile) instanceof RadioBlockEntity, 40);
+        view(ROW.getX() + 3.5, -60, ROW.getZ() + 2.4, 180, 0);
+        final java.util.Map<BlockPos, Gear> walls = new java.util.LinkedHashMap<>();
+        walls.put(telescope, Gear.REDSTONE_SHACK_TELESCOPE);
+        walls.put(ears, Gear.REDSTONE_SHACK_RABBIT_EARS);
+        walls.put(dipole, Gear.CACTUSCRAFT_DIPOLE);
+        walls.forEach((at, gear) -> {
+            hold(new ItemStack(AtRf.GEAR_ITEMS.get(gear).get()));
+            step("hang up the " + gear, () -> click(at.north(), Direction.SOUTH), () -> GAME.level.getBlockEntity(at) instanceof kompsos.atrf.block.AntennaBlockEntity && is(at, GearBlock.WALL), 40);
+        });
+        joint("paddle", AtRf.AUDIO_CABLE.get(), paddle, 0, cb, 0);
+        joint("amplifier", AtRf.ANTENNA_CABLE.get(), cb, 0, amplifier, 0);
+        joint("tuner", AtRf.ANTENNA_CABLE.get(), amplifier, 1, tuner, 0);
+        joint("switch", AtRf.ANTENNA_CABLE.get(), tuner, 1, box, 0);
+        joint("telescope", AtRf.ANTENNA_CABLE.get(), box, 1, telescope, 0);
+        joint("rabbit ears", AtRf.ANTENNA_CABLE.get(), box, 2, ears, 0);
+        joint("scanner", AtRf.ANTENNA_CABLE.get(), scanner, 0, dipole, 0);
+        joint("speaker", AtRf.AUDIO_CABLE.get(), scanner, 1, speaker, 0);
+        emptyHand();
+        view(ROW.getX() + 3.5, -60, ROW.getZ() + 2.4, 180, 0);
+        final kompsos.atrf.block.AntennaBlockEntity[] mast = new kompsos.atrf.block.AntennaBlockEntity[1];
+        final int[] was = new int[1];
+        picture("g1-telescope");
+        step("pull the telescope out", () -> {
+            mast[0] = gear(telescope);
+            was[0] = mast[0].length();
+            click(telescope, Direction.SOUTH);
+        }, () -> mast[0].length() == was[0] + 1, 20);
+        sneak(true);
+        for (int i = 0; i < 4; i++) step("push it in", () -> click(telescope, Direction.SOUTH), null, 4);
+        sneak(false);
+        step("it is shorter", () -> {}, () -> mast[0].length() == was[0] - 3, 20);
+        pause(20);
+        picture("g2-telescope-short");
+        step("switch everything on", () -> {
+            for (BlockPos at : List.of(cb, scanner, mobile)) act(at, "power", 0);
+            click(amplifier, Direction.SOUTH);
+            click(tuner, Direction.SOUTH);
+        }, () -> ((RadioBlockEntity) gear(cb)).on() && ((kompsos.atrf.block.FeedBlockEntity) gear(amplifier)).on() && ((kompsos.atrf.block.FeedBlockEntity) gear(tuner)).on(), 40);
+        step("the radio has an antenna through all boxes", () -> {}, () -> ((RadioBlockEntity) gear(cb)).hasAntenna(), 40);
+        step("the third one is empty", () -> {
+            click(box, Direction.SOUTH);
+            click(box, Direction.SOUTH);
+        }, () -> ((kompsos.atrf.block.FeedBlockEntity) gear(box)).choice() == 2 && !((RadioBlockEntity) gear(cb)).hasAntenna(), 60);
+        step("back to the first", () -> click(box, Direction.SOUTH), () -> ((RadioBlockEntity) gear(cb)).hasAntenna(), 60);
+        step("a channel", () -> act(cb, "tune", 27_185), () -> ((RadioBlockEntity) gear(cb)).khz() == 27_185, 20);
+        step("it stays in its band", () -> act(cb, "tune", 14_000), () -> ((RadioBlockEntity) gear(cb)).khz() == 26_965, 20);
+        step("the channel again", () -> act(cb, "tune", 27_185), () -> ((RadioBlockEntity) gear(cb)).khz() == 27_185, 20);
+        for (String side : new String[]{"dot", "dash", "dot"}) step(side, () -> use(paddle, new Vec3(side.equals("dot") ? 6 : 10, 2, 10)), null, 9);
+        step("the radio sends", () -> {}, () -> ((RadioBlockEntity) gear(cb)).sending() && ((kompsos.atrf.block.FeedBlockEntity) gear(amplifier)).busy(), 20);
+        picture("g3-sending");
+        step("dash", () -> use(paddle, new Vec3(10, 2, 10)), null, 6);
+        step("scan", () -> act(scanner, "scan", 0), () -> ((RadioBlockEntity) gear(scanner)).khz() == 27_185, 20);
+        step("it hears something", () -> use(paddle, new Vec3(10, 2, 10)), () -> ((RadioBlockEntity) gear(scanner)).needle > 5, 40);
+        pause(30);
+        picture("g4-all");
+        for (BlockPos at : List.of(cb, scanner, mobile)) {
+            step("open it", () -> GearBlock.onOpen.accept(gear(at)), () -> GAME.screen != null, 20);
+            pause(10);
+            picture("g5-" + at.getX());
+            step("leave", () -> GAME.screen.onClose(), null, 5);
+        }
+        // All antennas, on their feet and on a wall
+        final List<Gear> all = java.util.Arrays.stream(Gear.values()).filter(g -> g.antenna).toList();
+        step("all antennas", () -> server(level -> {
+            for (int i = 0; i < all.size(); i++) {
+                final BlockPos foot = ROW.offset(i * 2 - 12, 0, 14);
+                for (int y = 0; y < 5; y++) level.setBlockAndUpdate(foot.offset(0, y, -1), Blocks.POLISHED_DEEPSLATE.defaultBlockState());
+                level.setBlockAndUpdate(foot.offset(0, 2, 0), AtRf.GEAR.get(all.get(i)).get().defaultBlockState().setValue(GearBlock.FACING, Direction.SOUTH).setValue(GearBlock.WALL, true));
+                level.setBlockAndUpdate(foot.offset(0, 0, 4), AtRf.GEAR.get(all.get(i)).get().defaultBlockState().setValue(GearBlock.FACING, Direction.SOUTH));
+            }
+        }), null, 40);
+        for (int i = 0; i < 4; i++) {
+            view(ROW.getX() - 9 + i * 8, -58.4, ROW.getZ() + 24, 180, 6);
+            picture("g6-antennas-" + i);
+        }
+    }
+
+    /** The largest pictures, and a computer full of new parts. */
+    private static void parts() {
+        step("fit new parts", () -> server(level -> {
+            final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
+            desk.setPart(desk.videoSlot(), AtRf.stack(Part.MVIDIBLOC_TNT));
+            desk.setPart(Slot.CPU, AtRf.stack(Part.OCS_SHARD_5X_133));
+        }), null, 10);
+        emptyHand();
+        view(0.5, -60, -2.2, 0, 12);
+        step("start the computer", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 60);
+        step("the desktop appears", () -> {}, () -> computer().screen.graphics(), 1600);
+        pause(60);
+        picture("p0-desktop-in-world");
+        sneak(true);
+        step("full screen", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof ComputerScreen, 40);
+        pause(20);
+        picture("p1-desktop-1024");
+        leave();
+        sneak(false);
+        step("hold the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> !computer().lit, 200);
+    }
+
     private static void shelves() {
         step("open the creative tab", () -> {
             GAME.setScreen(new CreativeModeInventoryScreen(GAME.player, GAME.level.enabledFeatures(), true));

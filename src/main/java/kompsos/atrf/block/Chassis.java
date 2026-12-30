@@ -27,6 +27,9 @@ public enum Chassis implements StringRepresentable {
             Slot.BOARD, Part.BLOCKWAY_B5, Slot.POWER, Part.BLOCKWAY_200W, Slot.CPU, Part.INBLOCK_PENTABLOCK_75,
             Slot.RAM1, Part.KINGSTONE_32, Slot.CARD1, Part.MVIDIBLOC_PRISM_2M, Slot.DISK1, Part.WESTERN_DIGGITAL_CAVERN_80)),
     CHESTEC_PALLET(new MachineSpec.Chassis("Chestec", "Pallet 300", false), Shape.TOWER, Map.of()),
+    CHESTEC_CRATE(new MachineSpec.Chassis("Chestec", "Crate 100", false), Shape.FLAT, Map.of()),
+    CHESTEC_SHULKER(new MachineSpec.Chassis("Chestec", "Shulker 500", false), Shape.TOWER, Map.of()),
+    CHESTEC_STACK(new MachineSpec.Chassis("Chestec", "Stack 900 server", false), Shape.SERVER, Map.of()),
     NETHERSERVER_LC(new MachineSpec.Chassis("Hewlett-Pickaxe", "Netherserver LC", true), Shape.SERVER, Map.of(
             Slot.BOARD, Part.PICKAXE_D5, Slot.POWER, Part.PICKAXE_350W, Slot.CPU, Part.INBLOCK_PENTABLOCK_PRO_200,
             Slot.RAM1, Part.KINGSTONE_ECC_128, Slot.CARD1, Part.OCS_BASALT_VGA, Slot.BAY1, Part.SEAGRAVEL_ROCK_40,
