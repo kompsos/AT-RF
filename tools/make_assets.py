@@ -322,7 +322,7 @@ def laptop():
 
 def desk():
     parts = []
-    for model, when in (("dellslate_433d_case", {"case": "true"}), ("dellslate_433d_lid", {"case": "true", "open": "false"}),
+    for model, when in (("dellslate_433d_case", {"case": "true"}),
                         ("dellslate_keyboard", {"keyboard": "true"}), ("dellslate_mouse", {"mouse": "true"})):
         for f, y in FACINGS:
             parts.append({"when": {"facing": f, **when}, "apply": {"model": f"atrf:block/{model}", **({"y": y} if y else {})}})

@@ -194,9 +194,14 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
     // ---------------------------------------------------------------- client
 
     @Override
-    void animate(BlockState state) {
+    void animate() {
         screenTicks++;
         flipTicks++;
+    }
+
+    @Override
+    void notice(BlockState state) {
+        super.notice(state);
         if (state.getValue(LaptopBlock.OPEN) != wasOpen) screenTicks = 0;
         if (state.getValue(LaptopBlock.FLIPPED) != wasFlipped) flipTicks = 0;
         wasOpen = state.getValue(LaptopBlock.OPEN);

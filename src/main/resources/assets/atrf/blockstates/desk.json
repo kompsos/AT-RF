@@ -42,49 +42,6 @@
     {
       "when": {
         "facing": "north",
-        "case": "true",
-        "open": "false"
-      },
-      "apply": {
-        "model": "atrf:block/dellslate_433d_lid"
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "case": "true",
-        "open": "false"
-      },
-      "apply": {
-        "model": "atrf:block/dellslate_433d_lid",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "case": "true",
-        "open": "false"
-      },
-      "apply": {
-        "model": "atrf:block/dellslate_433d_lid",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "case": "true",
-        "open": "false"
-      },
-      "apply": {
-        "model": "atrf:block/dellslate_433d_lid",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
         "keyboard": "true"
       },
       "apply": {

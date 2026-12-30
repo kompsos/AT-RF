@@ -93,6 +93,22 @@ public final class SelfTest {
             laptop();
             return;
         }
+        if ("old".equals(System.getenv("ATRF_ONLY"))) { // A world of an older version, copied into run-selftest/saves.
+            step("the monitor still looks straight ahead", () -> {}, () -> !computer().has(Piece.MONITOR) || ((DeskBlockEntity) computer()).turn() == 0, 40);
+            step("the case still has its parts", () -> {}, () -> !computer().part(Slot.CPU).isEmpty() && !computer().part(Slot.POWER).isEmpty(), 40);
+            step("start it if it is off", () -> {
+                if (!is(TestBench.COMPUTER, DeskBlock.ON)) use(TestBench.COMPUTER, BUTTON);
+            }, () -> is(TestBench.COMPUTER, DeskBlock.ON), 100);
+            step("it starts", () -> {}, () -> text().contains("minestone:~#"), 1600);
+            command("clear; hardware; ls -la; driver list");
+            pause(10);
+            picture("90-old-world");
+            view(0.5, -57, -4.6, 0, 40);
+            picture("91-old-world");
+            view(0.5, -57, 0, 180, 30);
+            picture("92-old-world");
+            return;
+        }
         pause(40);
         picture("01-bench-off");
         view(0.5, -58.6, -4.6, 0, 20);
@@ -421,7 +437,7 @@ public final class SelfTest {
         view(0.5, -60, -2.9, 180, 25);
         emptyHand();
         picture("60-laptop-shut");
-        step("open the laptop", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN), 40);
+        step("open the laptop", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN) && ((LaptopBlockEntity) computer()).screenTicks <= 1, 40); // It must start from shut.
         picture("61-laptop-opening");
         pause(14);
         view(0.5, -60, -3.3, 180, 38);

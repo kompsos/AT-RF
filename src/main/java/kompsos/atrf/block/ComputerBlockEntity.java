@@ -121,7 +121,22 @@ public abstract class ComputerBlockEntity extends BlockEntity {
     public abstract double back();
 
     /** Counts the ticks of movements that only one kind of computer has. */
-    void animate(BlockState state) {}
+    void animate() {}
+
+    /** Starts the movements that a change of the block calls for. */
+    void notice(BlockState state) {
+        final boolean now = state.getValue(DeskBlock.LIT);
+        if (now != lit) tubeTicks = 0;
+        lit = now;
+    }
+
+    /** Runs as soon as the change arrives. A tick later would be too late, because the end of the movement would show until then. */
+    @Override
+    @SuppressWarnings("deprecation")
+    public void setBlockState(BlockState state) {
+        super.setBlockState(state);
+        if (level != null && level.isClientSide) notice(state);
+    }
 
     /** The monitor or serial port on the other end of the display cable, or null when it isn't there. */
     ComputerBlockEntity externalMonitor() {
@@ -424,15 +439,12 @@ public abstract class ComputerBlockEntity extends BlockEntity {
     // ---------------------------------------------------------------- client
 
     static void clientTick(Level level, BlockPos pos, BlockState state, ComputerBlockEntity desk) {
-        final boolean lit = state.getValue(DeskBlock.LIT);
-        if (lit != desk.lit) {
-            desk.lit = lit;
-            desk.tubeTicks = 0;
-        } else desk.tubeTicks++;
+        desk.tubeTicks++;
+        desk.notice(state);
         desk.buttonTicks++;
         desk.lidTicks++;
         for (int[] ticks : new int[][]{desk.plugTicks, desk.partTicks, desk.screwTicks}) for (int i = 0; i < ticks.length; i++) ticks[i]++;
-        desk.animate(state);
+        desk.animate();
         final Vec3 at = pos.getCenter();
         for (int i = 0; i < SCREWS; i++) {
             if (desk.screwTicks[i] < SCREW_TICKS - 2 && desk.screwTicks[i] % 3 == 2) click(level, at, SoundEvents.CHAIN_STEP, 0.5F, 1.9F);

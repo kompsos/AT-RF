@@ -121,7 +121,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.translate(0, 4, 16);
         stack.mulPose(Axis.XP.rotationDegrees(90 * (desk.lidOpen() ? eased : 1 - eased)));
         stack.translate(0, -4, -16);
-        if (open) model(LID, stack, buffers, light);
+        model(LID, stack, buffers, light);
         if (!Piece.MONITOR.in(state)) for (int i = 0; i < DeskBlockEntity.SCREWS; i++) screw(desk, i, DeskBlock.SCREWS[i], partial, stack, buffers, light);
         stack.popPose();
     }
