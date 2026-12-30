@@ -53,7 +53,7 @@ public final class SerialPortBlock extends BaseEntityBlock {
     }
 
     /** The block the port is attached to. */
-    static BlockPos support(BlockPos pos, BlockState state) {
+    public static BlockPos support(BlockPos pos, BlockState state) {
         return pos.relative(state.getValue(FACING).getOpposite());
     }
 
@@ -71,7 +71,7 @@ public final class SerialPortBlock extends BaseEntityBlock {
     }
 
     static void drive(Level level, BlockPos pos, BlockState state, int power) {
-        if (state.getValue(POWER) == power) return;
+        if (!(state.getBlock() instanceof SerialPortBlock) || state.getValue(POWER) == power) return; // It may be gone already.
         level.setBlock(pos, state.setValue(POWER, power), UPDATE_ALL);
         level.updateNeighborsAt(support(pos, state), state.getBlock());
     }

@@ -1,9 +1,14 @@
 package kompsos.atrf.api;
 
+import kompsos.atrf.block.SerialPortBlock;
+import kompsos.atrf.block.SerialPortBlockEntity;
 import kompsos.atrf.vm.HostFiles;
 import kompsos.atrf.vm.MachineSpec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -14,6 +19,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public interface ComputerAddon {
     List<ComputerAddon> ALL = new CopyOnWriteArrayList<>();
+
+    /** Whether a serial port with a cable to a computer sits on a block. Also works on the client. */
+    static boolean plugged(Level level, BlockPos device) {
+        for (Direction side : Direction.values()) {
+            final BlockPos at = device.relative(side);
+            if (!level.isLoaded(at)) continue;
+            final BlockState state = level.getBlockState(at);
+            if (state.getBlock() instanceof SerialPortBlock && SerialPortBlock.support(at, state).equals(device)
+                    && level.getBlockEntity(at) instanceof SerialPortBlockEntity port && port.computer() != null) return true;
+        }
+        return false;
+    }
 
     /** Called once for each computer, on the game thread. */
     Device create(Computer computer);
@@ -30,7 +47,7 @@ public interface ComputerAddon {
         default void tick() {}
     }
 
-    /** A computer in the world. Only for the game thread. */
+    /** A computer in the world, or a laptop that someone carries. Only for the game thread. */
     interface Computer {
         ServerLevel level();
 

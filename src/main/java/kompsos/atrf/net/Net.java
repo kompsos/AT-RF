@@ -5,6 +5,7 @@ import kompsos.atrf.block.CamcorderItem;
 import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.HeldLaptop;
 import kompsos.atrf.block.Microphones;
 import kompsos.atrf.block.Photos;
 import kompsos.atrf.block.Uploads;
@@ -34,12 +35,14 @@ public final class Net {
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("10");
+        final PayloadRegistrar registrar = event.registrar("11");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
-            if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
+            final ComputerBlockEntity computer = HeldLaptop.find(context.player().level(), p.pos());
+            if (computer != null) computer.screen.apply(p);
         });
         registrar.playToClient(PicturePayload.TYPE, PicturePayload.CODEC, (p, context) -> {
-            if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
+            final ComputerBlockEntity computer = HeldLaptop.find(context.player().level(), p.pos());
+            if (computer != null) computer.screen.apply(p);
         });
         registrar.playToClient(SoundPayload.TYPE, SoundPayload.CODEC, (p, context) -> onSound.accept(p));
         registrar.playToClient(PhotoPayload.TYPE, PhotoPayload.CODEC, (p, context) -> onPhoto.accept(p));
@@ -70,13 +73,16 @@ public final class Net {
             d.typeOnKeyboard(p.keys());
             if (p.keys().length > 0) d.touched(context.player(), 1, p.keys()[0] & 0x7F);
         }));
+        registrar.playToClient(HeldPayload.TYPE, HeldPayload.CODEC, (p, context) -> HeldLaptop.hear(context.player().level(), p));
+        registrar.playBidirectional(HeldActPayload.TYPE, HeldActPayload.CODEC, (p, context) -> HeldLaptop.act(context.player(), p));
         registrar.playToServer(PowerPayload.TYPE, PowerPayload.CODEC, (p, context) -> withComputer(context, p.pos(), ComputerBlockEntity::pressPower));
     }
 
     /** Players can only use what is near them. The other end of a cable may be a bit further away. */
     private static void withComputer(IPayloadContext context, BlockPos pos, Consumer<ComputerBlockEntity> action) {
         final Player player = context.player();
-        if (player.level().isLoaded(pos) && player.canInteractWithBlock(pos, EXTRA_REACH) && !player.isSpectator()
-                && player.level().getBlockEntity(pos) instanceof ComputerBlockEntity desk) action.accept(desk);
+        final ComputerBlockEntity computer = HeldLaptop.find(player.level(), pos);
+        if (computer == null || player.isSpectator()) return;
+        if (computer instanceof HeldLaptop held ? held.carrier() == player && held.open() : player.canInteractWithBlock(pos, EXTRA_REACH)) action.accept(computer);
     }
 }

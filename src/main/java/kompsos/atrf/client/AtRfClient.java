@@ -119,8 +119,9 @@ public final class AtRfClient {
             if (GAME.screen instanceof DeskScreen) event.setCanceled(true);
         });
         NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event) -> {
-            if (GAME.screen instanceof DeskScreen && !event.getName().equals(VanillaGuiLayers.CHAT)) event.setCanceled(true);
+            if ((GAME.screen instanceof DeskScreen || GAME.screen instanceof HeldScreen) && !event.getName().equals(VanillaGuiLayers.CHAT)) event.setCanceled(true);
         });
+        HeldView.register(NeoForge.EVENT_BUS);
         Hands.register(NeoForge.EVENT_BUS);
         BrandBanners.register(NeoForge.EVENT_BUS);
         ShelfScreen.register(NeoForge.EVENT_BUS);

@@ -5,6 +5,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -25,8 +28,22 @@ public final class LaptopItem extends BlockItem {
 
     @Override
     protected boolean updateCustomBlockEntityTag(BlockPos pos, Level level, Player player, ItemStack stack, BlockState state) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) laptop.put(stack);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) laptop.put(stack, player == null ? null : HeldLaptop.of(stack, player));
         return true;
+    }
+
+    /** In the air it opens in the hands. On something it is put down, which {@link BlockItem} does. */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        final ItemStack stack = player.getItemInHand(hand);
+        if (player instanceof ServerPlayer at) HeldLaptop.open(at, stack);
+        return InteractionResultHolder.consume(stack);
+    }
+
+    /** The battery runs down all the time, which is no reason to take the laptop out again. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack before, ItemStack now, boolean other) {
+        return other || before.getItem() != now.getItem();
     }
 
     @Override

@@ -70,7 +70,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     boolean lidOpen;
 
     // Server
-    final Ports ports = new Ports();
+    Ports ports = new Ports();
     Machine machine;
     boolean refit = true;
     private Set<UUID> viewers = new HashSet<>();
@@ -381,8 +381,9 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         if (!ready) return false;
         final MachineSpec spec = new MachineSpec(model(), chassis(), power, cpu, ram, disks, video, cards);
         if (machine == null) {
-            if (addons.isEmpty()) for (ComputerAddon addon : ComputerAddon.ALL) addons.add(addon.create(new Site()));
-            machine = new Machine(spec, ports, files -> addons.forEach(addon -> addon.files(files)));
+            if (addons.isEmpty()) for (ComputerAddon addon : ComputerAddon.ALL) addons.add(addon.create(site));
+            final List<ComputerAddon.Device> all = addons;
+            machine = new Machine(spec, ports, files -> all.forEach(addon -> addon.files(files)));
         }
         else machine.fit(spec);
         loadDrives();
@@ -412,7 +413,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         for (ComputerAddon.Device addon : addons) addon.tick();
         sendSound();
         if (machine.terminal().takeBells() > 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35F, 1.4F);
-        if (level.getGameTime() % SCREEN_INTERVAL == 0) sendScreen(level, worldPosition);
+        if (level.getGameTime() % SCREEN_INTERVAL == 0) sendScreen(level, worldPosition, place());
         return true;
     }
 
@@ -448,10 +449,31 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     private void sendSound() {
         final byte[] sound = machine.sound();
         if (sound == null) return;
-        Microphones.speak(level, worldPosition, HEARING_DISTANCE, sound);
+        Microphones.speak(level, worldPosition, place(), HEARING_DISTANCE, sound);
     }
 
-    private void sendScreen(Level level, BlockPos pos) {
+    /** Where it is right now. A laptop in someone's hands has a position that is only its name. */
+    BlockPos place() {
+        return worldPosition;
+    }
+
+    final Set<UUID> viewers() {
+        return viewers;
+    }
+
+    final void forgetViewers() {
+        viewers = new HashSet<>();
+    }
+
+    /** Whether anyone could see its screen. */
+    boolean seen() {
+        return true;
+    }
+
+    /** A player who came near gets the whole screen next. */
+    void meet(ServerPlayer player) {}
+
+    private void sendScreen(Level level, BlockPos pos, BlockPos place) {
         final boolean busy = machine.diskAccesses() != lastDiskAccesses;
         lastDiskAccesses = machine.diskAccesses();
         final boolean lightChanged = busy != diskBusy;
@@ -464,10 +486,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         lastPointer = machine.pointer();
         ScreenPayload changes = null, everything = null;
         final Set<UUID> present = new HashSet<>();
-        for (ServerPlayer player : ((ServerLevel) level).getChunkSource().chunkMap.getPlayers(new ChunkPos(pos), false)) {
-            if (player.distanceToSqr(pos.getCenter()) > VIEW_DISTANCE * VIEW_DISTANCE) continue;
+        for (ServerPlayer player : ((ServerLevel) level).getChunkSource().chunkMap.getPlayers(new ChunkPos(place), false)) {
+            if (!seen() || player.distanceToSqr(place.getCenter()) > VIEW_DISTANCE * VIEW_DISTANCE) continue;
             present.add(player.getUUID());
             if (!viewers.contains(player.getUUID())) { // Just arrived, so they need the whole screen.
+                meet(player);
                 if (everything == null) everything = ScreenPayload.of(pos, machine.terminal().full(), busy);
                 PacketDistributor.sendToPlayer(player, everything);
                 if (machine.graphics()) machine.wantFullFrame();
@@ -509,51 +532,79 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     }
 
     private boolean startWhenReady;
-    private final List<ComputerAddon.Device> addons = new ArrayList<>();
+    private List<ComputerAddon.Device> addons = new ArrayList<>();
+    private Site site = new Site(this);
+
+    /** Goes on with the machine of another one, which has the same parts, while that runs: a laptop from someone's hands was put down. */
+    final void takeOver(ComputerBlockEntity from) {
+        if (from.machine == null || from.refit) return;
+        ports = from.ports;
+        machine = from.machine;
+        addons = from.addons;
+        site = from.site;
+        site.computer = this;
+        refit = false;
+        from.machine = null;
+        from.ports = new Ports();
+        from.addons = new ArrayList<>();
+        from.site = new Site(from);
+        Computers.move(from, this);
+    }
 
     /** What other mods see of this computer. */
-    private final class Site implements ComputerAddon.Computer {
+    private static final class Site implements ComputerAddon.Computer {
+        private ComputerBlockEntity computer;
+
+        Site(ComputerBlockEntity computer) {
+            this.computer = computer;
+        }
+
         @Override
         public ServerLevel level() {
-            return (ServerLevel) level;
+            return (ServerLevel) computer.level;
         }
 
         @Override
         public BlockPos pos() {
-            return worldPosition;
+            return computer.place();
         }
 
         @Override
         public boolean on() {
-            return isOn();
+            return computer.isOn();
         }
 
         @Override
         public MachineSpec spec() {
-            return machine.spec();
+            return computer.machine.spec();
         }
 
         @Override
         public BlockPos device(int port) {
-            final BlockPos at = cables[port];
-            if (at == null || !level.isLoaded(at)) return null;
-            final BlockState state = level.getBlockState(at);
+            final BlockPos at = computer.cables[port];
+            if (at == null || !computer.level.isLoaded(at)) return null;
+            final BlockState state = computer.level.getBlockState(at);
             return state.getBlock() instanceof SerialPortBlock ? SerialPortBlock.support(at, state) : null;
         }
 
         @Override
         public int ports() {
-            return Math.min(Ports.COUNT, model().serialPorts());
+            return Math.min(Ports.COUNT, computer.model().serialPorts());
         }
     }
 
     /** Presses the power button. */
     public void pressPower() {
         sound(SoundEvents.STONE_BUTTON_CLICK_ON, 0.5F, 1.3F);
-        level.blockEvent(worldPosition, getBlockState().getBlock(), 0, 0);
+        event(0, 0);
         if (machine == null) startWhenReady = !startWhenReady; // Its disk is still being closed after a move.
         else if (machine.isOn()) machine.switchOff();
         else if (hasPower() && !refit) machine.switchOn();
+    }
+
+    /** Starts a movement for everyone around. */
+    void event(int id, int param) {
+        level.blockEvent(worldPosition, getBlockState().getBlock(), id, param);
     }
 
     @Override
@@ -567,7 +618,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
                 final int hand = Keyboard.hand((char) param);
                 keys[hand] = (char) param;
                 keyTicks[hand] = 0;
-                click(level, worldPosition.getCenter(), SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_ON, 0.12F, (param == '\r' || param == ' ' ? 1.3F : 1.7F) + level.random.nextFloat() * 0.15F);
+                click(level, place().getCenter(), SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_ON, 0.12F, (param == '\r' || param == ' ' ? 1.3F : 1.7F) + level.random.nextFloat() * 0.15F);
             }
             case 2 -> {
                 if (mouseTicks > HANDS_REST) mouseFor = 0;
@@ -589,11 +640,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         if (what == 1) lastKey = now;
         else lastMouse = now;
         by(player);
-        level.blockEvent(worldPosition, getBlockState().getBlock(), what, param);
+        event(what, param);
     }
 
     void sound(SoundEvent sound, float volume, float pitch) {
-        level.playSound(null, worldPosition, sound, SoundSource.BLOCKS, volume, pitch);
+        level.playSound(null, place(), sound, SoundSource.BLOCKS, volume, pitch);
     }
 
     // ---------------------------------------------------------------- cables
@@ -707,7 +758,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         final Frame direct = in && tv.wantsVideo() ? videoIn() : null;
         final short[] sound = tv.tick(now, antenna, in, direct, AntennaBlockEntity::loss, noise);
         if (sound != null && hasCard(Part.Role.SOUND)) {
-            Microphones.speak(level, worldPosition, HEARING_DISTANCE, tvSpeaker.pack(sound, 0.3));
+            Microphones.speak(level, worldPosition, place(), HEARING_DISTANCE, tvSpeaker.pack(sound, 0.3));
         }
     }
 
@@ -838,7 +889,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         for (int[] ticks : new int[][]{desk.partTicks, desk.screwTicks}) for (int i = 0; i < ticks.length; i++) ticks[i]++;
         desk.moveCables();
         desk.animate();
-        final Vec3 at = pos.getCenter();
+        final Vec3 at = desk.place().getCenter();
         for (int i = 0; i < SCREWS; i++) {
             if (desk.screwTicks[i] > 3 && desk.screwTicks[i] < SCREW_TICKS - 4 && desk.screwTicks[i] % 4 == 1) click(level, at, SoundEvents.CHAIN_STEP, 0.5F, 1.9F);
         }

@@ -36,6 +36,10 @@ settings in `untested/run`, so it can't harm the stable ones.
   pointer in it, and a battery that lasts 40 minutes. A redstone signal at the laptop charges it. It keeps
   running when it is shut. Turn it over with a screwdriver to swap its memory, disk and battery.
 - **Blockway 2000 P5-75**: a pre-built tower with an Inblock Pentablock at 75 MHz.
+- **Laptops in your hands**: right-click in the air with a laptop to open it where you stand, and right-click a surface to
+  put it down. Click its power button, type, and press Shift+Esc or click the top edge of the screen to close it. Shift-click
+  the screen for the full screen. It stays on with its lid closed while you carry it, and goes on when you put it down.
+  It saves its files and stops when it leaves your inventory. Cables, discs and parts need it on a surface.
 - **Compick Prismario**: a faster laptop with a 60 minute battery and a disc drive in its side.
 - **Chestec Pallet 300**: an empty tower for a computer of your own. Fit a Gigablock or MineStar motherboard first, then
   the processor, memory, disk, graphics card and power supply. A processor has to match the socket of the board, and

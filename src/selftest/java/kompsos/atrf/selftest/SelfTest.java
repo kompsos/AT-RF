@@ -14,6 +14,7 @@ import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.JackBlockEntity;
+import kompsos.atrf.block.HeldLaptop;
 import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.block.LaptopKind;
@@ -24,6 +25,7 @@ import kompsos.atrf.client.AnalyzerScreen;
 import kompsos.atrf.client.ComputerScreen;
 import kompsos.atrf.client.ComputerSound;
 import kompsos.atrf.client.DeskScreen;
+import kompsos.atrf.client.HeldScreen;
 import kompsos.atrf.client.KeyboardScreen;
 import kompsos.atrf.client.PageScreen;
 import kompsos.atrf.dev.TestBench;
@@ -151,6 +153,10 @@ public final class SelfTest {
             step("its screen", () -> GAME.setScreen(new AnalyzerScreen((AnalyzerBlockEntity) GAME.level.getBlockEntity(TestBench.ANALYZER))), null, 40);
             picture("q-analyzer-screen");
             step("away", () -> GAME.setScreen(null), null, 2);
+            return;
+        }
+        if ("held".equals(System.getenv("ATRF_ONLY"))) {
+            held();
             return;
         }
         if ("laptop".equals(System.getenv("ATRF_ONLY"))) { // To try just this part while working on it.
@@ -950,6 +956,53 @@ public final class SelfTest {
 
     private static boolean laptopIs(net.minecraft.world.level.block.state.properties.BooleanProperty property) {
         return is(TestBench.LAPTOP, property);
+    }
+
+    private static HeldLaptop inHands() {
+        return HeldLaptop.shownBy(GAME.player);
+    }
+
+    private static void openInAir(String name) {
+        film(name, () -> GAME.gameMode.useItem(GAME.player, net.minecraft.world.InteractionHand.MAIN_HAND), 26);
+        step("it is open", () -> {}, () -> inHands() != null && inHands().open() && GAME.screen instanceof HeldScreen, 40);
+        step("this one", () -> subject = inHands().getBlockPos(), null, 1);
+    }
+
+    /** A laptop that is used in the hands, shut, opened again and put down while it is on. */
+    private static void held() {
+        view(0.5, -60, 7.5, 180, -8);
+        hold(new ItemStack(AtRf.LAPTOP_ITEM.get()));
+        pause(10);
+        openInAir("h-open");
+        picture("h1-off");
+        step("press its button", () -> PacketDistributor.sendToServer(new kompsos.atrf.net.PowerPayload(subject)), () -> computer().lit, 60);
+        prompt("prompt in the hands", () -> {}, "minestone:~#", 1600);
+        command("clear; ls /; X=kept");
+        picture("h2-in-use");
+        film("h-type", () -> type("echo typing"), 8);
+        step("from the front", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), null, 4);
+        picture("h3-front");
+        step("from behind", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK), null, 4);
+        picture("h4-behind");
+        step("own eyes", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), null, 2);
+        command("");
+        film("h-shut", () -> GAME.setScreen(null), 26);
+        step("it is put away", () -> {}, () -> inHands() == null, 40);
+        picture("h5-away");
+        openInAir("h-again");
+        command("clear; echo still $X");
+        step("it went on", () -> {}, () -> text().contains("still kept"), 20);
+        step("shut", () -> GAME.setScreen(null), () -> inHands() == null, 60);
+        final BlockPos at = new BlockPos(0, -60, 5);
+        view(0.5, -60, 7.5, 180, 40);
+        step("put it down", () -> click(at.below(), new Vec3(0.5, 1, 0.5), Direction.UP), () -> is(at, DeskBlock.ON), 60);
+        step("this one", () -> subject = at, null, 1);
+        step("open it", () -> use(at, SHUT_TOP), () -> computer().lit, 60);
+        step("use it", () -> use(at, LAPTOP_KEYS), () -> GAME.screen instanceof DeskScreen, 40);
+        command("clear; echo again $X");
+        step("the same machine", () -> {}, () -> text().contains("again kept"), 20);
+        picture("h6-down");
+        step("away", () -> GAME.setScreen(null), null, 2);
     }
 
     private static void laptop() {
@@ -2243,7 +2296,7 @@ public final class SelfTest {
     }
 
     private static ComputerBlockEntity computer() {
-        return GAME.level.getBlockEntity(subject) instanceof ComputerBlockEntity computer ? computer : null;
+        return HeldLaptop.find(GAME.level, subject);
     }
 
     private static DeskBlockEntity keyboard() {

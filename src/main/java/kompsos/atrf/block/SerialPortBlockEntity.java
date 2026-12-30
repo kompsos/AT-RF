@@ -4,6 +4,10 @@ import kompsos.atrf.AtRf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,6 +27,20 @@ public final class SerialPortBlockEntity extends BlockEntity {
     void setComputer(BlockPos pos) {
         computer = pos;
         setChanged();
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /** Players see whether it is plugged in, for the other mods that ask {@link kompsos.atrf.api.ComputerAddon#plugged}. */
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        final CompoundTag tag = saveCustomOnly(registries);
+        tag.putBoolean("plugged", computer != null); // An empty tag would be ignored.
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override

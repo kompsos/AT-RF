@@ -3,6 +3,7 @@ package kompsos.atrf.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.ComputerBlockEntity;
+import kompsos.atrf.block.HeldLaptop;
 import kompsos.atrf.net.KeysPayload;
 import kompsos.atrf.net.MousePayload;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,7 +35,7 @@ public abstract class KeyboardScreen extends Screen {
 
     @Override
     public void tick() {
-        if (computer.isRemoved() || seat.isRemoved() || !minecraft.player.canInteractWithBlock(seat.getBlockPos(), 2)) onClose();
+        if (computer.isRemoved() || seat.isRemoved() || !(seat instanceof HeldLaptop held ? held.open() : minecraft.player.canInteractWithBlock(seat.getBlockPos(), 2))) onClose();
         if (computer.screen.ownPointer != sent) sendMouse(0);
     }
 

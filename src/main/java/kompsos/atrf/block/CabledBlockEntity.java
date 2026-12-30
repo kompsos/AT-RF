@@ -248,7 +248,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
         return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof CabledBlockEntity there ? there.audioOut(level.getGameTime()) : null;
     }
 
-    final void changed() {
+    void changed() {
         setChanged();
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
     }

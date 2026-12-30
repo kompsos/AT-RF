@@ -76,11 +76,13 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         lights(laptop, partial, state, stack.last(), buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE)), light);
 
         final Vec3 top = new Vec3(0, 1, 0);
-        if (up && !flipped) {
+        final boolean carried = laptop.carrier() != null;
+        if (carried) Hands.carry(laptop, stack, DeskRenderer.swing((laptop.screenTicks + partial) / FOLD_TICKS, up), FOLD_TICKS, partial, buffers, light);
+        else if (up && !flipped) {
             Hands.typing(laptop, stack, 13.7F, 2.3F, 6.2F, 10, 1.8F, partial, buffers, light);
             Hands.mouse(laptop, stack, new Vec3(8, 1.8, 8.2), partial, buffers, light);
         }
-        Hands.one(laptop, stack, new Vec3(2.5, 2, 11.4), top, 0, Hands.visit(laptop.buttonTicks + partial, 2, 6, 4), 0, buffers, light);
+        if (!carried) Hands.one(laptop, stack, new Vec3(2.5, 2, 11.4), top, 0, Hands.visit(laptop.buttonTicks + partial, 2, 6, 4), 0, buffers, light);
         Hands.one(laptop, stack, new Vec3(9, half, 2), new Vec3(0, 0, -1), 1, Hands.visit(laptop.flipTicks + partial, 3, LaptopBlockEntity.FLIP_TICKS, 4), 0, buffers, light);
         stack.pushPose();
         stack.translate(0, LaptopBlock.BASE, LaptopBlock.HINGE_Z);
@@ -92,7 +94,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         stack.popPose();
         picture(laptop, partial, stack.last(), buffers);
         // The hand holds the free edge of the screen, and slides on top of it on the way down.
-        Hands.one(laptop, stack, new Vec3(8, Mth.lerp(open, 1.6, 0.5), Mth.lerp(open, 1.2, -0.8) - LaptopBlock.SCREEN), new Vec3(0, 1 - open, -open), 1, Hands.lid(laptop.screenTicks + partial, FOLD_TICKS, up), 0, buffers, light);
+        if (!carried) Hands.one(laptop, stack, new Vec3(8, Mth.lerp(open, 1.6, 0.5), Mth.lerp(open, 1.2, -0.8) - LaptopBlock.SCREEN), new Vec3(0, 1 - open, -open), 1, Hands.lid(laptop.screenTicks + partial, FOLD_TICKS, up), 0, buffers, light);
         stack.popPose();
 
         DeskRenderer.socket(stack.last(), buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE)), LaptopBlock.USB.move(0.15, 0, 0), light);

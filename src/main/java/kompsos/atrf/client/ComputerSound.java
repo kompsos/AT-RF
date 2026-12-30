@@ -1,12 +1,14 @@
 package kompsos.atrf.client;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.HeldLaptop;
 import kompsos.atrf.net.SoundPayload;
 import kompsos.atrf.vm.SoundCard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.resources.sounds.TickableSoundInstance;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.SoundBufferLibrary;
 import net.minecraft.client.sounds.SoundManager;
@@ -14,6 +16,7 @@ import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.valueproviders.ConstantFloat;
+import net.minecraft.world.entity.Entity;
 
 import javax.sound.sampled.AudioFormat;
 import java.nio.ByteBuffer;
@@ -24,7 +27,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /** Plays what the sound card of a computer sends, tick by tick, from where the computer stands. */
-public final class ComputerSound extends AbstractSoundInstance implements AudioStream {
+public final class ComputerSound extends AbstractSoundInstance implements AudioStream, TickableSoundInstance {
     private static final Map<BlockPos, ComputerSound> PLAYING = new HashMap<>();
     private static final AudioFormat FORMAT = new AudioFormat(SoundCard.RATE, 16, 1, true, false);
     /** When more ticks than this wait, the oldest are skipped. After this many silent ticks the sound ends. */
@@ -35,6 +38,7 @@ public final class ComputerSound extends AbstractSoundInstance implements AudioS
     private volatile int silent;
     private volatile boolean over;
     private int age;
+    private final BlockPos name;
     /** How many ticks of sound have arrived, for the automatic check. */
     public static int heard;
 
@@ -44,6 +48,24 @@ public final class ComputerSound extends AbstractSoundInstance implements AudioS
         y = pos.getY() + 0.5;
         z = pos.getZ() + 0.5;
         volume = 1.2F;
+        name = pos;
+        tick();
+    }
+
+    /** A laptop in someone's hands moves around. */
+    @Override
+    public void tick() {
+        if (!HeldLaptop.isName(name) || Minecraft.getInstance().level == null) return;
+        final Entity carrier = Minecraft.getInstance().level.getEntity(name.getX());
+        if (carrier == null) return;
+        x = carrier.getX();
+        y = carrier.getY() + 1;
+        z = carrier.getZ();
+    }
+
+    @Override
+    public boolean isStopped() {
+        return false; // It ends with its stream.
     }
 
     static void play(SoundPayload p) {

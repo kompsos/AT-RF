@@ -50,7 +50,12 @@ public final class Microphones {
 
     /** Plays one tick from a speaker of this mod, for players and microphones. */
     public static void speak(Level level, BlockPos at, double reach, byte[] packed) {
-        PacketDistributor.sendToPlayersNear((ServerLevel) level, null, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, reach, new SoundPayload(at, packed));
+        speak(level, at, at, reach, packed);
+    }
+
+    /** The same from something that is carried around. The first position is only its name. */
+    static void speak(Level level, BlockPos name, BlockPos at, double reach, byte[] packed) {
+        PacketDistributor.sendToPlayersNear((ServerLevel) level, null, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, reach, new SoundPayload(name, packed));
         short[] sound = null;
         for (MicrophoneBlockEntity microphone : ON.values()) {
             final double gain = microphone.getLevel() == level ? 1 - microphone.ear().distanceTo(Vec3.atCenterOf(at)) / reach : 0;

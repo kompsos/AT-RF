@@ -10,6 +10,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Unit;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
@@ -20,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.List;
 
 /** A laptop: screen, keyboard and pointer are built in, and it runs on a battery or on redstone power. */
-public final class LaptopBlockEntity extends ComputerBlockEntity {
+public class LaptopBlockEntity extends ComputerBlockEntity {
     public static final int FLIP_TICKS = 14;
     /** How much a battery takes up in the time it gives one. */
     private static final int CHARGE_SPEED = 10;
@@ -101,12 +102,31 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
         return 12.6;
     }
 
-    void put(ItemStack stack) {
+    final void put(ItemStack stack, HeldLaptop held) {
+        if (held != null) held.write(stack);
         fill(stack, kind().factoryParts());
+        if (held != null) {
+            takeOver(held);
+            held.end();
+        }
         final int look = stack.getOrDefault(AtRf.LOOK, 0);
-        level.setBlock(worldPosition, getBlockState().setValue(LaptopBlock.OPEN, (look & SCREEN) != 0).setValue(LaptopBlock.FLIPPED, (look & FLIPPED) != 0)
-                .setValue(LaptopBlock.COVER_OPEN, lidOpen), Block.UPDATE_ALL);
+        show(getBlockState().setValue(LaptopBlock.OPEN, (look & SCREEN) != 0).setValue(LaptopBlock.FLIPPED, (look & FLIPPED) != 0)
+                .setValue(LaptopBlock.COVER_OPEN, lidOpen));
         changed();
+    }
+
+    /** Changes how it looks. */
+    void show(BlockState state) {
+        level.setBlock(worldPosition, state, Block.UPDATE_ALL);
+    }
+
+    /** The player who has it in the hands, or null when it stands somewhere. */
+    public Player carrier() {
+        return null;
+    }
+
+    boolean powered() {
+        return level.hasNeighborSignal(worldPosition);
     }
 
     ItemStack toItem() {
@@ -146,6 +166,10 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
         return percent;
     }
 
+    final void showPercent(int now) {
+        percent = now;
+    }
+
     public boolean onMains() {
         return mains;
     }
@@ -164,7 +188,7 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
     }
 
     private void power(Level level, boolean on) {
-        final boolean mainsNow = level.hasNeighborSignal(worldPosition);
+        final boolean mainsNow = powered();
         final ItemStack battery = part(Slot.LAPTOP_BATTERY);
         int left = -1;
         if (!battery.isEmpty()) {
@@ -198,7 +222,7 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
         if (!laptop.run(state)) return;
         final boolean on = laptop.isOn();
         final BlockState now = state.setValue(DeskBlock.ON, on).setValue(DeskBlock.LIT, on && state.getValue(LaptopBlock.OPEN));
-        if (now != state) level.setBlock(pos, now, Block.UPDATE_ALL);
+        if (now != state) laptop.show(now);
     }
 
     // ---------------------------------------------------------------- client

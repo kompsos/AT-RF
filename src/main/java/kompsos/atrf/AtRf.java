@@ -6,6 +6,7 @@ import kompsos.atrf.block.CamcorderItem;
 import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.HeldLaptop;
 import kompsos.atrf.block.GearBlockEntity;
 import kompsos.atrf.block.PageItem;
 import kompsos.atrf.block.PhotoItem;
@@ -179,6 +180,9 @@ public final class AtRf {
     /** How many ticks a battery still lasts. Missing on a new one, which is full. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CHARGE = COMPONENTS.registerComponentType(
             "charge", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+    /** On a laptop that is open or on while someone carries it. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> HELD = COMPONENTS.registerComponentType(
+            "held", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
     /** The place of a placeholder in the creative tab. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SHELF = COMPONENTS.registerComponentType(
             "shelf", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
@@ -248,6 +252,9 @@ public final class AtRf {
         NeoForge.EVENT_BUS.addListener(Media::onTick);
         NeoForge.EVENT_BUS.addListener(Media::onServerStopped);
         NeoForge.EVENT_BUS.addListener(CamcorderItem::onTick);
+        NeoForge.EVENT_BUS.addListener(HeldLaptop::onTick);
+        NeoForge.EVENT_BUS.addListener(HeldLaptop::onLogout);
+        NeoForge.EVENT_BUS.addListener(HeldLaptop::onServerStopped);
         NeoForge.EVENT_BUS.addListener(DeskBlock::onRightClick);
         NeoForge.EVENT_BUS.addListener(GearBlock::onRightClick);
         if (TestBench.ENABLED) NeoForge.EVENT_BUS.addListener(TestBench::onLogin);

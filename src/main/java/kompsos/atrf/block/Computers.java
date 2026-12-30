@@ -32,6 +32,11 @@ public final class Computers {
         return disk;
     }
 
+    /** Another block goes on with the machine that uses these disks. */
+    static void move(ComputerBlockEntity from, ComputerBlockEntity to) {
+        OPEN.replaceAll((disk, computer) -> computer == from ? to : computer);
+    }
+
     static boolean isClosing(UUID disk) {
         final CompletableFuture<Void> closing = CLOSING.get(disk);
         if (closing == null) return false;
