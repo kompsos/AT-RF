@@ -64,6 +64,14 @@ settings in `untested/run`, so it can't harm the stable ones.
   shows the signals nearby on the Kenwoodland. A lever that powers it keys a tone, for Morse code.
 - **Antennas**: the Cactuscraft Ringo whip hears all around, the Cactuscraft beam reaches farther where it points. Height and
   power help. Hills and distance add noise, and two stations on one frequency disturb each other.
+  Fourteen more kinds have frequencies they are made for: dipoles, an inverted V, a loop, a ground plane, a J-pole, a discone, a turnstile, a
+  log periodic, a quad, a helix, a dish, and a telescope and rabbit ears that a click pulls out and a sneak click pushes in, which changes what they are
+  best at. The tooltips say which frequencies. All hang on a wall when you click the side of a block.
+- **More radios**: the Midlantern CB, the Icoal 2100 for the 2 meter band, and the Redstone Shack Scanner that looks for stations by itself.
+- **Between radio and antenna**: an Amethytron amplifier (ten times the power), a tuner (an antenna works far outside its frequencies) and a switch for
+  three antennas go into the antenna cable.
+- **Morse**: click the left half of the Vibroblock paddle for dots and the right half for dashes. It tells you what you sent.
+- **Unplugging**: click a plug to take it out and hold that end, or sneak and click it to take the whole cable.
 - **Text by radio**: the Tellystone 33 teletype sends what you type as two tones, and prints what the radio hears. Join it to a radio with an
   **Audio Cable** (16 blocks). Paper takes the print.
 - **Microphone**: join a Shurestone 55 to a radio or a television transmitter with an **Audio Cable**. It picks up the sounds of the game around it, such as mobs,
