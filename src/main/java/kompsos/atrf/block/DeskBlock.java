@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -57,10 +58,8 @@ public final class DeskBlock extends BaseEntityBlock {
     /** The lid of the computer here is up or moving. */
     public static final BooleanProperty OPEN = BooleanProperty.create("open");
 
-    /** The lid when it stands up, the button, and where the two screws of the lid are. */
-    public static final AABB LID = new AABB(1, 4, 15.4, 15, 15, 16);
-    private static final AABB BUTTON = new AABB(0.9, 0, 4, 5, 4, 5.3);
-    public static final Vec3[] SCREWS = {new Vec3(2.6, 4, 6.6), new Vec3(13.4, 4, 6.6)};
+    /** Which case the computer here is in. */
+    public static final EnumProperty<Chassis> CHASSIS = EnumProperty.create("chassis", Chassis.class);
 
     /** What the client does when a player uses a piece, or a laptop when the piece is null. */
     public interface Use {
@@ -75,7 +74,7 @@ public final class DeskBlock extends BaseEntityBlock {
 
     public DeskBlock(Properties properties) {
         super(properties);
-        BlockState state = defaultBlockState().setValue(FACING, Direction.NORTH).setValue(ON, false).setValue(LIT, false).setValue(OPEN, false);
+        BlockState state = defaultBlockState().setValue(FACING, Direction.NORTH).setValue(ON, false).setValue(LIT, false).setValue(OPEN, false).setValue(CHASSIS, Chassis.DELLSLATE_433D);
         // Computers from 0.1.0 were a computer, monitor and keyboard in one.
         for (Piece piece : Piece.values()) state = state.setValue(piece.property, piece != Piece.MOUSE);
         registerDefaultState(state);
@@ -125,14 +124,16 @@ public final class DeskBlock extends BaseEntityBlock {
                 continue;
             }
             // An open case is hollow, so that players can reach the parts.
-            final AABB box = piece.box(state);
-            boxes.add(new AABB(box.minX, 0, box.minZ, box.maxX, 0.9, box.maxZ));
-            boxes.add(new AABB(box.minX, 0, box.minZ, box.maxX, 4, box.minZ + 0.5));
-            boxes.add(new AABB(box.minX, 0, box.maxZ - 0.5, box.maxX, 4, box.maxZ));
-            boxes.add(new AABB(box.minX, 0, box.minZ, box.minX + 0.5, 4, box.maxZ));
-            boxes.add(new AABB(box.maxX - 0.5, 0, box.minZ, box.maxX, 4, box.maxZ));
-            boxes.add(LID);
-            for (Slot slot : Slot.DESKTOP) boxes.add(slot.reach);
+            final AABB box = Chassis.DELLSLATE_433D.box;
+            final List<AABB> inside = new ArrayList<>();
+            inside.add(new AABB(box.minX, 0, box.minZ, box.maxX, 0.9, box.maxZ));
+            inside.add(new AABB(box.minX, 0, box.minZ, box.maxX, 4, box.minZ + 0.5));
+            inside.add(new AABB(box.minX, 0, box.maxZ - 0.5, box.maxX, 4, box.maxZ));
+            inside.add(new AABB(box.minX, 0, box.minZ, box.minX + 0.5, 4, box.maxZ));
+            inside.add(new AABB(box.maxX - 0.5, 0, box.minZ, box.maxX, 4, box.maxZ));
+            inside.add(Chassis.LID);
+            for (Slot slot : Slot.DESKTOP) if (slot.kind != Part.Kind.DISC) inside.add(slot.reach);
+            for (AABB flat : inside) boxes.add(state.getValue(CHASSIS).fromCase(flat));
         }
         VoxelShape shape = Shapes.empty();
         for (AABB box : boxes) shape = Shapes.or(shape, Shapes.create(toWorld(state.getValue(FACING), box)));
@@ -162,7 +163,7 @@ public final class DeskBlock extends BaseEntityBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING, ON, LIT, OPEN);
+        builder.add(FACING, ON, LIT, OPEN, CHASSIS);
         for (Piece piece : Piece.values()) builder.add(piece.property);
     }
 
@@ -215,6 +216,7 @@ public final class DeskBlock extends BaseEntityBlock {
             if (item.piece.in(state) || player.isSecondaryUseActive()) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION; // Next to it instead.
             if (level.isClientSide) return done;
             if (item.piece == Piece.MONITOR && state.getValue(OPEN)) return say(player, "close_first");
+            if (!Piece.together(item.piece, item.chassis, state)) return say(player, "tower");
             desk.put(item.piece, stack, player);
             stack.consume(1, player);
             level.playSound(null, pos, soundType.getPlaceSound(), SoundSource.BLOCKS, 0.8F, 1);
@@ -223,23 +225,27 @@ public final class DeskBlock extends BaseEntityBlock {
         final Vec3 point = toModel(state, pos, hit.getLocation());
         final boolean tool = stack.is(AtRf.SCREWDRIVER);
         final Part part = PartItem.of(stack);
-        if (player.isSecondaryUseActive() || !tool && part == null || Piece.at(desk, point) != Piece.CASE && !LID.inflate(0.1).contains(point)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (player.isSecondaryUseActive() || !tool && part == null || Piece.at(desk, point) != Piece.CASE && !desk.kind().lid().inflate(0.1).contains(point)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide) return done;
-        if (tool) return useScrewdriver(state, player, desk, point);
+        final Vec3 inCase = desk.kind().toCase(point);
+        if (tool) return useScrewdriver(state, player, desk, inCase);
+        if (part.kind == Part.Kind.DISC) return desk.useDrive(stack, player);
 
         if (!desk.lidOpen()) return say(player, "open_first");
         if (state.getValue(ON)) return say(player, "switch_off");
-        return fit(desk, stack, part, point, player);
+        return fit(desk, stack, part, inCase, player);
     }
 
     /** Puts a part from the hand into the slot the player points at, or the first one that it fits. */
     static ItemInteractionResult fit(ComputerBlockEntity desk, ItemStack stack, Part part, Vec3 point, Player player) {
+        final String refused = desk.refuses(part);
+        if (refused != null) return say(player, refused);
         final Slot slot = freeSlot(desk, part, Slot.at(desk.slots(), point));
-        if (slot == null) return say(player, desk.slots().stream().anyMatch(s -> s.fits(part)) ? "no_room" : "wrong_size");
+        if (slot == null) return say(player, "no_room");
         desk.setPart(slot, stack.copyWithCount(1));
         if (stack.has(AtRf.DISK)) stack.shrink(1); // Also in creative, so that no two disks hold the same files.
         else stack.consume(1, player);
-        player.displayClientMessage(Component.translatable("message.atrf.case.fitted", part.label()), true);
+        told(player, "fitted", desk.part(slot));
         return ItemInteractionResult.CONSUME;
     }
 
@@ -250,8 +256,9 @@ public final class DeskBlock extends BaseEntityBlock {
         return ItemInteractionResult.CONSUME;
     }
 
+    /** @param point in the units of a case that lies flat, as for everything inside */
     public static int nearestScrew(Vec3 point) {
-        return point.distanceToSqr(SCREWS[0]) < point.distanceToSqr(SCREWS[1]) ? 0 : 1;
+        return point.distanceToSqr(Chassis.SCREWS[0]) < point.distanceToSqr(Chassis.SCREWS[1]) ? 0 : 1;
     }
 
     /** The slot the player points at when this part fits there, or else the first free one of its kind. */
@@ -274,13 +281,18 @@ public final class DeskBlock extends BaseEntityBlock {
         final InteractionResult done = InteractionResult.sidedSuccess(level.isClientSide);
         final Vec3 point = toModel(state, pos, hit.getLocation());
         final boolean closeUp = player.isSecondaryUseActive();
-        final boolean lid = state.getValue(OPEN) && LID.inflate(0.1).contains(point);
+        final Vec3 inCase = desk.kind().toCase(point);
+        final boolean lid = state.getValue(OPEN) && desk.kind().lid().inflate(0.1).contains(point);
         final Piece piece = lid ? Piece.CASE : Piece.at(desk, point);
         if (piece == null) return InteractionResult.PASS;
         if (piece == Piece.CASE && !closeUp) {
-            final boolean top = !desk.lidOpen() && !Piece.MONITOR.in(state) && point.y > 3.9 && desk.screwsOut();
-            final Slot slot = desk.lidOpen() && !lid ? aimedPart(desk, point) : null;
-            if (!lid && slot == null && BUTTON.contains(point)) {
+            final boolean top = !desk.lidOpen() && !Piece.MONITOR.in(state) && inCase.y > 3.9 && desk.screwsOut();
+            final Slot slot = desk.lidOpen() && !lid ? aimedPart(desk, inCase) : null;
+            if (!lid && slot == null && desk.kind().disc.inflate(0.3).contains(point)) {
+                if (!level.isClientSide) desk.useDrive(ItemStack.EMPTY, player);
+                return done;
+            }
+            if (!lid && slot == null && desk.kind().button.inflate(0.6, 0.6, 0.3).contains(point)) {
                 if (!level.isClientSide) desk.pressPower();
                 return done;
             }
@@ -306,13 +318,21 @@ public final class DeskBlock extends BaseEntityBlock {
             say(player, "unplug_display");
             return;
         }
+        if (slot == Slot.BOARD && desk.holdsBoard() != null) {
+            say(player, desk.holdsBoard());
+            return;
+        }
         handOver(player, desk.takePart(slot));
     }
 
     static void handOver(Player player, ItemStack stack) {
-        player.displayClientMessage(Component.translatable("message.atrf.case.taken", PartItem.of(stack).label()), true);
+        told(player, "taken", stack);
         if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         else if (!player.addItem(stack)) player.drop(stack, false);
+    }
+
+    static void told(Player player, String key, ItemStack part) {
+        player.displayClientMessage(Component.translatable("message.atrf.case." + key, PartItem.of(part).label()), true);
     }
 
     static ItemInteractionResult say(Player player, String key) {
@@ -385,6 +405,6 @@ public final class DeskBlock extends BaseEntityBlock {
     @Override
     public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
         final Piece piece = level.getBlockEntity(pos) instanceof DeskBlockEntity desk ? Piece.at(desk, toModel(state, pos, target.getLocation())) : null;
-        return new ItemStack((piece == null ? Piece.CASE : piece).item());
+        return new ItemStack(piece == null || piece == Piece.CASE ? AtRf.CASES.get(state.getValue(CHASSIS)).get() : piece.item());
     }
 }

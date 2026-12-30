@@ -1,0 +1,48 @@
+# Shared by setup and disk. Hard disks are vda, vdb and so on. The disc drive comes last.
+HARDWARE=/mnt/atrf/hardware
+DISC=$(cat $HARDWARE/disc 2>/dev/null)
+
+here() { sed 's#.*root=/dev/\([a-z]*\).*#\1#' /proc/cmdline; }
+label_of() { dd if=/dev/$1 bs=1 skip=1144 count=16 2>/dev/null | tr -d '\000'; }
+number_of() { case $1 in vda) echo 1 ;; vdb) echo 2 ;; vdc) echo 3 ;; vdd) echo 4 ;; vde) echo 5 ;; vdf) echo 6 ;; vdg) echo 7 ;; vdh) echo 8 ;; esac; }
+device_of() { case $1 in 1) echo vda ;; 2) echo vdb ;; 3) echo vdc ;; 4) echo vdd ;; 5) echo vde ;; 6) echo vdf ;; 7) echo vdg ;; 8) echo vdh ;; esac; }
+name_of() { n=$(number_of $1); [ "$n" = 1 ] && n=; cat $HARDWARE/disk$n; }
+holds() {
+	case "$(label_of $1)" in
+		minestone) echo "Microbloc Minestone" ;;
+		storage) echo "storage" ;;
+		"") echo "blank" ;;
+		*) echo "something else" ;;
+	esac
+}
+hard_disks() { for d in vda vdb vdc vdd vde vdf vdg vdh; do [ -b /dev/$d ] && [ "$d" != "$DISC" ] && echo $d; done; }
+
+# copy_system DISK: erases it and copies the running system over. Calls "progress DONE TOTAL" on the way.
+copy_system() {
+	from=/tmp/from; to=/tmp/to
+	mkdir -p $from $to
+	mke2fs -q -L copying /dev/$1 > /dev/null 2>&1 || return 1
+	mount -t ext2 /dev/$1 $to || return 1
+	mount --bind / $from || { umount $to; return 1; }
+	total=$(du -s $from | cut -f1); done=0
+	mkdir -p $to/usr/lib
+	for rel in $(cd $from && ls -d usr/lib/* && ls -d usr/* | grep -v '^usr/lib$' && ls -A | grep -v '^usr$'); do
+		case $rel in
+			lost+found) ;;
+			tmp|proc|sys|dev|run|mnt) mkdir -p $to/$rel ;;
+			*)
+				cp -a $from/$rel $to/$rel || { umount $from; umount $to; return 1; }
+				done=$((done + $(du -s $from/$rel | cut -f1)))
+				progress $done $total ;;
+		esac
+	done
+	mkdir -p $to/mnt/atrf; chmod 1777 $to/tmp
+	umount $from
+}
+
+# finish_copy DISK: makes the computer start from it. Only a complete copy gets the name that the BIOS looks for.
+finish_copy() {
+	umount /tmp/to; sync
+	printf 'minestone\000' | dd of=/dev/$1 bs=1 seek=1144 conv=notrunc 2>/dev/null
+	sync
+}

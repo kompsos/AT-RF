@@ -1,0 +1,37 @@
+#!/bin/sh
+# Adds and removes groups of programs. New ones come from the install disc.
+SHELF=/usr/share/packages
+MINE=/etc/packages
+DISC=/tmp/disc
+
+fail() { echo "package: $*" >&2; exit 1; }
+known() { [ -n "$1" ] && [ -f "$SHELF/$1" ] || fail "say which package, such as: package $2 jobs (see: package list)"; . "$SHELF/$1"; }
+
+case "$1" in
+list|"")
+	for f in $SHELF/*; do
+		. $f
+		[ -f $MINE/${f##*/} ] && mark=installed || mark="on the install disc"
+		printf '%-9s %-34s %s\n' "${f##*/}" "$about" "$mark"
+	done ;;
+add)
+	known "$2" add
+	[ -f "$MINE/$2" ] && { echo "$2 is already installed."; exit 0; }
+	dev=$(cat /mnt/atrf/hardware/disc 2>/dev/null)
+	[ -b "/dev/$dev" ] || fail "this computer has no disc drive"
+	mkdir -p $DISC && mount -t ext2 -o ro /dev/$dev $DISC 2>/dev/null || fail "put the install disc in the drive first"
+	list=; for f in $files; do list="$list .$f"; done
+	(cd $DISC && tar -c $list) | (cd / && tar -x)
+	umount $DISC
+	touch "$MINE/$2"
+	echo "Added $2." ;;
+remove)
+	known "$2" remove
+	[ -f "$MINE/$2" ] || fail "$2 is not installed"
+	[ -n "$service" ] && /usr/bin/service off "$service" > /dev/null
+	for f in $files; do rm -f "/${f#/}"; done
+	rm -f "$MINE/${2:?}"
+	echo "Removed $2." ;;
+*)
+	fail "use list, add or remove" ;;
+esac

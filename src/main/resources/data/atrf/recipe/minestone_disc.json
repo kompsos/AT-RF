@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " G ",
+    "GYG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "Y": {
+      "tag": "c:dyes/green"
+    }
+  },
+  "result": {
+    "id": "atrf:minestone_disc",
+    "count": 1
+  }
+}

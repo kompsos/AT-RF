@@ -19,35 +19,52 @@ public enum Slot {
     DISK1(Part.Kind.DISK, 10.7, 0.5, 5.8, 14.1, 1.9, 10.2, 0.1),
     DISK2(Part.Kind.DISK, 10.7, 2, 5.8, 14.1, 3.4, 10.2, 0.1),
     POWER(Part.Kind.POWER, 10.5, 0.5, 11, 14.4, 3.4, 15.4, 0.1),
+    /** Under everything that is plugged into it, so it comes last. */
+    BOARD(Part.Kind.BOARD, 1.6, 0.5, 5.7, 10.2, 1.3, 15.5, 0),
+    /** In the front, not inside. See {@link Chassis#disc}. */
+    DISC(Part.Kind.DISC, 0, 0, 0, 0, 0, 0, 0),
 
     // In the bottom of the laptop. The boxes are for a laptop that lies on its closed screen.
     LAPTOP_RAM1(Part.Kind.RAM, 2.8, 1.5, 7.3, 6.4, 1.9, 8.9, 0.2),
     LAPTOP_RAM2(Part.Kind.RAM, 2.8, 1.5, 9.7, 6.4, 1.9, 11.3, 0.2),
     LAPTOP_DISK(Part.Kind.DISK, 10, 1.3, 7.2, 13.2, 2.2, 11.6, 0.2),
-    LAPTOP_BATTERY(Part.Kind.BATTERY, 8.4, 1.4, 2.6, 14.2, 2.8, 6, 0);
+    LAPTOP_BATTERY(Part.Kind.BATTERY, 8.4, 1.4, 2.6, 14.2, 2.8, 6, 0),
+    /** In the right side, while the laptop stands on its feet. */
+    LAPTOP_DISC(Part.Kind.DISC, 0, 0, 0, 0, 0, 0, 0);
 
     /** The slots of each kind of computer. */
-    public static final List<Slot> DESKTOP = List.of(values()).subList(0, POWER.ordinal() + 1), LAPTOP = List.of(values()).subList(POWER.ordinal() + 1, values().length);
+    public static final List<Slot> DESKTOP = of(false), LAPTOP = of(true);
 
     public final Part.Kind kind;
     public final AABB box, reach;
-    /** Number of this slot in its own computer. */
+    /** Number of this slot in its own computer. Saved with worlds. */
     public final int index;
+    private final boolean laptop;
 
     Slot(Part.Kind kind, double x0, double y0, double z0, double x1, double y1, double z1, double grow) {
         this.kind = kind;
-        index = name().startsWith("LAPTOP") ? ordinal() - 11 : ordinal(); // Eleven slots belong to the desktop.
+        laptop = name().startsWith("LAPTOP");
+        index = laptop ? ordinal() - 13 : ordinal(); // The first thirteen belong to the desktop.
         box = new AABB(x0, y0, z0, x1, y1, z1);
         reach = box.inflate(grow, 0, kind == Part.Kind.CARD ? 0 : grow);
     }
 
+    private static List<Slot> of(boolean laptop) {
+        return java.util.Arrays.stream(values()).filter(slot -> slot.laptop == laptop).toList();
+    }
+
     public boolean fits(Part part) {
-        return part.kind == kind && (part.fit == Part.Fit.LAPTOP) == (index != ordinal());
+        return part.kind == kind && (part.fit == Part.Fit.ANY || (part.fit == Part.Fit.LAPTOP) == laptop);
+    }
+
+    /** This slot is part of the board. */
+    public boolean onBoard() {
+        return !laptop && (kind == Part.Kind.CPU || kind == Part.Kind.RAM || kind == Part.Kind.CARD);
     }
 
     /** The slot at a point in model units, or null. */
     public static Slot at(List<Slot> slots, Vec3 point) {
-        for (Slot slot : slots) if (slot.reach.inflate(0.05).contains(point)) return slot;
+        for (Slot slot : slots) if (slot.kind != Part.Kind.DISC && slot.reach.inflate(0.05).contains(point)) return slot;
         return null;
     }
 }

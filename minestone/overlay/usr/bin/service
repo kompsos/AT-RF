@@ -1,0 +1,21 @@
+#!/bin/sh
+# Programs that keep running in the background. "on" also starts one with the computer.
+fail() { echo "service: $*" >&2; exit 1; }
+known() { case "$1" in ""|S[0-9]*|rc*|*/*) false ;; *) [ -f "/etc/init.d/$1" ] ;; esac || fail "there is no service called ${1:-that} (see: service list)"; }
+
+case "$1" in
+list|"")
+	for f in /etc/init.d/*; do
+		name=${f##*/}
+		case "$name" in S[0-9]*|rc*) continue ;; esac
+		[ -L "/etc/init.d/S80$name" ] && echo "$name  starts with the computer" || echo "$name  off"
+	done ;;
+on)
+	known "$2"; ln -sf "$2" "/etc/init.d/S80$2"
+	sh "/etc/init.d/$2" start > /dev/null 2>&1; echo "$2 is on." ;;
+off)
+	known "$2"; sh "/etc/init.d/$2" stop > /dev/null 2>&1
+	rm -f "/etc/init.d/S80${2:?}"; echo "$2 is off." ;;
+*)
+	fail "use list, on or off" ;;
+esac

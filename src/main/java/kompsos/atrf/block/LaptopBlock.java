@@ -61,13 +61,18 @@ public final class LaptopBlock extends BaseEntityBlock {
     public static final AABB COVER = new AABB(2, 2.5, 6.6, 14, HEIGHT, 12.2), COVER_UP = new AABB(2, HEIGHT, 12.2, 14, 8.4, 12.5);
     public static final Vec3[] SCREWS = {new Vec3(3, HEIGHT, 7.4), new Vec3(13, HEIGHT, 7.4)};
     public static final AABB BUTTON = new AABB(1.8, BASE, 11, 3.2, BASE + 0.3, 11.9);
+    /** The disc drive, in the right side. */
+    public static final AABB DRIVE = new AABB(0.8, 0.3, 6, 1.1, 1.5, 10.4);
     /** Above this height a click is on the edge of the screen. */
     private static final double RIM = BASE + 9 * RISE;
 
     private static final Map<BlockState, VoxelShape> OUTLINES = new ConcurrentHashMap<>();
 
-    public LaptopBlock(Properties properties) {
+    public final LaptopKind kind;
+
+    public LaptopBlock(LaptopKind kind, Properties properties) {
         super(properties);
+        this.kind = kind;
         registerDefaultState(defaultBlockState().setValue(DeskBlock.FACING, Direction.NORTH).setValue(DeskBlock.ON, false).setValue(DeskBlock.LIT, false)
                 .setValue(OPEN, false).setValue(FLIPPED, false).setValue(COVER_OPEN, false));
     }
@@ -110,7 +115,7 @@ public final class LaptopBlock extends BaseEntityBlock {
 
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
-        return simpleCodec(LaptopBlock::new);
+        return simpleCodec(p -> new LaptopBlock(kind, p));
     }
 
     @Override
@@ -152,10 +157,11 @@ public final class LaptopBlock extends BaseEntityBlock {
     // ---------------------------------------------------------------- using
 
     /** What a player points at. */
-    public enum Aim {SCREEN, EDGE, KEYS, BUTTON, SHUT, SCREW, COVER, PART, BOTTOM}
+    public enum Aim {SCREEN, EDGE, KEYS, BUTTON, SHUT, SCREW, COVER, PART, BOTTOM, DRIVE}
 
     public static Aim aim(LaptopBlockEntity laptop, Vec3 point) {
         final BlockState state = laptop.getBlockState();
+        if (!state.getValue(FLIPPED) && DRIVE.contains(point)) return Aim.DRIVE;
         if (state.getValue(OPEN)) {
             if (BUTTON.inflate(0.1).contains(point)) return Aim.BUTTON;
             if (point.y < BASE + 0.1) return Aim.KEYS;
@@ -187,6 +193,7 @@ public final class LaptopBlock extends BaseEntityBlock {
         if (!tool && part == null || player.isSecondaryUseActive()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide) return ItemInteractionResult.SUCCESS;
         final Vec3 point = DeskBlock.toModel(state, pos, hit.getLocation());
+        if (part != null && part.kind == Part.Kind.DISC && !state.getValue(FLIPPED)) return laptop.useDrive(stack, player);
         if (!state.getValue(FLIPPED)) {
             if (part != null) return DeskBlock.say(player, "turn_over");
             if (state.getValue(OPEN)) return DeskBlock.say(player, "shut_laptop");
@@ -222,6 +229,7 @@ public final class LaptopBlock extends BaseEntityBlock {
                 laptop.pressPower();
                 if (!laptop.isOn() && !laptop.hasPower()) player.displayClientMessage(Component.translatable("message.atrf.use.no_power"), true);
             }
+            case DRIVE -> laptop.useDrive(ItemStack.EMPTY, player);
             case SHUT, EDGE -> {
                 level.setBlock(pos, state.cycle(OPEN).setValue(DeskBlock.LIT, false), Block.UPDATE_ALL);
                 level.playSound(null, pos, aim == Aim.SHUT ? SoundEvents.WOODEN_TRAPDOOR_OPEN : SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.4F, 1.8F);

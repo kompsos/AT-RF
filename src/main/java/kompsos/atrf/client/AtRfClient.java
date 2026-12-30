@@ -21,7 +21,15 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.neoforged.neoforge.registries.DeferredItem;
+
+import java.util.Collection;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Mod(value = AtRf.ID, dist = Dist.CLIENT)
 public final class AtRfClient {
@@ -34,7 +42,17 @@ public final class AtRfClient {
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(AtRf.LAPTOP_ENTITY.get(), LaptopRenderer::new));
         bus.addListener((ModelEvent.RegisterAdditional event) ->
-                List.of(DeskRenderer.LID, DeskRenderer.MONITOR, LaptopRenderer.BASE, LaptopRenderer.SCREEN, LaptopRenderer.COVER).forEach(event::register));
+                Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
+
+        bus.addListener((RegisterClientExtensionsEvent event) -> event.registerItem(new IClientItemExtensions() {
+            private ComputerItemRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) renderer = new ComputerItemRenderer();
+                return renderer;
+            }
+        }, Stream.of(AtRf.CASES.values(), AtRf.LAPTOP_ITEMS.values()).flatMap(Collection::stream).map(DeferredItem::get).toArray(Item[]::new)));
 
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> {
             if (GAME.screen instanceof DeskScreen desk && GAME.player != null) desk.look(GAME.player, event.getPartialTick().getGameTimeDeltaPartialTick(true));

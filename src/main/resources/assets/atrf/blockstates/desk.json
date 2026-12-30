@@ -3,7 +3,8 @@
     {
       "when": {
         "facing": "north",
-        "case": "true"
+        "case": "true",
+        "chassis": "dellslate_433d"
       },
       "apply": {
         "model": "atrf:block/dellslate_433d_case"
@@ -12,7 +13,8 @@
     {
       "when": {
         "facing": "east",
-        "case": "true"
+        "case": "true",
+        "chassis": "dellslate_433d"
       },
       "apply": {
         "model": "atrf:block/dellslate_433d_case",
@@ -22,7 +24,8 @@
     {
       "when": {
         "facing": "south",
-        "case": "true"
+        "case": "true",
+        "chassis": "dellslate_433d"
       },
       "apply": {
         "model": "atrf:block/dellslate_433d_case",
@@ -32,10 +35,97 @@
     {
       "when": {
         "facing": "west",
-        "case": "true"
+        "case": "true",
+        "chassis": "dellslate_433d"
       },
       "apply": {
         "model": "atrf:block/dellslate_433d_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "case": "true",
+        "chassis": "blockway_p5"
+      },
+      "apply": {
+        "model": "atrf:block/blockway_p5_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "chassis": "blockway_p5"
+      },
+      "apply": {
+        "model": "atrf:block/blockway_p5_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "chassis": "blockway_p5"
+      },
+      "apply": {
+        "model": "atrf:block/blockway_p5_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "chassis": "blockway_p5"
+      },
+      "apply": {
+        "model": "atrf:block/blockway_p5_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "case": "true",
+        "chassis": "chestec_pallet"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_pallet_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "chassis": "chestec_pallet"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_pallet_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "chassis": "chestec_pallet"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_pallet_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "chassis": "chestec_pallet"
+      },
+      "apply": {
+        "model": "atrf:block/chestec_pallet_case",
         "y": 270
       }
     },

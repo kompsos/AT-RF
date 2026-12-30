@@ -1,12 +1,14 @@
 package kompsos.atrf;
 
 import kompsos.atrf.block.CableItem;
+import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.Computers;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.block.LaptopItem;
+import kompsos.atrf.block.LaptopKind;
 import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.PieceItem;
@@ -63,15 +65,30 @@ public final class AtRf {
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.5F).sound(SoundType.METAL).noOcclusion()
                     .noCollission().pushReaction(PushReaction.DESTROY));
 
-    public static final DeferredBlock<LaptopBlock> LAPTOP = BLOCKS.registerBlock("toshibamboo_425", LaptopBlock::new,
-            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1, 6).sound(SoundType.METAL).noOcclusion()
-                    .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(DeskBlock.LIT) ? 4 : 0));
+    public static final Map<LaptopKind, DeferredBlock<LaptopBlock>> LAPTOPS = new EnumMap<>(LaptopKind.class);
+    public static final Map<LaptopKind, DeferredItem<LaptopItem>> LAPTOP_ITEMS = new EnumMap<>(LaptopKind.class);
+    public static final Map<Chassis, DeferredItem<PieceItem>> CASES = new EnumMap<>(Chassis.class);
 
-    public static final DeferredItem<PieceItem> COMPUTER_ITEM = piece("dellslate_433d", Piece.CASE);
+    static {
+        for (LaptopKind kind : LaptopKind.values()) {
+            final DeferredBlock<LaptopBlock> block = BLOCKS.registerBlock(kind.id(), p -> new LaptopBlock(kind, p),
+                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1, 6).sound(SoundType.METAL).noOcclusion()
+                            .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(DeskBlock.LIT) ? 4 : 0));
+            LAPTOPS.put(kind, block);
+            LAPTOP_ITEMS.put(kind, ITEMS.registerItem(kind.id(), p -> new LaptopItem(block.get(), p), new Item.Properties().stacksTo(1)));
+        }
+        for (Chassis chassis : Chassis.values()) {
+            CASES.put(chassis, ITEMS.registerItem(chassis.getSerializedName(), p -> new PieceItem(Piece.CASE, chassis, p), new Item.Properties().stacksTo(1)));
+        }
+    }
+
+    /** The first computer and the first laptop of the mod. */
+    public static final DeferredItem<PieceItem> COMPUTER_ITEM = CASES.get(Chassis.DELLSLATE_433D);
+    public static final DeferredItem<LaptopItem> LAPTOP_ITEM = LAPTOP_ITEMS.get(LaptopKind.TOSHIBAMBOO_425);
+    public static final DeferredBlock<LaptopBlock> LAPTOP = LAPTOPS.get(LaptopKind.TOSHIBAMBOO_425);
     public static final DeferredItem<PieceItem> MONITOR_ITEM = piece("viewsculk_14", Piece.MONITOR);
     public static final DeferredItem<PieceItem> KEYBOARD_ITEM = piece("dellslate_keyboard", Piece.KEYBOARD);
     public static final DeferredItem<PieceItem> MOUSE_ITEM = piece("dellslate_mouse", Piece.MOUSE);
-    public static final DeferredItem<LaptopItem> LAPTOP_ITEM = ITEMS.registerItem("toshibamboo_425", p -> new LaptopItem(LAPTOP.get(), p), new Item.Properties().stacksTo(1));
     public static final DeferredItem<BlockItem> SERIAL_PORT_ITEM = ITEMS.registerSimpleBlockItem(SERIAL_PORT);
     public static final DeferredItem<CableItem> SERIAL_CABLE = cable("serial_cable", CableItem.Kind.SERIAL);
     public static final DeferredItem<CableItem> DISPLAY_CABLE = cable("display_cable", CableItem.Kind.DISPLAY);
@@ -82,7 +99,7 @@ public final class AtRf {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DeskBlockEntity>> DESK_ENTITY = BLOCK_ENTITIES.register(
             "computer", () -> BlockEntityType.Builder.of(DeskBlockEntity::new, DESK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaptopBlockEntity>> LAPTOP_ENTITY = BLOCK_ENTITIES.register(
-            "laptop", () -> BlockEntityType.Builder.of(LaptopBlockEntity::new, LAPTOP.get()).build(null));
+            "laptop", () -> BlockEntityType.Builder.of(LaptopBlockEntity::new, LAPTOPS.values().stream().map(DeferredBlock::get).toArray(LaptopBlock[]::new)).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SerialPortBlockEntity>> SERIAL_PORT_ENTITY = BLOCK_ENTITIES.register(
             "serial_port", () -> BlockEntityType.Builder.of(SerialPortBlockEntity::new, SERIAL_PORT.get()).build(null));
 
@@ -92,6 +109,9 @@ public final class AtRf {
     /** On disks that leave the factory with Microbloc Minestone. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> WITH_SYSTEM = COMPONENTS.registerComponentType(
             "with_system", b -> b.persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)));
+    /** How a computer was when it was picked up. The flags are in {@link kompsos.atrf.block.ComputerBlockEntity}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> LOOK = COMPONENTS.registerComponentType(
+            "look", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
     /** How many ticks a battery still lasts. Missing on a new one, which is full. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CHARGE = COMPONENTS.registerComponentType(
             "charge", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
@@ -106,7 +126,9 @@ public final class AtRf {
                 .title(Component.translatable("itemGroup.atrf"))
                 .icon(() -> COMPUTER_ITEM.get().getDefaultInstance())
                 .displayItems((parameters, output) -> {
-                    for (var item : List.of(COMPUTER_ITEM, MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, LAPTOP_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
+                    CASES.values().forEach(output::accept);
+                    LAPTOP_ITEMS.values().forEach(output::accept);
+                    for (var item : List.of(MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
                             SERIAL_PORT_ITEM, SERIAL_CABLE, SCREWDRIVER)) output.accept(item);
                     PARTS.values().forEach(output::accept);
                     final ItemStack system = stack(Part.SEAGRAVEL_ROCK_40);
@@ -128,7 +150,7 @@ public final class AtRf {
     }
 
     private static DeferredItem<PieceItem> piece(String name, Piece piece) {
-        return ITEMS.registerItem(name, p -> new PieceItem(piece, p), new Item.Properties().stacksTo(1));
+        return ITEMS.registerItem(name, p -> new PieceItem(piece, Chassis.DELLSLATE_433D, p), new Item.Properties().stacksTo(1));
     }
 
     private static DeferredItem<CableItem> cable(String name, CableItem.Kind kind) {

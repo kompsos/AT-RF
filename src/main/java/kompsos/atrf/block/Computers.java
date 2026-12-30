@@ -54,6 +54,11 @@ public final class Computers {
         return server.getWorldPath(LevelResource.ROOT).resolve("atrf/disks/" + disk + ".img");
     }
 
+    /** A file that belongs to the world, not to one disk. */
+    static Path file(MinecraftServer server, String name) {
+        return server.getWorldPath(LevelResource.ROOT).resolve("atrf/" + name);
+    }
+
     /** Lets every computer save its files before the world closes. */
     public static void onServerStopping(ServerStoppingEvent event) {
         List.copyOf(OPEN.values()).stream().distinct().forEach(Computers::release);

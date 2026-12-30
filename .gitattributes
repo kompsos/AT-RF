@@ -2,6 +2,7 @@
 *.bat text eol=crlf
 gradlew text eol=lf
 minestone/overlay/** text eol=lf
+*.sh text eol=lf
 *.gz binary
 *.png binary
 *.jar binary

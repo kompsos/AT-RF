@@ -3,6 +3,7 @@ package kompsos.atrf.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
@@ -51,23 +52,32 @@ final class CaseHints {
         if (GAME.level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) return laptop(laptop, state, DeskBlock.toModel(state, pos, hit.getLocation()));
         if (!(state.getBlock() instanceof DeskBlock) || !(GAME.level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return null;
         final Vec3 point = DeskBlock.toModel(state, pos, hit.getLocation());
-        if (state.getValue(DeskBlock.OPEN) && DeskBlock.LID.inflate(0.1).contains(point)) return new Aim(state, DeskBlock.LID, Component.translatable("hint.atrf.close"));
+        final Chassis kind = desk.kind();
+        final Vec3 inCase = kind.toCase(point);
+        if (Piece.CASE.in(state) && state.getValue(DeskBlock.OPEN) && kind.lid().inflate(0.1).contains(point)) return new Aim(state, kind.lid(), Component.translatable("hint.atrf.close"));
         final Piece piece = Piece.at(desk, point);
         if (piece == null) return null;
         final AABB box = piece.box(state);
         if (piece == Piece.MONITOR && desk.turn() != 0) return new Aim(state, box, null, desk);
+        if (piece == Piece.CASE && kind.disc.inflate(0.3).contains(point)) return drive(desk, state, kind.disc);
         if (piece != Piece.CASE || Piece.MONITOR.in(state)) return new Aim(state, box, (Component) null);
         if (state.getValue(DeskBlock.OPEN)) {
-            final Slot slot = DeskBlock.aimedPart(desk, point);
+            final Slot slot = DeskBlock.aimedPart(desk, inCase);
             if (slot == null) return new Aim(state, box, (Component) null);
-            return new Aim(state, slot.box, name(desk, slot));
+            return new Aim(state, kind.fromCase(slot.box), name(desk, slot));
         }
         if (GAME.player.getMainHandItem().is(AtRf.SCREWDRIVER)) {
-            final int screw = DeskBlock.nearestScrew(point);
-            return screw(desk, state, screw, DeskBlock.SCREWS[screw]);
+            final int screw = DeskBlock.nearestScrew(inCase);
+            final Vec3 at = kind.screw(screw);
+            return new Aim(state, kind.tower ? new AABB(at, at).inflate(0, 0.6, 0.6).expandTowards(0.8, 0, 0) : new AABB(at, at).inflate(0.6, 0, 0.6).expandTowards(0, 0.8, 0),
+                    desk.screwOut(screw) ? "tighten" : "loosen");
         }
-        if (point.y > 3.9) return new Aim(state, box, Component.translatable(desk.screwsOut() ? "hint.atrf.open" : "hint.atrf.screws"));
+        if (inCase.y > 3.9) return new Aim(state, box, Component.translatable(desk.screwsOut() ? "hint.atrf.open" : "hint.atrf.screws"));
         return new Aim(state, box, (Component) null);
+    }
+
+    private static Aim drive(ComputerBlockEntity computer, BlockState state, AABB box) {
+        return new Aim(state, box, computer.part(computer.discSlot()).isEmpty() ? "drive" : "eject");
     }
 
     private static Component name(ComputerBlockEntity computer, Slot slot) {
@@ -84,6 +94,7 @@ final class CaseHints {
         final boolean tool = GAME.player.getMainHandItem().is(AtRf.SCREWDRIVER), open = state.getValue(LaptopBlock.COVER_OPEN);
         return switch (LaptopBlock.aim(laptop, point)) {
             case SCREEN, KEYS -> null; // The usual outline.
+            case DRIVE -> drive(laptop, state, LaptopBlock.DRIVE);
             case BUTTON -> new Aim(state, LaptopBlock.BUTTON, "power");
             case EDGE -> new Aim(state, null, "shut_laptop");
             case SHUT -> new Aim(state, LaptopBlock.BODY, tool ? "turn_over" : "open_laptop");

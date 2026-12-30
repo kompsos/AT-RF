@@ -8,6 +8,7 @@ import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.LaptopBlockEntity;
+import kompsos.atrf.block.LaptopKind;
 import kompsos.atrf.block.Slot;
 import kompsos.atrf.vm.Terminal;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -19,18 +20,34 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Draws a laptop: base, folding screen, the parts in its bottom, and everything that moves or glows. */
 public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEntity> {
-    static final ModelResourceLocation BASE = model("base"), SCREEN = model("screen"), COVER = model("cover");
+    private record Models(ModelResourceLocation base, ModelResourceLocation screen, ModelResourceLocation cover) {}
+
+    private static final Map<LaptopKind, Models> MODELS = Arrays.stream(LaptopKind.values()).collect(Collectors.toMap(
+            Function.identity(), kind -> new Models(model(kind, "base"), model(kind, "screen"), model(kind, "cover"))));
+
+    static List<ModelResourceLocation> models() {
+        return MODELS.values().stream().flatMap(m -> Stream.of(m.base, m.screen, m.cover)).toList();
+    }
+
     /** The picture, measured from the hinge. Seen from the front, x runs right to left. */
     static final float LEFT = 13.6F, RIGHT = 2.4F, TOP = 9, BOTTOM = 2;
     private static final int FOLD_TICKS = 10;
 
     public LaptopRenderer(BlockEntityRendererProvider.Context context) {}
 
-    private static ModelResourceLocation model(String part) {
-        return ModelResourceLocation.standalone(AtRf.id("block/toshibamboo_425_" + part));
+    private static ModelResourceLocation model(LaptopKind kind, String part) {
+        return ModelResourceLocation.standalone(AtRf.id("block/" + kind.id() + "_" + part));
     }
 
     private static float smooth(float t) {
@@ -54,7 +71,8 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         stack.mulPose(Axis.ZP.rotationDegrees(180 * over));
         stack.translate(-8, -half, 0);
 
-        DeskRenderer.model(BASE, stack, buffers, light);
+        final Models models = MODELS.get(laptop.kind());
+        DeskRenderer.model(models.base, stack, buffers, light);
         lights(laptop, partial, state, stack.last(), buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE)), light);
 
         final float fold = smooth((laptop.screenTicks + partial) / FOLD_TICKS);
@@ -63,11 +81,12 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         stack.mulPose(Axis.XP.rotationDegrees((float) LaptopBlock.ANGLE * (up ? fold : 1 - fold)));
         stack.pushPose();
         stack.translate(0, -LaptopBlock.BASE, -LaptopBlock.HINGE_Z);
-        DeskRenderer.model(SCREEN, stack, buffers, light);
+        DeskRenderer.model(models.screen, stack, buffers, light);
         stack.popPose();
         picture(laptop, partial, stack.last(), buffers);
         stack.popPose();
 
+        DeskRenderer.disc(laptop, new Vec3(2.5, 0.9, 8.2), new Vec3(-1, 0, 0), partial, stack, buffers, light);
         if (flipped || turning) bottom(laptop, partial, half, stack, buffers, light);
         stack.popPose();
 
@@ -96,6 +115,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         stack.mulPose(Axis.ZP.rotationDegrees(180));
         stack.translate(-8, -half, 0);
         for (Slot slot : Slot.LAPTOP) {
+            if (slot == Slot.LAPTOP_DISC) continue;
             if (slot == Slot.LAPTOP_BATTERY || laptop.lidOpen() || laptop.lidTicks < ComputerBlockEntity.LID_TICKS) DeskRenderer.part(laptop, slot, partial, stack, buffers, light);
         }
         final float t = smooth((laptop.lidTicks + partial) / ComputerBlockEntity.LID_TICKS);
@@ -103,7 +123,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         stack.translate(0, LaptopBlock.HEIGHT, 12.2);
         stack.mulPose(Axis.XP.rotationDegrees(90 * (laptop.lidOpen() ? t : 1 - t)));
         stack.translate(0, -LaptopBlock.HEIGHT, -12.2);
-        DeskRenderer.model(COVER, stack, buffers, light);
+        DeskRenderer.model(MODELS.get(laptop.kind()).cover, stack, buffers, light);
         for (int i = 0; i < ComputerBlockEntity.SCREWS; i++) DeskRenderer.screw(laptop, i, LaptopBlock.SCREWS[i], partial, stack, buffers, light);
         stack.popPose();
         stack.popPose();

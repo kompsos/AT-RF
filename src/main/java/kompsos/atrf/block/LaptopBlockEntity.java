@@ -37,25 +37,18 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
 
     public LaptopBlockEntity(BlockPos pos, BlockState state) {
         super(AtRf.LAPTOP_ENTITY.get(), pos, state);
-        parts = factoryParts();
+        parts = kind().factoryParts();
         wasOpen = state.getValue(LaptopBlock.OPEN);
         wasFlipped = state.getValue(LaptopBlock.FLIPPED);
     }
 
-    /** The parts of a new Toshibamboo Stalklite 425. */
-    public static NonNullList<ItemStack> factoryParts() {
-        final NonNullList<ItemStack> parts = NonNullList.withSize(Slot.LAPTOP.size(), ItemStack.EMPTY);
-        parts.set(Slot.LAPTOP_RAM1.index, AtRf.stack(Part.KINGSTONE_SLIM_16));
-        parts.set(Slot.LAPTOP_BATTERY.index, AtRf.stack(Part.TOSHIBAMBOO_PA24));
-        final ItemStack disk = AtRf.stack(Part.SEAGRAVEL_PEBBLE_40);
-        disk.set(AtRf.WITH_SYSTEM, Unit.INSTANCE);
-        parts.set(Slot.LAPTOP_DISK.index, disk);
-        return parts;
+    public LaptopKind kind() {
+        return ((LaptopBlock) getBlockState().getBlock()).kind;
     }
 
     @Override
     public MachineSpec.Model model() {
-        return MachineSpec.Model.TOSHIBAMBOO_425;
+        return kind().model;
     }
 
     @Override
@@ -104,14 +97,26 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
     }
 
     void put(ItemStack stack) {
-        fill(stack, factoryParts());
+        fill(stack, kind().factoryParts());
+        final int look = stack.getOrDefault(AtRf.LOOK, 0);
+        level.setBlock(worldPosition, getBlockState().setValue(LaptopBlock.OPEN, (look & SCREEN) != 0).setValue(LaptopBlock.FLIPPED, (look & FLIPPED) != 0)
+                .setValue(LaptopBlock.COVER_OPEN, lidOpen), Block.UPDATE_ALL);
         changed();
     }
 
     ItemStack toItem() {
-        final ItemStack stack = new ItemStack(AtRf.LAPTOP_ITEM.get());
-        stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(parts));
-        return stack;
+        return pack(new ItemStack(getBlockState().getBlock()));
+    }
+
+    @Override
+    int look() {
+        return super.look() | (getBlockState().getValue(LaptopBlock.OPEN) ? SCREEN : 0) | (getBlockState().getValue(LaptopBlock.FLIPPED) ? FLIPPED : 0);
+    }
+
+    /** Batteries only come from the maker of the laptop. */
+    @Override
+    String refuses(Part part) {
+        return part.kind == Part.Kind.BATTERY && !part.brand.equals(model().brand()) ? "wrong_battery" : super.refuses(part);
     }
 
     boolean hasCables() {

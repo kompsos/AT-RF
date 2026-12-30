@@ -97,67 +97,194 @@ def big(scale):
             "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 2, 0], "scale": [min(1.8, scale * 0.55)] * 3}}
 
 
-def case():
-    a = Atlas("dellslate_433d", 64)
+INSIDE = (154, 157, 163)
+HELD = {"thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375] * 3},
+        "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.4] * 3},
+        "firstperson_lefthand": {"rotation": [0, 45, 0], "translation": [0, 3, 0], "scale": [0.4] * 3},
+        "ground": {"translation": [0, 3, 0], "scale": [0.25] * 3}, "fixed": {"rotation": [0, 180, 0], "scale": [0.5] * 3}}
+
+
+def live_item(name, texture, gui):
+    """An item that the renderer of its block draws, so that it looks the way the block did."""
+    write(ASSETS / f"models/item/{name}.json", {"parent": "builtin/entity", "gui_light": "side", "textures": {"particle": texture},
+                                                "display": {**HELD, "gui": gui}})
+
+
+def cables_inside(box):
+    """Flat cable from the board to the disks, and wires from the power supply."""
+    box([10.2, 0.5, 10.3], [13.6, 0.6, 10.9], (196, 198, 204), skip=("down",))
+    box([10.1, 0.5, 11.4], [10.5, 1.3, 11.8], (240, 180, 41), skip=("down",))
+    box([10.1, 0.5, 12.1], [10.5, 1.3, 12.5], (184, 58, 46), skip=("down",))
+
+
+def flat_case():
+    a = Atlas("dellslate_433d", 128, 2)
 
     def front(put, w, h):  # x runs from the badge on the left to the power button on the right
-        for x in (0, 1): put(x, 1, BLUE)
-        for x in range(0, 4): put(x, 3, SHADE)
-        for x in range(5, 10): put(x, 0, SHADE); put(x, 1, BLACK)
-        put(8, 2, SHADE)
-        for x in range(6, 9): put(x, 2, DARK)
-        for y in range(h): put(4, y, SHADE)
+        for x in range(1, 5):
+            for y in (2, 3): put(x, y, BLUE)
+        put(2, 2, (120, 160, 220)); put(3, 3, (120, 160, 220))
+        for x in range(1, 8): put(x, 6, SHADE)
+        for x in range(10, 19): put(x, 0, SHADE); put(x, 3, SHADE)
+        for x in range(11, 18): put(x, 1, BLACK); put(x, 2, DARK)
+        put(17, 4, SHADE)
+        for y in range(h): put(8, y, SHADE); put(20, y, SHADE)
 
     def back(put, w, h):  # com1 on the left, seen from behind
         for i in range(4):
-            for dx in (0, 1): put(2 + i * 3 + dx, 2, STEEL if dx else BLUE)
-        for x in (1, 2, 4, 6, 7): put(x, 0, DARK)
-        put(10, 0, (79, 166, 106)); put(12, 0, (138, 95, 192))
+            for dx in range(4): put(4 + i * 6 + dx, 4, STEEL if dx in (0, 3) else BLUE); put(4 + i * 6 + dx, 5, STEEL)
+        for x in range(1, 9, 2): put(x, 1, DARK)
+        for dx in (0, 1): put(20 + dx, 1, (79, 166, 106)); put(24 + dx, 1, (138, 95, 192))
 
     def side(put, w, h):
-        for x in range(2, w - 2, 2): put(x, 2, SHADE)
+        for x in range(4, w - 4, 2):
+            for y in (3, 5): put(x, y, SHADE)
 
     a.box([1, 0, 5], [15, 3.5, 5.5], paint={"north": front})
     a.box([1, 0, 15.5], [15, 3.5, 16], paint={"south": back})
     a.box([1, 0, 5.5], [1.5, 3.5, 15.5], paint={"west": side}, skip=("north", "south"))
     a.box([14.5, 0, 5.5], [15, 3.5, 15.5], paint={"east": side}, skip=("north", "south"))
-    a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], (154, 157, 163), skip=("north", "south", "east", "west"))
-
-    def traces(put, w, h):
-        for y in range(h):
-            for x in range(w):
-                if (x * 3 + y * 5) % 7 == 0: put(x, y, (74, 158, 96))
-        for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)): put(x, y, GOLD)
-
-    a.box([1.6, 0.5, 5.7], [10.2, 0.9, 15.5], GREEN, paint={"up": traces}, skip=("down",))
-    a.box([6, 0.9, 6], [9.6, 1.1, 9.6], CREAM, skip=("down",))
-    for z in (6, 7.3, 8.6, 9.9): a.box([1.7, 0.9, z - 0.15], [5.7, 1.3, z + 0.65], CREAM, skip=("down",))
-    for x in (2.9, 5.4, 7.9): a.box([x - 0.15, 0.9, 11], [x + 0.55, 1.3, 14.6], BROWN, skip=("down",))
-    a.box([6.4, 0.9, 10.1], [7.9, 1.2, 10.8], CHIP, skip=("down",))
-    a.box([8.6, 0.9, 10.1], [9.6, 1.2, 10.8], CHIP, skip=("down",))
-    a.box([8.9, 0.9, 13.8], [9.9, 1.3, 14.8], STEEL, skip=("down",))
-    # Flat cable from the board to the disks, and wires from the power supply.
-    a.box([10.2, 0.5, 10.3], [13.6, 0.6, 10.9], (196, 198, 204), skip=("down",))
-    a.box([10.1, 0.5, 11.4], [10.5, 1.3, 11.8], (240, 180, 41), skip=("down",))
-    a.box([10.1, 0.5, 12.1], [10.5, 1.3, 12.5], (184, 58, 46), skip=("down",))
+    a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], INSIDE, skip=("north", "south", "east", "west"))
+    cables_inside(a.box)
     a.save_texture()
     a.model("block/dellslate_433d_case")
+    lid("dellslate_433d", CASE)
+    live_item("dellslate_433d", "atrf:block/dellslate_433d", {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3})
 
-    b = Atlas("dellslate_433d_lid", 64)
+
+def lid(name, color, paint=None):
+    """In a case that lies flat, also for towers."""
+    b = Atlas(f"{name}_lid", 128, 2)
 
     def seams(put, w, h):
-        for x in range(2, w - 2): put(x, h - 2, SHADE)
+        if paint: paint(put, w, h)
+        for x in range(4, w - 4): put(x, h - 3, tint(color, -31))
 
-    b.box([1, 3.5, 5], [15, 4, 16], paint={"up": seams, "down": lambda put, w, h: [put(x, y, (154, 157, 163)) for x in range(1, w - 1) for y in range(1, h - 1)]})
+    b.box([1, 3.5, 5], [15, 4, 16], color, paint={"up": seams, "down": lambda put, w, h: [put(x, y, INSIDE) for x in range(2, w - 2) for y in range(2, h - 2)]})
     b.save()
-    # The item is the case with its lid on.
-    lid = [{**e, "faces": {k: {**f, "texture": "#lid"} for k, f in e["faces"].items()}} for e in b.elements]
-    shell = [e for e in a.elements if e["from"][1] == 0]
-    write(ASSETS / "models/item/dellslate_433d.json", {
-        "parent": "block/block", "textures": {"all": "atrf:block/dellslate_433d", "lid": "atrf:block/dellslate_433d_lid", "particle": "atrf:block/dellslate_433d"},
-        "display": {"gui": {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3},
-                    "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.4] * 3}},
-        "elements": shell + lid})
+
+
+def tower_case(name, color, front, lid_paint=None, side_paint=None):
+    """The same case standing on its side. The front is painted eight pixels wide and twenty-eight high."""
+    a = Atlas(name, 128, 2)
+
+    def box(p, q, *args, **kw):  # Given for a case that lies flat.
+        a.box([p[1] + 1, 15 - q[0], p[2]], [q[1] + 1, 15 - p[0], q[2]], *args, **kw)
+
+    def back(put, w, h):  # Seen from behind, x runs from the lid on the right to the left. Matches the sockets.
+        for y in (1, 3):
+            for x in range(1, w - 1): put(x, y, DARK)
+        for i in range(4):
+            for y in range(4): put(2, 5 + i * 6 + y, STEEL); put(3, 5 + i * 6 + y, STEEL if y in (0, 3) else BLUE)
+        for y in (0, 1): put(6, 24 + y, (79, 166, 106)); put(6, 20 + y, (138, 95, 192))
+
+    shade = tint(color, -31)
+    bottom = lambda put, w, h: [put(x, y, shade) for x in range(1, w - 1) for y in range(2, h - 2, 3)]
+    a.box([1, 0, 5], [4.5, 14, 5.5], color, paint={"north": front})
+    a.box([1, 0, 15.5], [4.5, 14, 16], color, paint={"south": back})
+    a.box([1, 0, 5.5], [4.5, 0.5, 15.5], color, paint={"down": bottom}, skip=("north", "south"))
+    a.box([1, 13.5, 5.5], [4.5, 14, 15.5], color, skip=("north", "south"))
+    a.box([1, 0.5, 5.5], [1.5, 13.5, 15.5], color, paint={"east": lambda put, w, h: [put(x, y, INSIDE) for x in range(w) for y in range(h)], **({"west": side_paint} if side_paint else {})}, skip=("north", "south", "up", "down"))
+    cables_inside(lambda p, q, *args, **kw: box(p, q, *args, skip=("west",)))
+    a.save_texture()
+    a.model(f"block/{name}_case")
+    lid(name, color, lid_paint)
+    live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [3, 0.5, 0], "scale": [0.72] * 3})
+
+
+def cases():
+    flat_case()
+    white, black, pink = (232, 230, 222), (38, 37, 40), (222, 150, 160)
+
+    def bay(put, x0, x1, y):  # Where the disc goes in
+        for x in range(x0, x1): put(x, y, tint(white, -45)); put(x, y + 1, BLACK); put(x, y + 2, DARK); put(x, y + 3, tint(white, -45))
+
+    def spots(places):
+        def paint(put, w, h):
+            for cx, cy, rx, ry in places:
+                for y in range(h):
+                    for x in range(w):
+                        if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((x * 5 + y * 3) % 7) / 40 < 1: put(x, y, black)
+        return paint
+
+    def blockway(put, w, h):
+        spots(((0, 9, 3, 3), (7, 20, 3, 4), (1, 27, 4, 2)))(put, w, h)
+        bay(put, 0, 7, 3)
+        for x in range(1, 6): put(x, 8, tint(white, -31))
+        for x in (2, 3, 4): put(x, 23, pink)
+        put(2, 22, black); put(4, 22, black)
+
+    big_spots = spots(((6, 5, 5, 4), (20, 14, 6, 5), (24, 2, 3, 3), (9, 19, 4, 2)))
+    tower_case("blockway_p5", white, blockway, big_spots, spots(((5, 6, 4, 4), (14, 18, 5, 6), (3, 24, 3, 2))))
+
+    grey, wood, dark_wood, latch = (148, 151, 150), (158, 112, 54), (112, 76, 34), (214, 218, 222)
+
+    def chestec(put, w, h):
+        for y in range(h):
+            for x in range(w):
+                if y < 1 or y > h - 2 or 9 <= y <= 10: put(x, y, dark_wood)
+                elif y > 10: put(x, y, wood if (y // 4) % 2 else tint(wood, -8))
+        bay(put, 0, 7, 3)
+        for x in (3, 4):
+            for y in (9, 10, 11): put(x, y, latch)
+
+    tower_case("chestec_pallet", grey, chestec, lambda put, w, h: [put(x, y, tint(grey, -22)) for x in range(5, w - 5) for y in (4, h - 7)])
+
+
+def boards():
+    """Drawn as large as they are, with the sockets where the slots are."""
+    def board(name, color, line, heatsink, badge, tall_socket):
+        a = Atlas(name, 128, 3)
+        shift = (8 - 5.9, 8 - 0.9, 8 - 10.6)
+        box = lambda p, q, *args, **kw: a.box([p[i] + shift[i] for i in range(3)], [q[i] + shift[i] for i in range(3)], *args, **kw)
+
+        def traces(put, w, h):
+            for y in range(h):
+                for x in range(w):
+                    if (x + y) % 9 == 0 and (x // 5 + y // 6) % 3 or x % 8 == 3 and (y // 7) % 2: put(x, y, line)
+            for x, y in ((1, 1), (w - 2, 1), (1, h - 2), (w - 2, h - 2)): put(x, y, GOLD)
+            for y, row in enumerate(badge):
+                for x, c in enumerate(row):
+                    if c != ".": put(w - 2 - len(row) + x, h - 13 + y, {"w": (236, 236, 236), "k": (24, 24, 26), "y": GOLD, "r": (204, 48, 42), "b": (60, 110, 200)}[c])
+
+        box([1.6, 0.5, 5.7], [10.2, 0.9, 15.5], color, paint={"up": traces})
+        socket = CREAM if not tall_socket else (206, 214, 222)
+        box([6, 0.9, 6], [9.6, 1.1, 9.6], socket, skip=("down",), paint={"up": lambda put, w, h: [put(x, y, tint(socket, -60)) for x in range(1, w - 1) for y in range(1, h - 1) if x % 2 and y % 2]})
+        for z in (6, 7.3, 8.6, 9.9): box([1.7, 0.9, z - 0.15], [5.7, 1.3, z + 0.65], CREAM if not tall_socket else (48, 48, 54), skip=("down",))
+        for x in (2.9, 5.4, 7.9): box([x - 0.15, 0.9, 11], [x + 0.55, 1.3, 14.6], BROWN if not tall_socket else (238, 236, 228), skip=("down",))
+        box([6.4, 0.9, 10.1], [7.9, 1.25, 10.8], heatsink, skip=("down",))
+        box([8.6, 0.9, 10.1], [9.6, 1.2, 10.8], CHIP, skip=("down",))
+        box([8.9, 0.9, 13.8], [9.9, 1.3, 14.8], STEEL, skip=("down",))
+        for z in (11.4, 12.2, 13): box([9.3, 0.9, z], [9.7, 1.3, z + 0.4], (52, 70, 130), skip=("down",))
+        a.save_texture()
+        a.model(f"item/{name}", display={**big(1.35), "gui": {"rotation": [45, 25, 0], "scale": [1.35] * 3}})
+
+    board("dellslate_d433", GREEN, (74, 158, 96), CHIP, ["bbb", "b.b", "bbb"], False)
+    board("blockway_b5", (196, 178, 128), (170, 150, 100), CHIP, ["wkw", "kkw", "wwk"], True)
+    board("gigablock_ga486", (34, 84, 170), (72, 124, 208), (212, 140, 40), ["yyy", "y..", "y.y", "yyy"], False)
+    board("minestar_ms5", (150, 34, 34), (190, 66, 58), (30, 30, 34), ["k..k", ".kk.", "kkkk", "k..k"], True)
+
+
+def disc():
+    a = Atlas("minestone_disc", 64, 4)
+
+    def top(put, w, h):
+        for y in range(h):
+            for x in range(w): put(x, y, (120, 200, 90) if (x * 3 + y) % 11 else (150, 220, 120))
+
+    rows = ((-1.8, 1.1), (-1.45, 1.45), (-0.9, 1.8), (0.9, 1.45), (1.45, 1.1), (1.8, 0))
+    shine = (206, 214, 226)
+
+    def rim(put, w, h):
+        for x in range(w):
+            for y in range(h): put(x, y, ((226, 214, 236), (206, 226, 236), (214, 236, 216))[(x + y) // 3 % 3])
+
+    for (z0, half), (z1, _) in zip(rows, rows[1:]):
+        a.box([8 - half, 7.92, 8 + z0], [8 + half, 8.08, 8 + z1], shine, paint={"up": rim, "down": rim})
+    a.box([7.1, 8.08, 7.1], [8.9, 8.1, 8.9], (120, 200, 90), paint={"up": top}, skip=("down",))
+    a.box([7.8, 8.1, 7.8], [8.2, 8.12, 8.2], (40, 42, 48), skip=("down",))
+    a.save_texture()
+    a.model("item/minestone_disc", display={**big(3.4), "gui": {"rotation": [60, 20, 0], "scale": [3.7] * 3}})
 
 
 def monitor():
@@ -216,13 +343,10 @@ def mouse():
     a.model("item/dellslate_mouse", (5.8, 7.4, 5.6), display={**big(3.6), "gui": {"rotation": [40, 25, 0], "scale": [4] * 3}})
 
 
-GREY, GREY_SHADE, KEY = (84, 87, 94), (62, 64, 71), (52, 54, 60)
-
-
-def laptop():
+def laptop(name, GREY, GREY_SHADE, KEY, NUB, LOGO):
     """Drawn shut and the right way up. The bottom is open where the parts go."""
     H = 2.8
-    a = Atlas("toshibamboo_425", 128, 2)
+    a = Atlas(f"{name}", 128, 2)
 
     def deck(put, w, h):  # Seen from the front, x runs right to left. Rows count from the front edge.
         for x in range(w):
@@ -230,9 +354,9 @@ def laptop():
                 if 1 < x < w - 2: put(x, y, (40, 42, 47))
         for y in range(8, 17):
             for x in range(2, w - 2):
-                if y % 2 == 0 or y == 8: put(x, y, KEY if (x + y // 2) % 2 else (66, 68, 75))
+                if y % 2 == 0 or y == 8: put(x, y, KEY if (x + y // 2) % 2 else tint(KEY, 14))
         for x in range(9, 19): put(x, 8, (74, 76, 84))
-        put(w // 2, 12, (208, 58, 46))
+        put(w // 2, 12, NUB)
         for x in range(10, 14): put(x, 5, (112, 116, 124)); put(x + 4, 5, (98, 102, 110))
         for x in range(9, 25, 1): put(x, 19, GREY_SHADE if x % 2 else GREY)
 
@@ -246,10 +370,13 @@ def laptop():
     def side(put, w, h):
         for x in range(5, 13, 2): put(x, 1, GREY_SHADE)
 
+    def drive(put, w, h):  # The slit for discs, in the right side
+        for x in range(7, 16): put(x, 0, GREY_SHADE); put(x, 1, BLACK); put(x, 2, GREY_SHADE)
+
     a.box([1, 1.6, 2], [15, 1.8, 12.6], GREY, paint={"up": deck})
     a.box([1, 0, 2], [15, 1.6, 2.6], GREY, paint={"north": front})
     a.box([1, 0, 12.2], [15, 1.6, 12.6], GREY, paint={"south": back})
-    a.box([1, 0, 2.6], [2, 1.6, 12.2], GREY, paint={"west": side}, skip=("north", "south"))
+    a.box([1, 0, 2.6], [2, 1.6, 12.2], GREY, paint={"west": drive}, skip=("north", "south"))
     a.box([14, 0, 2.6], [15, 1.6, 12.2], GREY, paint={"east": side}, skip=("north", "south"))
 
     def under(p, q, color, **kw):
@@ -273,14 +400,14 @@ def laptop():
     under([9.4, 1.3, 7.2], [9.9, 1.9, 11.4], CHIP)
     for x, z in ((2, 3), (7.4, 3)): under([x + 0.2, 2.8, z - 0.2], [x + 1, 2.9, z + 0.6], CHIP)
     a.save_texture()
-    a.model("block/toshibamboo_425_base")
+    a.model(f"block/{name}_base")
 
-    s = Atlas("toshibamboo_425_screen", 128, 2)
+    s = Atlas(f"{name}_screen", 128, 2)
 
     def cover(put, w, h):
         for x in range(w):
             put(x, 2, GREY_SHADE)
-        for i, x in enumerate(range(10, 18)): put(x, 9, (176, 180, 188) if i % 2 else (140, 144, 152))
+        for i, x in enumerate(range(10, 18)): put(x, 9, LOGO if i % 2 else tint(LOGO, -36))
 
     def glass(put, w, h):
         for y in range(h):
@@ -293,36 +420,26 @@ def laptop():
     s.box([1, 1.8, 3.2], [2.2, 2, 10.6], GREY, skip=("up", "north", "south"))
     s.box([13.8, 1.8, 3.2], [15, 2, 10.6], GREY, skip=("up", "north", "south"))
     s.save_texture()
-    s.model("block/toshibamboo_425_screen")
+    s.model(f"block/{name}_screen")
 
-    c = Atlas("toshibamboo_425_cover", 64, 2)
+    c = Atlas(f"{name}_cover", 64, 2)
 
     def ribs(put, w, h):
         for y in range(4, h - 1, 2):
             for x in range(4, w - 4): put(x, y, GREY_SHADE)
 
-    c.box([2.02, 2.5, 6.62], [13.98, 2.8, 12.18], (92, 95, 102), paint={"up": ribs, "down": lambda put, w, h: [put(x, y, (150, 154, 160)) for x in range(1, w - 1) for y in range(1, h - 1)]})
+    c.box([2.02, 2.5, 6.62], [13.98, 2.8, 12.18], tint(GREY, 8), paint={"up": ribs, "down": lambda put, w, h: [put(x, y, (150, 154, 160)) for x in range(1, w - 1) for y in range(1, h - 1)]})
     c.save_texture()
-    c.model("block/toshibamboo_425_cover")
+    c.model(f"block/{name}_cover")
 
-    # As an item it stands open. The screen is turned a quarter around its hinge.
-    up = []
-    for e in s.elements:
-        (x0, y0, z0), (x1, y1, z1) = e["from"], e["to"]
-        f = dict(e["faces"])
-        turned = {new: {**f[old], "texture": "#screen"} for old, new in (("down", "north"), ("up", "south"), ("north", "up"), ("south", "down"), ("east", "east"), ("west", "west")) if old in f}
-        up.append({"from": [x0, round(1.8 + 12.4 - z1, 3), round(12.4 + y0 - 1.8, 3)], "to": [x1, round(1.8 + 12.4 - z0, 3), round(12.4 + y1 - 1.8, 3)], "faces": turned})
-    tex = {"all": "atrf:block/toshibamboo_425", "screen": "atrf:block/toshibamboo_425_screen", "particle": "atrf:block/toshibamboo_425"}
-    write(ASSETS / "models/item/toshibamboo_425.json", {"parent": "block/block", "textures": tex, "elements": a.elements + up, "display": {
-        "gui": {"rotation": [25, 35, 0], "translation": [0, 0.5, 0], "scale": [0.72] * 3},
-        "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.4] * 3}}})
-    write(ASSETS / "models/block/toshibamboo_425.json", {"textures": {"particle": tex["all"]}})
-    write(ASSETS / "blockstates/toshibamboo_425.json", {"variants": {"": {"model": "atrf:block/toshibamboo_425"}}})
+    live_item(name, f"atrf:block/{name}", {"rotation": [25, 35, 0], "translation": [0, 0.5, 0], "scale": [0.72] * 3})
+    write(ASSETS / f"models/block/{name}.json", {"textures": {"particle": f"atrf:block/{name}"}})
+    write(ASSETS / f"blockstates/{name}.json", {"variants": {"": {"model": f"atrf:block/{name}"}}})
 
 
 def desk():
     parts = []
-    for model, when in (("dellslate_433d_case", {"case": "true"}),
+    for model, when in (*((f"{c}_case", {"case": "true", "chassis": c}) for c in ("dellslate_433d", "blockway_p5", "chestec_pallet")),
                         ("dellslate_keyboard", {"keyboard": "true"}), ("dellslate_mouse", {"mouse": "true"})):
         for f, y in FACINGS:
             parts.append({"when": {"facing": f, **when}, "apply": {"model": f"atrf:block/{model}", **({"y": y} if y else {})}})
@@ -363,6 +480,10 @@ def parts():
     part("inblock_i486dx2_66", (3.2, 1.6, 3.2), 3.6, cpu((60, 120, 200), 4))
     part("ocs_shard_dx4_100", (3.2, 1.6, 3.2), 3.6, cpu((59, 42, 84), 6))
 
+    part("inblock_pentablock_75", (3.2, 1.6, 3.2), 3.6, cpu((150, 134, 96), 5))
+    part("inblock_pentablock_133", (3.2, 1.6, 3.2), 3.6, cpu((60, 120, 200), 7))
+    part("ocs_obelisk_100", (3.2, 1.6, 3.2), 3.6, cpu((38, 28, 60), 5))
+
     def ram(color, chips):
         def draw(box):
             box([0, 0.2, 0.12], [3.8, 1.8, 0.32], color)
@@ -398,14 +519,19 @@ def parts():
     part("ocs_flint_mga", (0.4, 2.5, 4.5), 3, card((150, 118, 60), [(0.5, 1.4, 0.6), (1.4, 1.4, 0.6), (2.3, 1.4, 0.6), (0.9, 0.5, 0.6)], (90, 92, 100)))
     part("ocs_basalt_vga", (0.4, 2.5, 4.5), 3, card((78, 54, 120), [(0.6, 0.7, 1.2), (2.3, 1.5, 0.5), (3.1, 1.5, 0.5), (2.3, 0.7, 0.5), (3.1, 0.7, 0.5)], BLUE))
 
-    def supply(box):
+    part("mvidibloc_prism_2m", (0.4, 2.5, 4.5), 3, card((40, 120, 60), [(0.5, 0.6, 1.4), (2.2, 1.5, 0.6), (3, 1.5, 0.6), (2.2, 0.6, 0.6), (3, 0.6, 0.6)], (90, 92, 100)))
+
+    def supply(box, body=(164, 167, 173), sticker=(240, 226, 150)):
         def fan(put, w, h):
             for y in range(1, h - 1):
                 for x in range(3, w - 3):
                     if (x - w / 2) ** 2 + (y - h / 2) ** 2 < 22: put(x, y, DARK if (x + y) % 2 else CHIP)
-        box([0, 0, 0], [3.9, 2.9, 4.4], (164, 167, 173), paint={"up": label((240, 226, 150)), "north": fan, "south": fan})
+        box([0, 0, 0], [3.9, 2.9, 4.4], body, paint={"up": label(sticker), "north": fan, "south": fan})
 
     part("dellslate_145w", (3.9, 2.9, 4.4), 2.6, supply)
+    part("blockway_200w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (222, 220, 212), (60, 60, 64)))
+    part("redsonic_150w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (122, 30, 30), (232, 226, 214)))
+    part("enerminer_250w", (3.9, 2.9, 4.4), 2.6, lambda box: supply(box, (56, 58, 64), (226, 178, 56)))
 
     # The small parts of laptops
     def slim(color, chips):
@@ -428,11 +554,12 @@ def parts():
     part("seagravel_pebble_40", (3.2, 0.9, 4.4), 3, small_disk((206, 204, 196)))
     part("western_diggital_burrow_120", (3.2, 0.9, 4.4), 3, small_disk((90, 160, 210)))
 
-    def battery(box):
-        box([0, 0, 0], [5.8, 1.4, 3.4], (58, 60, 67), paint={"up": label((188, 62, 48), (236, 226, 206))})
+    def battery(box, body=(58, 60, 67), sticker=(188, 62, 48)):
+        box([0, 0, 0], [5.8, 1.4, 3.4], body, paint={"up": label(sticker, (236, 226, 206))})
         for i in range(3): box([1.6 + i, 0.3, 3.4], [2.1 + i, 0.8, 3.42], GOLD)
 
     part("toshibamboo_pa24", (5.8, 1.4, 3.4), 2.4, battery)
+    part("compick_cell_60", (5.8, 1.4, 3.4), 2.4, lambda box: battery(box, (32, 40, 48), (46, 140, 134)))
 
 
 def port():
@@ -521,7 +648,7 @@ def data():
              "O": "#c:ingots/gold", "C": "#c:ingots/copper", "S": "#c:strings", "P": "#minecraft:planks", "B": "minecraft:stone_button",
              "T": "minecraft:stone", "D": "#c:gems/diamond", "L": "#c:gems/lapis", "M": "minecraft:comparator", "Y": "#c:dyes/green",
              "K": "minecraft:obsidian", "E": "#c:dyes/red", "U": "#c:dyes/blue", "W": "#c:dyes/white", "V": "minecraft:basalt",
-             "F": "minecraft:flint", "A": "minecraft:amethyst_shard", "X": "minecraft:gravel", "H": "#c:rods/wooden", "Z": "minecraft:redstone_torch"}
+             "F": "minecraft:flint", "A": "minecraft:amethyst_shard", "X": "minecraft:gravel", "H": "#c:rods/wooden", "Z": "minecraft:redstone_torch", "J": "#c:chests/wooden"}
 
     def shaped(name, count, *pattern):
         used = sorted(set("".join(pattern)) - {" "})
@@ -551,13 +678,29 @@ def data():
     shaped("ocs_flint_mga", 1, "IFQ", "IYR", " O ")
     shaped("ocs_basalt_vga", 1, "IVQ", "ILR", " O ")
     shaped("dellslate_145w", 1, "ICI", "CRC", "ICI")
+    shaped("blockway_p5", 1, "IQI", "KMW", "IRI")
+    shaped("chestec_pallet", 1, "III", "I J", "PPP")
+    shaped("inblock_pentablock_75", 1, "OQO", "QMQ", "OQO")
+    shaped("inblock_pentablock_133", 1, "ODO", "QMQ", "ODO")
+    shaped("ocs_obelisk_100", 1, "OKO", "AMA", "OKO")
+    shaped("mvidibloc_prism_2m", 1, "IAQ", "IYD", " O ")
+    shaped("blockway_200w", 1, "ICI", "CMC", "ICI")
+    shaped("redsonic_150w", 1, "ICI", "ERE", "ICI")
+    shaped("enerminer_250w", 1, "IOI", "CMC", "IOI")
+    shaped("dellslate_d433", 1, "NQN", "CYC", "RMR")
+    shaped("blockway_b5", 1, "NQN", "CWC", "RMR")
+    shaped("gigablock_ga486", 1, "NQN", "CUC", "RMR")
+    shaped("minestar_ms5", 1, "NQN", "CEC", "RMR")
+    shaped("minestone_disc", 1, " G ", "GYG", " G ")
+    shaped("compick_prismario", 1, "IGI", "RMR", "ILI")
+    shaped("compick_cell_60", 1, "ICI", "RUR", "III")
     shaped("toshibamboo_425", 1, "IGI", "RMR", "IBI")
     shaped("kingstone_slim_16", 1, "QE", "OO")
     shaped("minecron_slim_32", 1, "QU", "OO")
     shaped("seagravel_pebble_40", 1, "II", "XR", "II")
     shaped("western_diggital_burrow_120", 1, "II", "LR", "II")
     shaped("toshibamboo_pa24", 1, "ICI", "RRR", "III")
-    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:serial_port"]})
+    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:compick_prismario", "atrf:serial_port"]})
 
 
 def font(bdf):
@@ -576,5 +719,8 @@ def font(bdf):
     print("font:", len(out) // 18, "characters")
 
 
-case(); monitor(); keyboard(); mouse(); laptop(); desk(); parts(); port(); flat(); data()
+cases(); boards(); disc(); monitor(); keyboard(); mouse()
+laptop("toshibamboo_425", (84, 87, 94), (62, 64, 71), (52, 54, 60), (208, 58, 46), (176, 180, 188))
+laptop("compick_prismario", (44, 48, 54), (30, 33, 38), (70, 74, 80), (46, 160, 150), (214, 60, 50))
+desk(); parts(); port(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])

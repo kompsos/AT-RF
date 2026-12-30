@@ -32,8 +32,8 @@ public final class LaptopItem extends BlockItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         final ItemContainerContents inside = stack.get(DataComponents.CONTAINER);
-        final Stream<ItemStack> parts = inside == null ? LaptopBlockEntity.factoryParts().stream() : inside.stream();
-        lines.add(Component.literal(Part.INBLOCK_I486SL_25.label()).withStyle(ChatFormatting.GRAY));
+        final Stream<ItemStack> parts = inside == null ? ((LaptopBlock) getBlock()).kind.factoryParts().stream() : inside.stream();
+        lines.add(Component.literal(((LaptopBlock) getBlock()).kind.model.cpu().label()).withStyle(ChatFormatting.GRAY));
         parts.filter(part -> PartItem.of(part) != null).forEach(part -> {
             final String label = PartItem.of(part).label();
             lines.add(Component.literal(PartItem.of(part).kind == Part.Kind.BATTERY ? label + ", " + PartItem.percent(part) + " %" : label).withStyle(ChatFormatting.GRAY));

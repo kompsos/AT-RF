@@ -37,7 +37,7 @@ public final class MinestoneBuilder {
         final byte[] disk = new byte[DISK_MB * 1024 * 1024];
         final StringBuilder log = new StringBuilder();
         final ByteQueue keyboard = new ByteQueue();
-        try (Board board = new Board(firmware, 8192, 100_000_000, 64, files, 0,
+        try (Board board = new Board(firmware, 8192, 100_000_000, 64, files, 0, "",
                 ByteBufferBlockDevice.createFromStream(Buildroot.getRootFilesystem(), false),
                 ByteBufferBlockDevice.wrap(ByteBuffer.wrap(disk), false))) {
             await(board, keyboard, log, "login:");

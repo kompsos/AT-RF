@@ -1,0 +1,93 @@
+#!/bin/sh
+# The installer. Runs instead of a login when the computer starts from the install disc.
+. /usr/lib/atrf/disks
+stty rows 25 cols 80 2>/dev/null
+trap '' INT QUIT TSTP
+B=$(printf '\033[1m'); N=$(printf '\033[0m'); BAR=$(printf '\033[1;37;44m'); RED=$(printf '\033[1;31m'); GREEN=$(printf '\033[1;32m')
+
+page() { # page TITLE
+	printf '\033[2J\033[H%s%-80s%s\n' "$BAR" " Microbloc Minestone setup" "$N"
+	printf '\n  %s%s%s\n\n' "$B" "$1" "$N"
+}
+ask() { printf '\n  %s%s%s ' "$GREEN" "$1" "$N"; read -r answer || answer=; }
+progress() {
+	p=$(($1 * 100 / $2)); [ $p -gt 100 ] && p=100
+	full=$((p / 2)); bar=$(printf '%*s' $full '' | tr ' ' '#')
+	printf '\r  [%-50s] %3d%%' "$bar" $p
+}
+stop() { page "Setup could not go on"; echo "  $1"; ask "Press Enter to switch off."; poweroff; sleep 60; }
+
+page "Welcome"
+echo "  This puts Microbloc Minestone on a hard disk of this computer:"
+echo "  $(cat $HARDWARE/computer)"
+echo
+echo "  You choose what kind of installation it becomes, and give the computer a name."
+ask "Press Enter to begin, or type s for a command line."
+[ "$answer" = s ] && { clear; echo "Type exit to go back to setup."; exec /bin/login -f root; }
+
+set -- $(hard_disks)
+[ $# -gt 0 ] || stop "There is no hard disk in this computer. Switch off and put one in."
+while :; do
+	page "1 of 3   Which disk?"
+	for d in "$@"; do printf '  %s%s%s  %-34s %s\n' "$B" $(number_of $d) "$N" "$(name_of $d)" "$(holds $d)"; done
+	echo; echo "  Everything on the disk you choose is erased."
+	[ $# = 1 ] && ask "Press Enter to use this disk." || ask "Number of the disk:"
+	[ $# = 1 ] && { disk=$1; break; }
+	disk=$(device_of "$answer")
+	[ -n "$disk" ] && echo "$*" | grep -qw "$disk" && break
+done
+
+while :; do
+	page "2 of 3   What kind of installation?"
+	echo "  ${B}1${N}  Minimal       A command line, an editor and drivers. For controlling"
+	echo "                   one door, farm or machine."
+	echo
+	echo "  ${B}2${N}  Workstation   Also scheduled jobs and remote login. For someone who"
+	echo "                   sits at the screen."
+	echo
+	echo "  ${B}3${N}  Server        The same programs as a workstation, with the shared"
+	echo "                   services already running."
+	echo
+	echo "  You can change this later with the command: system type"
+	ask "Number:"
+	case "$answer" in 1) type=minimal; break ;; 2) type=workstation; break ;; 3) type=server; break ;; esac
+done
+
+wrong=
+while :; do
+	page "3 of 3   What is this computer called?"
+	echo "  Use small letters, numbers and -. Other computers will see this name."
+	[ -n "$wrong" ] && echo && echo "  ${RED}That name does not work.${N}"
+	ask "Name [minestone]:"
+	name=${answer:-minestone}; wrong=yes
+	case "$name" in -*|*-|*[!a-z0-9-]*) continue ;; esac
+	[ ${#name} -le 20 ] && break
+done
+
+page "Ready to install"
+echo "  Disk   $(name_of $disk)"
+echo "  Type   $type"
+echo "  Name   $name"
+echo; echo "  ${RED}Everything on this disk will be erased.${N}"
+ask "Type yes to install:"
+[ "$answer" = yes ] || exit 0
+
+page "Installing"
+echo "  Copying the system to $(name_of $disk)."; echo
+progress 0 1
+copy_system $disk || stop "Copying to $(name_of $disk) did not finish. Is the disk big enough?"
+progress 1 1
+echo; echo; echo "  Setting up the $type installation."
+to=/tmp/to
+echo "$name" > $to/etc/hostname
+mount -t proc proc $to/proc; mount --bind /dev $to/dev
+chroot $to /usr/bin/system type $type > /dev/null 2>&1
+umount $to/dev; umount $to/proc
+finish_copy $disk
+
+page "Finished"
+echo "  Microbloc Minestone is on $(name_of $disk)."
+echo "  You can take the disc out now."
+ask "Press Enter to restart."
+reboot
+sleep 60

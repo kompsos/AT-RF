@@ -1,0 +1,7 @@
+#!/bin/sh
+# Runs scheduled jobs. Write yours with: crontab -e
+case "$1" in
+start) mkdir -p /var/spool/cron/crontabs; crond ;;
+stop) killall crond 2>/dev/null ;;
+esac
+exit 0

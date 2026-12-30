@@ -25,7 +25,7 @@ final class Board implements Closeable {
     private final VirtIOBlockDevice[] disks;
     private final byte[] firmware;
 
-    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, int bootDisk, BlockDevice... media) throws IOException {
+    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, int bootDisk, String arguments, BlockDevice... media) throws IOException {
         Sedna.initialize();
         this.firmware = firmware;
         memory = Memory.create(ramMb * 1024 * 1024);
@@ -49,7 +49,7 @@ final class Board implements Closeable {
         }
         board.addDevice(shared);
 
-        board.setBootArguments("root=/dev/vd" + (char) ('a' + bootDisk) + " rw");
+        board.setBootArguments("root=/dev/vd" + (char) ('a' + bootDisk) + " rw" + arguments);
         board.setStandardOutputDevice(console);
         board.setFirmwareSize(firmwareRegion);
         board.reset();
@@ -65,14 +65,18 @@ final class Board implements Closeable {
     /** Runs the processor for a number of cycles. Returns false once the machine has switched itself off. */
     boolean run(int cycles, IntConsumer output, ByteQueue input) throws IOException {
         while (cycles > 0) {
-            if (board.isRestarting()) start();
-            if (!board.isRunning()) return false;
+            if (board.isRestarting() || !board.isRunning()) return false;
             board.step(STEP);
             cycles -= STEP;
             for (int b; (b = console.read()) >= 0; ) output.accept(b);
             while (!input.isEmpty() && console.canPutByte()) console.putByte(input.take());
         }
         return true;
+    }
+
+    /** Linux asked for a restart, so the computer goes through its BIOS again. */
+    boolean wantsRestart() {
+        return board.isRestarting();
     }
 
     boolean requestPowerOff() {

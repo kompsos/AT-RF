@@ -80,41 +80,115 @@ class MachineTest {
         final MachineSpec.Model model = factory.model();
         ports.keyboard = true;
 
-        machine = new Machine(new MachineSpec(model, null, factory.ram(), factory.disks(), factory.video()), ports);
+        machine = new Machine(new MachineSpec(model, factory.chassis(), factory.power(), null, factory.ram(), factory.disks(), factory.video()), ports);
         machine.switchOn();
         ticks(40);
         assertTrue(machine.isOn() && machine.terminal().text().isBlank(), "nothing happens without a processor");
         cut();
 
-        machine.fit(new MachineSpec(model, factory.cpu(), List.of(), factory.disks(), factory.video()));
+        machine.fit(new MachineSpec(model, factory.chassis(), factory.power(), factory.cpu(), List.of(), factory.disks(), factory.video()));
         machine.switchOn();
         ticks(40);
         assertTrue(machine.terminal().text().isBlank() && machine.terminal().takeBells() > 0, "it only beeps without memory");
         cut();
 
-        machine.fit(new MachineSpec(model, factory.cpu(), factory.ram(), List.of(blank), factory.video()));
+        machine.fit(new MachineSpec(model, factory.chassis(), factory.power(), factory.cpu(), factory.ram(), List.of(blank), factory.video()));
         machine.switchOn();
         await(() -> machine.terminal().text().contains("No system found"), "blank disk");
         cut();
 
         // The smallest amount of memory, the fastest processor and both disks.
-        machine.fit(new MachineSpec(model, Part.OCS_SHARD_DX4_100, List.of(Part.KINGSTONE_16), List.of(blank, system), Part.OCS_FLINT_MGA));
+        machine.fit(new MachineSpec(model, factory.chassis(), factory.power(), Part.OCS_SHARD_DX4_100, List.of(Part.KINGSTONE_16), List.of(blank, system), Part.OCS_FLINT_MGA));
         machine.switchOn();
         await(() -> machine.terminal().text().contains("minestone:~#"), "start from the second disk with 16 MB");
         run("hardware", "Shard DX4 100 MHz");
         run("free -m", "Mem:");
         run("disk list", "Cavern 80 MB  blank");
-        run("disk format --yes && echo hello > /disk2/note && cat /disk2/note", "hello");
+        run("disk format --yes && echo hello > /disk1/note && cat /disk1/note", "hello");
         run("echo mine > /root/mine; disk install --yes", "can now start this computer");
         type("poweroff");
         await(() -> !machine.isOn(), "poweroff");
 
-        machine.fit(new MachineSpec(model, Part.INBLOCK_I486DX2_66, List.of(Part.MINECRON_64, Part.MINECRON_64, Part.MINECRON_64), List.of(blank), Part.OCS_BASALT_VGA));
+        machine.fit(new MachineSpec(model, factory.chassis(), factory.power(), Part.INBLOCK_I486DX2_66, List.of(Part.MINECRON_64, Part.MINECRON_64, Part.MINECRON_64), List.of(blank), Part.OCS_BASALT_VGA));
         machine.switchOn();
         await(() -> machine.terminal().text().contains("minestone:~#"), "start from the new disk");
         run("cat /root/mine; df -m / | tail -1", "mine");
         run("grep MemTotal /proc/meminfo; cat /mnt/atrf/hardware/memory", "128 MB: 3 x Minecron");
         machine.close().get();
+    }
+
+    /** Builds a computer from parts and installs the system from the disc, as a player would. */
+    @Test
+    void installsFromTheDisc() throws Exception {
+        final MachineSpec.Disk blank = new MachineSpec.Disk(Part.WESTERN_DIGGITAL_CAVERN_80, dir.resolve("new.img"), false);
+        final MachineSpec.Chassis chestec = new MachineSpec.Chassis("Chestec", "Pallet 300", false);
+        final Path disc = dir.resolve(Machine.discFile());
+        ports.keyboard = true;
+
+        machine = new Machine(new MachineSpec(MachineSpec.Model.MINESTAR_MS5, chestec, Part.DELLSLATE_145W, Part.INBLOCK_PENTABLOCK_133,
+                List.of(Part.KINGSTONE_16), List.of(blank), Part.MVIDIBLOC_PRISM_2M), ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("No system found"), "a blank disk");
+        assertTrue(machine.terminal().text().contains("AmberBIOS 4.51") && machine.terminal().text().contains("Pentablock 133 MHz"));
+        machine.setDisc(disc); // Also works while the message is on the screen.
+        install("server", "3", "vault");
+        await(() -> machine.terminal().text().contains("vault:~#"), "the new system");
+        run("system", "type  server");
+        run("service list", "dropbear  starts with the computer");
+        run("ps | grep -c [c]rond", "1");
+        run("hardware", "Custom computer, Chestec Pallet 300");
+        run("system type minimal > /dev/null; package list", "jobs      Runs commands at set times         on the install disc");
+        run("ls /usr/sbin/dropbear", "No such file");
+        run("package add login && ls -l /usr/sbin/dropbear", "Added login.");
+        machine.setDisc(null);
+        run("package add jobs", "put the install disc in the drive first");
+
+        // With a disc in the drive, the BIOS asks first.
+        machine.setDisc(disc);
+        type("reboot");
+        await(() -> machine.terminal().text().contains("Press Enter to start from the disc"), "the question");
+        await(() -> machine.terminal().text().contains("vault:~#"), "the hard disk when no key is pressed");
+        type("poweroff");
+        await(() -> !machine.isOn(), "poweroff");
+
+        final MachineSpec good = MachineSpec.factory(dir.resolve("unused.img"));
+        machine.setDisc(null);
+        machine.fit(new MachineSpec(good.model(), chestec, good.power(), good.cpu(), good.ram(), List.of(blank), good.video()));
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("This Dellslate board needs a Dellslate case."), "the wrong case");
+        cut();
+        machine.fit(new MachineSpec(good.model(), good.chassis(), Part.ENERMINER_250W, good.cpu(), good.ram(), List.of(blank), good.video()));
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("needs a Dellslate power supply"), "the wrong power supply");
+        cut();
+        machine.fit(new MachineSpec(MachineSpec.Model.MINESTAR_MS5, chestec, Part.REDSONIC_150W, Part.INBLOCK_PENTABLOCK_133,
+                java.util.Collections.nCopies(4, Part.MINECRON_64), List.of(blank, blank), Part.MVIDIBLOC_PRISM_2M));
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("The parts need"), "a weak power supply");
+        machine.close().get();
+    }
+
+    private void install(String type, String number, String name) throws Exception {
+        await(() -> machine.terminal().text().contains("Press Enter to begin"), "setup");
+        type("");
+        await(() -> machine.terminal().text().contains("Press Enter to use this disk"), "disks");
+        type("");
+        await(() -> machine.terminal().text().contains("What kind of installation"), "types");
+        type(number);
+        await(() -> machine.terminal().text().contains("Name [minestone]"), "name");
+        type("Bad Name");
+        await(() -> machine.terminal().text().contains("That name does not work"), "a bad name");
+        type(name);
+        await(() -> machine.terminal().text().contains("Type yes to install"), "summary");
+        assertTrue(machine.terminal().text().contains(type) && machine.discInUse());
+        final long start = System.nanoTime();
+        type("yes");
+        await(() -> machine.terminal().text().contains("100%"), "the copy");
+        System.out.println(machine.terminal().text());
+        await(() -> machine.terminal().text().contains("Press Enter to restart"), "the end of setup");
+        System.out.printf("Installing took %.0f s%n", (System.nanoTime() - start) / 1e9);
+        type("");
+        await(() -> machine.terminal().text().contains("AmberBIOS"), "the restart");
     }
 
     @Test
@@ -161,7 +235,7 @@ class MachineTest {
     }
 
     private void await(BooleanSupplier condition, String what) throws Exception {
-        for (int i = 0; i < 4000; i++) {
+        for (int i = 0; i < 1600; i++) {
             if (condition.getAsBoolean()) return;
             if (i > 20 && machine.power() == Machine.Power.OFF) break;
             machine.tick();

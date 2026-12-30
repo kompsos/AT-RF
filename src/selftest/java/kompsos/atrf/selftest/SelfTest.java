@@ -2,11 +2,13 @@ package kompsos.atrf.selftest;
 
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.CableItem;
+import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.LaptopBlockEntity;
+import kompsos.atrf.block.LaptopKind;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.Slot;
@@ -91,6 +93,10 @@ public final class SelfTest {
         if ("laptop".equals(System.getenv("ATRF_ONLY"))) { // To try just this part while working on it.
             aimedMonitors();
             laptop();
+            return;
+        }
+        if ("custom".equals(System.getenv("ATRF_ONLY"))) {
+            custom();
             return;
         }
         if ("old".equals(System.getenv("ATRF_ONLY"))) { // A world of an older version, copied into run-selftest/saves.
@@ -214,6 +220,7 @@ public final class SelfTest {
 
         separatePieces();
         workshop();
+        custom();
         aimedMonitors();
         laptop();
         step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
@@ -277,7 +284,7 @@ public final class SelfTest {
                 () -> GAME.level.getBlockEntity(TestBench.SPREAD_MONITOR) instanceof DeskBlockEntity monitor && monitor.lit, 60);
         step("prompt on the separate monitor", () -> {}, () -> text().contains("minestone:~#"), 1400);
         picture("21-separate-on");
-        view(3.2, -59, 0.6, -140, 25);
+        view(3.2, -57.9, 0.6, -140, 35);
         picture("22-separate-cables");
         view(6.6, -58, -5.6, 40, 30);
         picture("22b-separate-back");
@@ -298,10 +305,10 @@ public final class SelfTest {
         step("the lid stays shut with its screws in", () -> use(TestBench.WORKSHOP, CASE_TOP), null, 5);
         step("shut", () -> {}, () -> !computer().lidOpen() && GAME.screen == null, 5);
         hold(new ItemStack(AtRf.SCREWDRIVER.get()));
-        step("loosen the left screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[0]), () -> computer().screwOut(0), 40);
+        step("loosen the left screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> computer().screwOut(0), 40);
         pause(4);
         picture("30-screwdriver");
-        step("loosen the right screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[1]), () -> computer().screwsOut(), 40);
+        step("loosen the right screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(1)), () -> computer().screwsOut(), 40);
         pause(16);
         emptyHand();
         step("open the lid", () -> use(TestBench.WORKSHOP, CASE_TOP), () -> computer().lidOpen() && computer().getBlockState().getValue(DeskBlock.OPEN), 40);
@@ -336,8 +343,8 @@ public final class SelfTest {
         emptyHand();
         step("close the lid", () -> use(TestBench.WORKSHOP, new Vec3(8, 10, 15.6)), () -> !computer().lidOpen() && !computer().getBlockState().getValue(DeskBlock.OPEN), 60);
         hold(new ItemStack(AtRf.SCREWDRIVER.get()));
-        step("tighten the left screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[0]), () -> !computer().screwOut(0), 40);
-        step("tighten the right screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[1]), () -> !computer().screwOut(1), 40);
+        step("tighten the left screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> !computer().screwOut(0), 40);
+        step("tighten the right screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(1)), () -> !computer().screwOut(1), 40);
 
         for (Piece piece : List.of(Piece.MONITOR, Piece.KEYBOARD, Piece.MOUSE)) {
             step("add a " + piece.property.getName() + " to the same space", () -> {
@@ -368,6 +375,152 @@ public final class SelfTest {
         view(0.5, -60, -2.2, 0, 12);
     }
 
+    /** Builds a computer from an empty case, installs the system from the disc, and looks at the other new computers. */
+    private static void custom() {
+        final BlockPos at = TestBench.CUSTOM, screen = at.south(), blockway = new BlockPos(2, -60, -2), compick = new BlockPos(-2, -60, -2);
+        final Vec3 drive = Chassis.CHESTEC_PALLET.disc.getCenter().with(Direction.Axis.Z, 5), button = Chassis.CHESTEC_PALLET.button.getCenter().with(Direction.Axis.Z, 5);
+        step("go to the empty case", () -> subject = at, null, 1);
+        view(-3.6, -59.9, 2.6, 144, 38);
+        picture("80-empty-case");
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("loosen the first screw of the tower", () -> flat(at, Chassis.screwInCase(0)), () -> computer().screwOut(0), 40);
+        step("loosen the second screw of the tower", () -> flat(at, Chassis.screwInCase(1)), () -> computer().screwsOut(), 40);
+        pause(12);
+        emptyHand();
+        step("open the side of the tower", () -> flat(at, new Vec3(8, 4, 10)), () -> computer().lidOpen() && is(at, DeskBlock.OPEN), 40);
+        pause(14);
+        picture("81-empty-open");
+        hold(AtRf.stack(Part.KINGSTONE_32));
+        step("memory without a board", () -> flat(at, top(Slot.RAM1)), null, 6);
+        step("is refused", () -> {}, () -> computer().part(Slot.RAM1).isEmpty(), 2);
+        build(at, Part.MINESTAR_MS5, Slot.BOARD);
+        hold(AtRf.stack(Part.INBLOCK_I486DX_33));
+        step("a processor for another socket", () -> flat(at, top(Slot.CPU)), null, 6);
+        step("is refused too", () -> {}, () -> computer().part(Slot.CPU).isEmpty(), 2);
+        pause(10);
+        picture("82-board");
+        build(at, Part.INBLOCK_PENTABLOCK_133, Slot.CPU);
+        build(at, Part.KINGSTONE_32, Slot.RAM1);
+        build(at, Part.MVIDIBLOC_PRISM_2M, Slot.CARD1);
+        build(at, Part.REDSONIC_150W, Slot.POWER);
+        build(at, Part.WESTERN_DIGGITAL_CAVERN_80, Slot.DISK1);
+        pause(14);
+        picture("83-built");
+        emptyHand();
+        step("the board stays while parts are on it", () -> flat(at, new Vec3(9.9, 1.2, 11)), null, 6);
+        step("still there", () -> {}, () -> !computer().part(Slot.BOARD).isEmpty(), 2);
+        step("close the side", () -> flat(at, new Vec3(8, 10, 15.6)), () -> !computer().lidOpen(), 40);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("tighten one screw", () -> flat(at, Chassis.screwInCase(0)), () -> !computer().screwOut(0), 40);
+        step("tighten the other", () -> flat(at, Chassis.screwInCase(1)), () -> !computer().screwOut(1), 40);
+
+        hold(new ItemStack(AtRf.MONITOR_ITEM.get()));
+        step("a monitor doesn't fit beside a tower", () -> use(at, new Vec3(3, 14, 10)), null, 6);
+        step("so it went to another space or nowhere", () -> {}, () -> !computer().has(Piece.MONITOR), 2);
+        step("make room", () -> server(level -> {
+            for (BlockPos near : List.of(at.above(), at.north(), at.south())) if (level.getBlockState(near).is(AtRf.DESK)) level.setBlock(near, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        }), () -> GAME.level.getBlockState(at.above()).isAir() && GAME.level.getBlockState(at.north()).isAir() && GAME.level.getBlockState(screen).isAir(), 60);
+        place("the monitor", new ItemStack(AtRf.MONITOR_ITEM.get()), screen);
+        hold(new ItemStack(AtRf.KEYBOARD_ITEM.get()));
+        step("a keyboard does fit", () -> use(at, new Vec3(3, 14, 10)), () -> computer().has(Piece.KEYBOARD), 40);
+        plug("monitor of the tower", AtRf.DISPLAY_CABLE.get(), screen, new Vec3(8, 6, 8), at, new Vec3(3, 3, 5), () -> screen.equals(computer().cable(ComputerBlockEntity.DISPLAY)));
+        plug("keyboard of the tower", AtRf.PERIPHERAL_CABLE.get(), at, KEYBOARD, at, new Vec3(3, 3, 5), () -> at.equals(computer().cable(ComputerBlockEntity.KEYBOARD)));
+        emptyHand();
+        step("start it without a system", () -> use(at, button), () -> text().contains("No system found") && text().contains("Pentablock 133"), 400);
+        picture("84-no-system");
+        hold(AtRf.stack(Part.MINESTONE_DISC));
+        step("put the disc in", () -> use(at, drive), () -> !computer().part(Slot.DISC).isEmpty(), 40);
+        picture("85-disc-moving");
+        emptyHand();
+        step("setup starts", () -> {}, () -> text().contains("Press Enter to begin"), 1600);
+        step("the disc is in use", () -> use(at, drive), null, 6);
+        step("so it stays", () -> {}, () -> !computer().part(Slot.DISC).isEmpty(), 2);
+        sneak(true);
+        step("look closer", () -> use(at, KEYBOARD), () -> GAME.screen instanceof ComputerScreen, 40);
+        picture("86-setup");
+        answer("", "Press Enter to use this disk");
+        answer("", "What kind of installation");
+        picture("87-types");
+        answer("2", "Name [minestone]");
+        answer("tower", "Type yes to install");
+        picture("88-summary");
+        answer("yes", "Press Enter to restart");
+        picture("89-finished");
+        step("restart", () -> type("\r"), () -> text().contains("AmberBIOS"), 200);
+        step("the new system starts", () -> {}, () -> text().contains("tower:~#"), 1600);
+        command("clear; system; package list; hardware");
+        picture("89b-installed");
+        leave();
+        sneak(false);
+        step("eject the disc", () -> use(at, drive), () -> computer().part(Slot.DISC).isEmpty() && GAME.player.getMainHandItem().is(item(Part.MINESTONE_DISC)), 40);
+        view(-2.6, -59.4, 2.6, 115, 25);
+        picture("89c-tower-on");
+        view(-6.8, -58.8, 0.2, -50, 30);
+        picture("89d-tower-back");
+        emptyHand();
+        step("switch the tower off", () -> use(at, button), () -> !is(at, DeskBlock.ON), 200);
+
+        // The other new computers, and how they look as items.
+        view(0.5, -58.9, -3.6, 0, 42);
+        place("the Blockway", new ItemStack(AtRf.CASES.get(Chassis.BLOCKWAY_P5).get()), blockway);
+        place("the Compick", new ItemStack(AtRf.LAPTOP_ITEMS.get(LaptopKind.COMPICK_PRISMARIO).get()), compick);
+        emptyHand();
+        step("open the Compick", () -> use(compick, SHUT_TOP), () -> is(compick, LaptopBlock.OPEN), 40);
+        step("start the Compick", () -> {
+            subject = compick;
+            use(compick, LAPTOP_BUTTON);
+        }, () -> text().contains("Compick ROM"), 200);
+        step("start the Blockway", () -> {
+            subject = blockway;
+            use(blockway, Chassis.BLOCKWAY_P5.button.getCenter().with(Direction.Axis.Z, 5));
+        }, () -> text().contains("Blockway BIOS"), 200);
+        pause(40);
+        picture("89e-others");
+        step("break the running Compick", () -> server(level -> level.destroyBlock(compick, true)), () -> dropped(AtRf.LAPTOP_ITEMS.get(LaptopKind.COMPICK_PRISMARIO).get()) == 1, 60);
+        step("open the Blockway by hand and break it", () -> server(level -> {
+            final ComputerBlockEntity desk = (ComputerBlockEntity) level.getBlockEntity(blockway);
+            desk.turnScrew(0);
+            desk.turnScrew(1);
+            desk.moveLid();
+            level.destroyBlock(blockway, true);
+        }), () -> dropped(AtRf.CASES.get(Chassis.BLOCKWAY_P5).get()) == 1, 60);
+        step("collect them", () -> {
+            int slot = 0;
+            for (var entity : GAME.level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(6))) {
+                if (!(entity.getItem().getItem() instanceof net.minecraft.world.item.BlockItem)) continue;
+                final int to = slot++;
+                if (to < 4) GAME.gameMode.handleCreativeModeItemAdd(entity.getItem().copy(), 36 + to);
+            }
+            for (Chassis kind : Chassis.values()) GAME.gameMode.handleCreativeModeItemAdd(new ItemStack(AtRf.CASES.get(kind).get()), 40 + kind.ordinal());
+            final ItemStack over = new ItemStack(AtRf.LAPTOP_ITEM.get());
+            over.set(AtRf.LOOK, ComputerBlockEntity.FLIPPED | ComputerBlockEntity.LID | ComputerBlockEntity.SCREW | ComputerBlockEntity.SCREW << 1);
+            GAME.gameMode.handleCreativeModeItemAdd(over, 43);
+            final ItemStack shut = new ItemStack(AtRf.LAPTOP_ITEM.get());
+            shut.set(AtRf.LOOK, 0);
+            GAME.gameMode.handleCreativeModeItemAdd(shut, 44);
+        }, null, 10);
+        step("open the inventory", () -> GAME.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(GAME.player)), null, 10);
+        picture("89f-items");
+        step("close it", () -> GAME.setScreen(null), null, 5);
+        step("clear the floor of these", () -> server(level -> level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(16)).forEach(ItemEntity::discard)), null, 10);
+        step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
+    }
+
+    /** Clicks a point that is given for a case that lies flat. */
+    private static void flat(BlockPos pos, Vec3 point) {
+        use(pos, GAME.level.getBlockState(pos).getValue(DeskBlock.CHASSIS).fromCase(point));
+    }
+
+    private static void build(BlockPos pos, Part part, Slot slot) {
+        hold(AtRf.stack(part));
+        step("fit " + part.label(), () -> flat(pos, slot == Slot.BOARD ? new Vec3(9.9, 1.2, 11) : top(slot)), () -> computer().part(slot).is(item(part)), 40);
+    }
+
+    private static void answer(String text, String next) {
+        step("answer " + (text.isEmpty() ? "with Enter" : text), () -> type(text + "\r"), () -> text().contains(next), 2400);
+        pause(5);
+    }
+
     private static final BlockPos AIMED = new BlockPos(3, -60, -6), AIMED_CASE = new BlockPos(-3, -60, -6);
 
     /** Monitors look at the player who places them, in sixteen directions. */
@@ -384,7 +537,7 @@ public final class SelfTest {
                 return back.distanceTo(new Vec3(4, 6, 6)) < 1.0E-6;
             }, 2);
         }
-        view(-1.2, -60, -4.6, 112.5F, 25);
+        view(-1.35, -60, -4.6, 112.5F, 25);
         place("a computer", new ItemStack(AtRf.COMPUTER_ITEM.get()), AIMED_CASE);
         view(-1.6, -60, -4.1, 140, 25);
         step("aim a monitor on top of it", () -> {
@@ -543,7 +696,7 @@ public final class SelfTest {
         step("its files are still there", () -> {}, () -> text().contains("laptop-files"), 40);
         view(1.2, -59.2, -2.6, 200, 20);
         picture("72-laptop-and-monitor");
-        view(1.9, -60, -4.6, -141, 40);
+        view(2.35, -60, -4.6, -141, 40);
         picture("72b-external-monitor");
         view(-1.6, -58.4, -7.2, -25, 35);
         picture("73-laptop-behind");
@@ -634,6 +787,7 @@ public final class SelfTest {
             GAME.player.getAbilities().flying = true;
             GAME.player.moveTo(x, y, z, yaw, pitch);
         }, null, 12);
+        step("nothing is in the way there", () -> {}, () -> GAME.player.distanceToSqr(x, y, z) < 0.25, 2);
     }
 
     private static void server(Consumer<ServerLevel> action) {

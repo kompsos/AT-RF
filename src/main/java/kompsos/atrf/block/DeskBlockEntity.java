@@ -8,10 +8,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.util.Unit;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,12 +26,22 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
 
     public DeskBlockEntity(BlockPos pos, BlockState state) {
         super(AtRf.DESK_ENTITY.get(), pos, state);
-        if (Piece.CASE.in(state)) parts = factoryParts();
+        if (Piece.CASE.in(state)) parts = kind().factoryParts();
+    }
+
+    /** The case in this space. */
+    public Chassis kind() {
+        return getBlockState().getValue(DeskBlock.CHASSIS);
+    }
+
+    @Override
+    MachineSpec.Chassis chassis() {
+        return kind().spec;
     }
 
     @Override
     public MachineSpec.Model model() {
-        return MachineSpec.Model.DELLSLATE_433D;
+        return MachineSpec.Model.of(PartItem.of(part(Slot.BOARD)));
     }
 
     @Override
@@ -60,7 +68,25 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
 
     @Override
     boolean hasPower() {
-        return !part(Slot.POWER).isEmpty();
+        return !part(Slot.POWER).isEmpty() && !part(Slot.BOARD).isEmpty();
+    }
+
+    @Override
+    String refuses(Part part) {
+        final Part board = PartItem.of(part(Slot.BOARD));
+        for (Slot slot : slots()) {
+            if (!slot.fits(part)) continue;
+            if (slot.onBoard() && board == null) return "no_board";
+            return part.kind == Part.Kind.CPU && part.fit != board.fit ? "wrong_socket" : null;
+        }
+        return "wrong_size";
+    }
+
+    /** Why the board can't come out, as the end of a message key, or null when it can. */
+    String holdsBoard() {
+        for (Slot slot : slots()) if (slot.onBoard() && !part(slot).isEmpty()) return "strip_board";
+        for (BlockPos cable : cables) if (cable != null) return "unplug_all";
+        return null;
     }
 
     @Override
@@ -75,6 +101,10 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
 
     @Override
     public Vec3 socket(int cable) {
+        return kind().fromCase(flatSocket(cable));
+    }
+
+    private Vec3 flatSocket(int cable) {
         if (cable < DISPLAY) return new Vec3(4 + cable * 3, 1.5, 16);
         if (cable == KEYBOARD) return new Vec3(13.5, 3.3, 16);
         if (cable == MOUSE) return new Vec3(11.5, 3.3, 16);
@@ -96,25 +126,15 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         return turn;
     }
 
-    /** The parts of a new Dellslate System 433D. */
-    public static NonNullList<ItemStack> factoryParts() {
-        final NonNullList<ItemStack> parts = NonNullList.withSize(Slot.DESKTOP.size(), ItemStack.EMPTY);
-        parts.set(Slot.CPU.index, AtRf.stack(Part.INBLOCK_I486DX_33));
-        parts.set(Slot.RAM1.index, AtRf.stack(Part.KINGSTONE_32));
-        parts.set(Slot.CARD1.index, AtRf.stack(Part.OCS_BASALT_VGA));
-        parts.set(Slot.POWER.index, AtRf.stack(Part.DELLSLATE_145W));
-        final ItemStack disk = AtRf.stack(Part.SEAGRAVEL_ROCK_40);
-        disk.set(AtRf.WITH_SYSTEM, Unit.INSTANCE);
-        parts.set(Slot.DISK1.index, disk);
-        return parts;
-    }
-
     // ---------------------------------------------------------------- pieces
 
     /** Puts a piece in this space. A monitor looks at the player who places it. */
     void put(Piece piece, ItemStack stack, Player player) {
         if (piece == Piece.CASE) {
-            fill(stack, factoryParts());
+            final Chassis kind = stack.getItem() instanceof PieceItem item ? item.chassis : kind();
+            fill(stack, kind.factoryParts());
+            if (stack.has(DataComponents.CONTAINER) && !stack.has(AtRf.LOOK)) upgrade();
+            level.setBlock(worldPosition, getBlockState().setValue(DeskBlock.CHASSIS, kind).setValue(DeskBlock.OPEN, lidOpen), Block.UPDATE_ALL);
             if (!stack.has(DataComponents.CONTAINER) && stack.has(AtRf.DISK)) part(Slot.DISK1).set(AtRf.DISK, stack.get(AtRf.DISK)); // Picked up in 0.1.0.
         } else if (piece == Piece.MONITOR) {
             final float front = getBlockState().getValue(DeskBlock.FACING).toYRot();
@@ -125,9 +145,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     }
 
     ItemStack stackOf(Piece piece) {
-        final ItemStack stack = new ItemStack(piece.item());
-        if (piece == Piece.CASE) stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(parts));
-        return stack;
+        return piece == Piece.CASE ? pack(new ItemStack(AtRf.CASES.get(kind()).get())) : new ItemStack(piece.item());
     }
 
     /** Takes a piece away while others stay. Its cables drop. */
@@ -221,6 +239,12 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
 
     // ---------------------------------------------------------------- saving
 
+    /** Before 0.4.0 the board was part of the case. */
+    @Override
+    void upgrade() {
+        if (has(Piece.CASE) && part(Slot.BOARD).isEmpty()) parts.set(Slot.BOARD.index, AtRf.stack(Part.DELLSLATE_D433));
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
@@ -234,7 +258,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         turn = tag.getByte("turn") & 15;
         for (Piece piece : Piece.values()) hosts[piece.ordinal()] = position(tag, "host_" + piece.property.getName());
         if (tag.hasUUID("disk") && !tag.contains("parts")) { // From 0.1.0, when everything was one piece.
-            parts = factoryParts();
+            parts = Chassis.DELLSLATE_433D.factoryParts();
             part(Slot.DISK1).set(AtRf.DISK, tag.getUUID("disk"));
             for (Piece piece : List.of(Piece.MONITOR, Piece.KEYBOARD)) {
                 hosts[piece.ordinal()] = worldPosition;

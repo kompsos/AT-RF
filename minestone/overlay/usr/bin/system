@@ -1,0 +1,31 @@
+#!/bin/sh
+# Shows or changes the name and the type of this installation.
+fail() { echo "system: $*" >&2; exit 1; }
+
+case "$1" in
+"")
+	. /etc/os-release
+	echo "$PRETTY_NAME"
+	echo "name  $(hostname)"
+	echo "type  $(cat /etc/minestone-type)" ;;
+name)
+	case "$2" in ""|-*|*-|*[!a-z0-9-]*) fail "use small letters, numbers and -, such as: system name library" ;; esac
+	[ ${#2} -le 20 ] || fail "that name is too long"
+	echo "$2" > /etc/hostname; hostname "$2"
+	echo "This computer is now called $2." ;;
+type)
+	case "$2" in
+	minimal)
+		for p in $(ls /etc/packages); do package remove $p; done ;;
+	workstation|server)
+		for f in /usr/share/packages/*; do [ -f /etc/packages/${f##*/} ] || package add ${f##*/} || exit 1; done
+		[ $2 = server ] && how=on || how=off
+		for f in /usr/share/packages/*; do service=; . $f; [ -n "$service" ] && service $how $service; done ;;
+	*)
+		fail "use minimal, workstation or server" ;;
+	esac
+	echo "$2" > /etc/minestone-type
+	echo "This is now a $2 installation." ;;
+*)
+	fail "use system, system name NAME or system type TYPE" ;;
+esac

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
@@ -35,8 +36,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Everything on a computer that moves or glows: picture, power button, lights and cables. */
 public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
@@ -44,8 +48,9 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
     // The glass in model units, for a computer facing north. Seen from the front, x runs right to left.
     private static final float LEFT = 13, RIGHT = 3, TOP = 10, BOTTOM = 3, GLASS = 5.97F;
     private static final int PLUG_TICKS = 10, SEGMENTS = 14;
-    static final ModelResourceLocation LID = ModelResourceLocation.standalone(AtRf.id("block/dellslate_433d_lid")),
-            MONITOR = ModelResourceLocation.standalone(AtRf.id("block/viewsculk_14"));
+    static final Map<Chassis, ModelResourceLocation> LIDS = Arrays.stream(Chassis.values()).collect(Collectors.toMap(
+            Function.identity(), kind -> ModelResourceLocation.standalone(AtRf.id("block/" + kind.getSerializedName() + "_lid"))));
+    static final ModelResourceLocation MONITOR = ModelResourceLocation.standalone(AtRf.id("block/viewsculk_14"));
     private static final int PLUG = 0x9FA3AA, STEEL = 0xD9DCE0;
 
     static final Function<ResourceLocation, RenderType> PICTURE = Util.memoize(id -> RenderType.create("atrf_picture",
@@ -66,7 +71,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
     public void render(DeskBlockEntity desk, float partial, PoseStack stack, MultiBufferSource buffers, int light, int overlay) {
         final BlockState state = desk.getBlockState();
         final Direction facing = state.getValue(DeskBlock.FACING);
-        final int frontLight = LevelRenderer.getLightColor(desk.getLevel(), desk.getBlockPos().relative(facing));
+        final int frontLight = desk.getLevel() == null ? light : LevelRenderer.getLightColor(desk.getLevel(), desk.getBlockPos().relative(facing));
 
         stack.pushPose();
         toModel(stack, facing);
@@ -99,14 +104,24 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final boolean on = state.getValue(DeskBlock.ON);
         VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
         final float pressed = desk.buttonTicks + partial < 6 ? Mth.sin((desk.buttonTicks + partial) / 6 * Mth.PI) * 0.35F : 0;
-        Shapes3d.box(stack.last(), solid, 1.7F, 1.1F, 4.5F + pressed, 3.3F, 2.7F, 5.1F, 0x9A978A, frontLight);
-        light(stack.last(), solid, 4.1F, 2.3F, on, 0x9DFF5A, 0x24401A, frontLight);
-        light(stack.last(), solid, 4.1F, 1.1F, on && desk.screen.diskBusy, 0xFFB52E, 0x4A3410, frontLight);
+        final Chassis kind = desk.kind();
+        final AABB button = kind.button;
+        Shapes3d.box(stack.last(), solid, (float) button.minX, (float) button.minY, 4.5F + pressed, (float) button.maxX, (float) button.maxY, 5.1F, kind.spec.preBuilt() ? 0x9A978A : 0xB9BBB6, frontLight);
+        light(stack.last(), solid, kind.tower ? 3.3F : 4.1F, kind.tower ? 6 : 2.3F, on, 0x9DFF5A, 0x24401A, frontLight);
+        light(stack.last(), solid, kind.tower ? 2.1F : 4.1F, kind.tower ? 6 : 1.1F, on && desk.screen.diskBusy, 0xFFB52E, 0x4A3410, frontLight);
+        disc(desk, kind.disc.getCenter().with(Direction.Axis.Z, 6.2), new Vec3(0, 0, -1), partial, stack, buffers, frontLight);
 
         final boolean open = state.getValue(DeskBlock.OPEN);
-        for (Slot slot : desk.slots()) if (open || slot.kind == kompsos.atrf.vm.Part.Kind.CARD) part(desk, slot, partial, stack, buffers, light); // Cards also show through the back.
+        stack.pushPose();
+        if (kind.tower) { // From here on everything is measured in a case that lies flat.
+            stack.translate(1, 15, 0);
+            stack.mulPose(Axis.ZP.rotationDegrees(-90));
+        }
+        for (Slot slot : desk.slots()) { // Cards also show through the back.
+            if (slot != Slot.DISC && (open || slot.kind == kompsos.atrf.vm.Part.Kind.CARD)) part(desk, slot, partial, stack, buffers, light);
+        }
         solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
-        if (open) { // The lever of the processor socket stands up while the socket is empty.
+        if (open && !desk.part(Slot.BOARD).isEmpty() && desk.partTicks[Slot.BOARD.index] >= DeskBlockEntity.PART_TICKS) { // The lever of the processor socket stands up while the socket is empty.
             final float t = Mth.clamp((desk.partTicks[Slot.CPU.index] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
             stack.pushPose();
             stack.translate(9.75, 1.1, 9.4);
@@ -117,12 +132,25 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
 
         // The lid turns on its back edge and takes its screws along.
         final float t = Mth.clamp((desk.lidTicks + partial) / DeskBlockEntity.LID_TICKS, 0, 1), eased = t * t * (3 - 2 * t);
-        stack.pushPose();
         stack.translate(0, 4, 16);
         stack.mulPose(Axis.XP.rotationDegrees(90 * (desk.lidOpen() ? eased : 1 - eased)));
         stack.translate(0, -4, -16);
-        model(LID, stack, buffers, light);
-        if (!Piece.MONITOR.in(state)) for (int i = 0; i < DeskBlockEntity.SCREWS; i++) screw(desk, i, DeskBlock.SCREWS[i], partial, stack, buffers, light);
+        model(LIDS.get(kind), stack, buffers, light);
+        if (!Piece.MONITOR.in(state)) for (int i = 0; i < DeskBlockEntity.SCREWS; i++) screw(desk, i, Chassis.screwInCase(i), partial, stack, buffers, light);
+        stack.popPose();
+    }
+
+    /** A disc slides into the drive until only its edge sticks out. The way is the direction in which it comes out. */
+    static void disc(ComputerBlockEntity desk, Vec3 inside, Vec3 way, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
+        final Slot slot = desk.discSlot();
+        final float t = Mth.clamp((desk.partTicks[slot.index] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
+        final boolean in = !desk.part(slot).isEmpty();
+        final ItemStack item = in ? desk.part(slot) : desk.leaving[slot.index];
+        if (item.isEmpty() || !in && t >= 1) return;
+        final Vec3 at = inside.add(way.scale((in ? (1 - t) * (1 - t) : t * t) * 5));
+        stack.pushPose();
+        stack.translate(at.x - 8, at.y - 8, at.z - 8);
+        model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
         stack.popPose();
     }
 

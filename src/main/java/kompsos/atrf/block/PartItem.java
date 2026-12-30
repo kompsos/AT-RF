@@ -1,6 +1,7 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.vm.MachineSpec;
 import kompsos.atrf.vm.Part;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -47,7 +48,10 @@ public final class PartItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("tooltip.atrf.kind." + (part.fit == Part.Fit.LAPTOP ? "laptop." : "") + part.kind.name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GRAY));
+        final boolean own = part.kind == Part.Kind.POWER && MachineSpec.Model.values().stream().anyMatch(model -> model.preBuilt() && model.brand().equals(part.brand));
+        lines.add(Component.translatable("tooltip.atrf.kind." + (part.fit == Part.Fit.LAPTOP ? "laptop." : "") + part.kind.name().toLowerCase(Locale.ROOT)
+                + (part.fit == Part.Fit.SOCKET_5 ? ".socket_5" : own ? ".own" : ""), part.brand).withStyle(ChatFormatting.GRAY));
+        if (part.kind == Part.Kind.BOARD && MachineSpec.Model.of(part).preBuilt()) lines.add(Component.translatable("tooltip.atrf.kind.board.own", part.brand).withStyle(ChatFormatting.GRAY));
         if (part.kind == Part.Kind.BATTERY) lines.add(Component.translatable("tooltip.atrf.charge", percent(stack)).withStyle(ChatFormatting.DARK_GREEN));
         if (part.kind == Part.Kind.DISK) {
             final String state = stack.has(AtRf.WITH_SYSTEM) ? "system" : stack.has(AtRf.DISK) ? "used" : "blank";

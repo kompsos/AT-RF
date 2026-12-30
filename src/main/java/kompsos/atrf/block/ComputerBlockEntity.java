@@ -23,6 +23,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.ChunkPos;
@@ -103,6 +105,21 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     abstract boolean hasPower();
 
+    /** The case, or null when there is no choice. */
+    MachineSpec.Chassis chassis() {
+        return null;
+    }
+
+    /** Why this part can't go in here, as the end of a message key, or null when it can. */
+    String refuses(Part part) {
+        return slots().stream().anyMatch(slot -> slot.fits(part)) ? null : "wrong_size";
+    }
+
+    /** The slot of the disc drive. */
+    public final Slot discSlot() {
+        return slots().getLast();
+    }
+
     /** Where the keyboard is, or null when there is none. */
     public abstract BlockPos keyboardAt();
 
@@ -144,16 +161,44 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         return at != null && level.getBlockEntity(at) instanceof ComputerBlockEntity desk && desk.has(Piece.MONITOR) ? desk : null;
     }
 
+    /** How it was when it was picked up, as flags on the item. */
+    public static final int LID = 1, SCREW = 2, SCREEN = 8, FLIPPED = 16;
+
+    int look() {
+        return (lidOpen ? LID : 0) | (screwOut[0] ? SCREW : 0) | (screwOut[1] ? SCREW << 1 : 0);
+    }
+
+    /** The parts and the condition of this computer on an item. */
+    ItemStack pack(ItemStack stack) {
+        stack.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(parts));
+        stack.set(AtRf.LOOK, look());
+        return stack;
+    }
+
+    /** Takes over the condition of an item without being in a world, so that the item can be drawn. */
+    public void showItem(ItemStack stack) {
+        final int look = stack.getOrDefault(AtRf.LOOK, 0);
+        final ItemContainerContents inside = stack.get(DataComponents.CONTAINER);
+        if (inside != null) {
+            parts = NonNullList.withSize(slots().size(), ItemStack.EMPTY);
+            inside.copyInto(parts);
+            if (!stack.has(AtRf.LOOK)) upgrade();
+        }
+        lidOpen = (look & LID) != 0;
+        for (int i = 0; i < SCREWS; i++) screwOut[i] = (look & SCREW << i) != 0;
+    }
+
     /** Puts the parts of an item in, or factory parts when it is new. */
     void fill(ItemStack stack, NonNullList<ItemStack> factory) {
+        final int look = stack.getOrDefault(AtRf.LOOK, 0);
         final ItemContainerContents inside = stack.get(DataComponents.CONTAINER);
         parts = factory;
         if (inside != null) {
             parts = NonNullList.withSize(slots().size(), ItemStack.EMPTY);
             inside.copyInto(parts);
         }
-        lidOpen = false;
-        Arrays.fill(screwOut, false);
+        lidOpen = (look & LID) != 0;
+        for (int i = 0; i < SCREWS; i++) screwOut[i] = (look & SCREW << i) != 0;
         refit = true;
     }
 
@@ -185,12 +230,12 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         return screwOut[0] && screwOut[1];
     }
 
-    void turnScrew(int screw) {
+    public void turnScrew(int screw) {
         screwOut[screw] = !screwOut[screw];
         changed();
     }
 
-    void moveLid() {
+    public void moveLid() {
         lidOpen = !lidOpen;
         lidMoved = level.getGameTime();
         sound(lidOpen ? SoundEvents.IRON_TRAPDOOR_OPEN : SoundEvents.IRON_TRAPDOOR_CLOSE, 0.5F, 1.5F);
@@ -199,8 +244,32 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     void setPart(Slot slot, ItemStack stack) {
         parts.set(slot.index, stack);
-        refit = true;
+        if (slot != discSlot()) refit = true; // The drive notices a disc by itself, also when the computer is on.
+        else if (machine != null) loadDisc();
         changed();
+    }
+
+    private void loadDisc() {
+        machine.setDisc(part(discSlot()).isEmpty() ? null : Computers.file(level.getServer(), Machine.discFile()));
+    }
+
+    boolean discInUse() {
+        return machine != null && machine.discInUse();
+    }
+
+    /** Puts a disc in the drive, or takes it out when the stack is empty. */
+    ItemInteractionResult useDrive(ItemStack stack, Player player) {
+        final ItemStack inside = part(discSlot());
+        if (inside.isEmpty() == stack.isEmpty()) return DeskBlock.say(player, stack.isEmpty() ? "drive_empty" : "drive_full");
+        if (stack.isEmpty()) {
+            if (discInUse()) return DeskBlock.say(player, "disc_in_use");
+            DeskBlock.handOver(player, takePart(discSlot()));
+        } else {
+            setPart(discSlot(), stack.copyWithCount(1));
+            stack.consume(1, player);
+            DeskBlock.told(player, "fitted", parts.get(discSlot().index));
+        }
+        return ItemInteractionResult.CONSUME;
     }
 
     /** Takes a part out. */
@@ -208,12 +277,13 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         final ItemStack stack = part(slot);
         setPart(slot, ItemStack.EMPTY);
         if (stack.has(AtRf.DISK)) Computers.release(this); // The rest is claimed again right away.
+        if (slot == discSlot()) sound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 0.3F, 1.8F);
         return stack;
     }
 
     /** Fits the machine with the parts that are in the case. Returns false while a disk is still being closed. */
     private boolean assemble(Level level) {
-        Part cpu = model().cpu(), video = model().video();
+        Part cpu = model().cpu(), video = model().video(), power = null;
         final List<Part> ram = new ArrayList<>();
         final List<MachineSpec.Disk> disks = new ArrayList<>();
         boolean ready = true;
@@ -231,13 +301,15 @@ public abstract class ComputerBlockEntity extends BlockEntity {
                     ready &= !Computers.isClosing(disk);
                     disks.add(new MachineSpec.Disk(part, Computers.diskImage(level.getServer(), disk), stack.has(AtRf.WITH_SYSTEM)));
                 }
-                case POWER, BATTERY -> {}
+                case POWER -> power = part;
+                case BATTERY, BOARD, DISC -> {}
             }
         }
         if (!ready) return false;
-        final MachineSpec spec = new MachineSpec(model(), cpu, ram, disks, video);
+        final MachineSpec spec = new MachineSpec(model(), chassis(), power, cpu, ram, disks, video);
         if (machine == null) machine = new Machine(spec, ports);
         else machine.fit(spec);
+        loadDisc();
         refit = false;
         return true;
     }
@@ -344,6 +416,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     /** The first free port for a cable, or -1. */
     int freePort(CableItem.Kind kind, Piece other) {
+        if (model() == MachineSpec.Model.NONE) return -1;
         if (kind == CableItem.Kind.SERIAL) {
             for (int i = 0; i < model().serialPorts(); i++) if (cables[i] == null) return i;
             return -1;
@@ -471,6 +544,12 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     // ---------------------------------------------------------------- saving
 
+    /** Goes up when older worlds need a change. */
+    private static final byte FORMAT = 2;
+
+    /** Changes a computer from an older version of the mod. */
+    void upgrade() {}
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
@@ -482,6 +561,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
             list.add(part);
         }
         tag.put("parts", list);
+        tag.putByte("format", FORMAT);
         tag.putBoolean("lid", lidOpen);
         for (int i = 0; i < SCREWS; i++) tag.putBoolean("screw" + i, screwOut[i]);
         for (int i = 0; i < CABLES; i++) if (cables[i] != null) tag.putLong("com" + (i + 1), cables[i].asLong());
@@ -505,6 +585,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
                 if (slot >= 0 && slot < parts.size()) parts.set(slot, ItemStack.parse(registries, entry).orElse(ItemStack.EMPTY));
             }
         }
+        if (tag.getByte("format") < FORMAT) upgrade();
         lidOpen = tag.getBoolean("lid");
         for (int i = 0; i < SCREWS; i++) screwOut[i] = tag.getBoolean("screw" + i);
         final Part video = video();

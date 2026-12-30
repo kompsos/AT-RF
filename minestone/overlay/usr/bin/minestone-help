@@ -1,9 +1,12 @@
 #!/bin/sh
 cat <<'T'
 hardware                     list the parts in this computer
+system                       show the name and type of this installation
+package list                 show groups of programs to add or remove
+service list                 show programs that run in the background
 disk list                    list the disks in this computer
-disk format                  use a second disk for more files
-disk install                 copy this system to a second disk
+disk format                  use another disk for more files
+disk install                 copy this system to another disk
 driver list                  show the serial ports and what is on them
 driver available             show the drivers on this disk
 driver install lamp          install a driver

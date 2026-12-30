@@ -3,6 +3,7 @@ package kompsos.atrf.block;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import kompsos.atrf.AtRf;
+import kompsos.atrf.vm.MachineSpec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -100,6 +101,7 @@ public final class CableItem extends Item {
 
         final End computer = piece == Piece.CASE ? here : start, other = piece == Piece.CASE ? start : here;
         final ComputerBlockEntity desk = (ComputerBlockEntity) level.getBlockEntity(computer.at.pos());
+        if (desk.model() == MachineSpec.Model.NONE) return say(player, "no_board");
         if (kind == Kind.DISPLAY && desk.video() == null) return say(player, "no_card");
         final int port = desk.freePort(kind, other.desk());
         if (port < 0) return say(player, "full." + (kind == Kind.SERIAL ? "serial" : desk instanceof LaptopBlockEntity ? "laptop" : kind == Kind.PERIPHERAL ? other.desk().property.getName() : kind.key()));

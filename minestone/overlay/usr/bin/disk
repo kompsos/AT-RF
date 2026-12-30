@@ -1,56 +1,58 @@
 #!/bin/sh
-# Prepares a second disk: as extra room for files, or with a copy of this system.
-HARDWARE=/mnt/atrf/hardware
-STORAGE=/disk2
+# Prepares more disks: as extra room for files, or with a copy of this system.
+. /usr/lib/atrf/disks
+HERE=$(here)
 
 fail() { echo "disk: $*" >&2; exit 1; }
-
-case "$(cat /proc/cmdline)" in *root=/dev/vdb*) here=vdb; other=vda ;; *) here=vda; other=vdb ;; esac
-
-name_of() { [ "$1" = vda ] && cat $HARDWARE/disk || cat $HARDWARE/disk2; }
-label_of() { dd if=/dev/$1 bs=1 skip=1144 count=16 2>/dev/null | tr -d '\000'; }
-need_other() { [ -b /dev/$other ] || fail "there is only one disk in this computer"; }
+progress() { printf '\r%3d%%' $(($1 * 100 / $2)); }
+# pick NUMBER: the disk to work on. The number may be left out when there is only one other disk.
+pick() {
+	others=$(hard_disks | grep -v "^$HERE\$")
+	[ -n "$others" ] || fail "there is only one disk in this computer"
+	if [ -n "$1" ]; then
+		other=$(device_of "$1")
+		[ -n "$other" ] && echo "$others" | grep -q "^$other\$" || fail "$1 is not the number of another disk (see: disk list)"
+	else
+		[ $(echo "$others" | wc -l) = 1 ] || fail "say which disk, such as: disk format 2 (see: disk list)"
+		other=$others
+	fi
+	STORAGE=/disk$(number_of $other)
+}
 confirm() {
-	[ "$2" = --yes ] && return
+	[ "$1" = --yes ] && return
 	printf 'This erases everything on %s. Type yes to go on: ' "$(name_of $other)"
 	read -r answer
 	[ "$answer" = yes ] || fail "nothing was changed"
 }
 
-case "$1" in
+action=$1; shift 2>/dev/null
+case "$1" in [0-9]*) which=$1; shift ;; *) which= ;; esac
+case "$action" in
 list|"")
-	for d in vda vdb; do
-		[ -b /dev/$d ] || continue
-		case "$(label_of $d)" in
-			minestone) what="Microbloc Minestone" ;;
-			storage) what="storage, in $STORAGE" ;;
-			*) what="blank" ;;
-		esac
-		[ $d = $here ] && what="$what, in use now"
-		echo "$(name_of $d)  $what"
+	for d in $(hard_disks); do
+		n=$(number_of $d); what=$(holds $d)
+		[ "$what" = storage ] && what="storage, in /disk$n"
+		[ $d = $HERE ] && what="$what, in use now"
+		echo "$n  $(name_of $d)  $what"
 	done ;;
 format)
-	need_other; confirm "$@"
+	pick "$which"; confirm "$@"
 	umount $STORAGE 2>/dev/null
 	mke2fs -q -L storage /dev/$other > /dev/null || fail "could not format the disk"
 	mkdir -p $STORAGE && mount -t ext2 /dev/$other $STORAGE && echo "Ready. Its files are in $STORAGE." ;;
 install)
-	need_other; confirm "$@"
+	pick "$which"; confirm "$@"
 	umount $STORAGE 2>/dev/null
-	from=/tmp/from; to=/tmp/to
-	mkdir -p $from $to
-	echo "Preparing the disk."
-	mke2fs -q -L copying /dev/$other > /dev/null || fail "could not format the disk"
-	mount -t ext2 /dev/$other $to && mount --bind / $from || fail "could not open the disk"
-	echo "Copying the system. This takes a minute or two."
-	cp -a $from/. $to/ || { umount $from $to; fail "the copy did not finish"; }
-	umount $from; umount $to; sync
-	printf 'minestone\000' | dd of=/dev/$other bs=1 seek=1144 conv=notrunc 2>/dev/null
-	sync
-	echo "Done. $(name_of $other) can now start this computer." ;;
+	echo "Copying the system. This takes about a minute."
+	copy_system $other || fail "the copy did not finish"
+	finish_copy $other
+	echo; echo "Done. $(name_of $other) can now start this computer." ;;
 mount) # Runs when the computer starts.
-	[ -b /dev/$other ] && [ "$(label_of $other)" = storage ] || exit 0
-	mkdir -p $STORAGE && mount -t ext2 /dev/$other $STORAGE ;;
+	for d in $(hard_disks); do
+		[ $d != $HERE ] && [ "$(label_of $d)" = storage ] || continue
+		n=$(number_of $d); mkdir -p /disk$n && mount -t ext2 /dev/$d /disk$n
+	done
+	exit 0 ;;
 *)
 	fail "use list, format or install" ;;
 esac
