@@ -1245,7 +1245,7 @@ public final class SelfTest {
     private static void lookAt(String name, java.util.function.Supplier<CableRoute.Plug> plug) {
         step("look at " + name, () -> {
             final var at = plug.get();
-            final Vec3 middle = at.at().add(at.way().scale(0.05)), eye = middle.add(at.way().scale(1.2)).add(0, 0.9, 0), way = middle.subtract(eye);
+            final Vec3 middle = at.at().add(at.way().scale(0.05)), eye = middle.add(at.way().scale(0.2)).add(0, 0.9, 1.1), way = middle.subtract(eye);
             GAME.player.getAbilities().flying = true;
             GAME.player.moveTo(eye.x, eye.y - GAME.player.getEyeHeight(), eye.z, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z))));
         }, null, 8);
