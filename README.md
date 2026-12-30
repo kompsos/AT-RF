@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.6.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.6.1.
 
 ## Try it
 
@@ -61,7 +61,7 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Sound**: the Creeptive Noteblaster plays songs. `play` lists them.
 - **Cables** follow floors and walls by themselves. Use a cable in the air to lay it by hand instead: click the points it should pass,
   sneak and click to take the last one away.
-- **Working on a computer**: you lean in and your hands turn the screwdriver and move the parts. Switch View Bobbing off to stay upright.
+- **Working on a computer**: you lean in and your hands turn the screwdriver and move the parts. Others see you type and use the mouse. Switch View Bobbing off to stay upright.
 - **Creative tab**: sorted by brand, with a banner above each.
 - **Analog Serial Port** and **Serial Cable** (16 blocks): read and power any block from one of the four com ports.
 - **Drivers** for lamps, doors, pistons, levers, buttons and sensors.

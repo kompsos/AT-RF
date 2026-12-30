@@ -51,7 +51,7 @@ import java.util.concurrent.CompletableFuture;
 public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** Cable numbers after the four com ports. */
     public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, CABLES = DISPLAY + 5;
-    public static final int LID_TICKS = 14, PART_TICKS = 12, SCREW_TICKS = 24, SCREWS = 2;
+    public static final int LID_TICKS = 14, PART_TICKS = 14, SCREW_TICKS = 24, SCREWS = 2;
     /** Players further away than this don't get screen updates. */
     private static final double VIEW_DISTANCE = 48;
     private static final int SCREEN_INTERVAL = 2, NETWORK_INTERVAL = 10;
@@ -86,6 +86,12 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** Parts that are on their way out. */
     public final ItemStack[] leaving;
     private boolean loaded;
+    /** Ticks since each hand pressed a key, since anything here was typed, and since the player began to. */
+    public final int[] keyTicks = longAgo(2);
+    public final char[] keys = new char[2];
+    public int typeTicks = LONG_AGO, typeFor = LONG_AGO, mouseTicks = LONG_AGO, mouseFor = LONG_AGO;
+    /** Without a new key or movement for this long, the hands go home. */
+    public static final int HANDS_REST = 40;
 
     ComputerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state, CABLES);
@@ -474,9 +480,38 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     @Override
     public boolean triggerEvent(int id, int param) {
-        if (id != 0) return super.triggerEvent(id, param);
-        buttonTicks = 0;
+        switch (id) {
+            case 0 -> buttonTicks = 0;
+            case 1 -> {
+                if (!level.isClientSide) return true;
+                if (typeTicks > HANDS_REST) typeFor = 0;
+                typeTicks = 0;
+                final int hand = Keyboard.hand((char) param);
+                keys[hand] = (char) param;
+                keyTicks[hand] = 0;
+                click(level, worldPosition.getCenter(), SoundEvents.BAMBOO_WOOD_BUTTON_CLICK_ON, 0.12F, (param == '\r' || param == ' ' ? 1.3F : 1.7F) + level.random.nextFloat() * 0.15F);
+            }
+            case 2 -> {
+                if (mouseTicks > HANDS_REST) mouseFor = 0;
+                mouseTicks = 0;
+            }
+            default -> {
+                return super.triggerEvent(id, param);
+            }
+        }
         return true;
+    }
+
+    private long lastKey, lastMouse;
+
+    /** Lets everyone around see that a player uses the keyboard (1) or the mouse (2) here. */
+    public void touched(Player player, int what, int param) {
+        final long now = level.getGameTime();
+        if (what == 1 ? now == lastKey : now < lastMouse + 5) return;
+        if (what == 1) lastKey = now;
+        else lastMouse = now;
+        by(player);
+        level.blockEvent(worldPosition, getBlockState().getBlock(), what, param);
     }
 
     void sound(SoundEvent sound, float volume, float pitch) {
@@ -625,6 +660,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         desk.notice(state);
         desk.buttonTicks++;
         desk.lidTicks++;
+        desk.typeTicks++;
+        desk.typeFor++;
+        desk.mouseTicks++;
+        desk.mouseFor++;
+        for (int i = 0; i < 2; i++) desk.keyTicks[i]++;
         for (int[] ticks : new int[][]{desk.partTicks, desk.screwTicks}) for (int i = 0; i < ticks.length; i++) ticks[i]++;
         desk.moveCables();
         desk.animate();

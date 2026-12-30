@@ -75,6 +75,8 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.pushPose();
         toModel(stack, facing);
         if (Piece.CASE.in(state)) computer(desk, state, partial, stack, buffers, Math.max(light, frontLight), frontLight);
+        if (Piece.KEYBOARD.in(state)) Hands.typing(desk, stack, 14.4F, 5.1F, 0.9F, 3.3F, 1.4F, partial, buffers, light);
+        if (Piece.MOUSE.in(state)) Hands.mouse(desk, stack, new Vec3(2.2, 1.1, 2.4), partial, buffers, light);
         if (Piece.MONITOR.in(state)) {
             stack.pushPose();
             stack.translate(8, Piece.CASE.in(state) ? Piece.RAISED : 0, Piece.pivot(state, desk.turn()));
@@ -98,6 +100,12 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
     static float pressed(ComputerBlockEntity desk, float partial) {
         final float time = desk.buttonTicks + partial;
         return time > 1 && time < 7 ? Mth.sin((time - 1) / 6 * Mth.PI) : 0;
+    }
+
+    /** From 0, shut, to 1, open. A lid that opens goes a little too far and falls back, and one that shuts bounces once. */
+    static float swing(float t, boolean opens) {
+        final float s = Mth.clamp(t / 0.72F, 0, 1), eased = s * s * (3 - 2 * s), after = Mth.sin(Mth.clamp((t - 0.72F) / 0.28F, 0, 1) * Mth.PI);
+        return opens ? eased + 0.05F * after * after : 1 - eased + 0.03F * after * after;
     }
 
     /** From the space of the block to model units, with the front to the north. */
@@ -144,12 +152,11 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         }
 
         // The lid turns on its back edge and takes its screws along.
-        final float t = Mth.clamp((desk.lidTicks + partial) / DeskBlockEntity.LID_TICKS, 0, 1), eased = t * t * (3 - 2 * t);
         stack.translate(0, 4, 16);
-        stack.mulPose(Axis.XP.rotationDegrees(90 * (desk.lidOpen() ? eased : 1 - eased)));
+        stack.mulPose(Axis.XP.rotationDegrees(90 * swing((desk.lidTicks + partial) / DeskBlockEntity.LID_TICKS, desk.lidOpen())));
         stack.translate(0, -4, -16);
         model(LIDS.get(kind), stack, buffers, light);
-        Hands.one(desk, stack, new Vec3(9, 4.1, 7), UP, 0, Hands.visit(desk.lidTicks + partial, 3, DeskBlockEntity.LID_TICKS, 4), 0, buffers, light);
+        Hands.one(desk, stack, new Vec3(9, 4.1, 7), UP, 0, Hands.lid(desk.lidTicks + partial, DeskBlockEntity.LID_TICKS, desk.lidOpen()), 0, buffers, light);
         if (!Piece.MONITOR.in(state)) for (int i = 0; i < DeskBlockEntity.SCREWS; i++) screw(desk, i, Chassis.screwInCase(i), partial, stack, buffers, light);
         stack.popPose();
     }
@@ -199,31 +206,45 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
     /** The part in a slot, and one that is on its way out. */
     static void part(ComputerBlockEntity desk, Slot slot, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
         final int i = slot.index;
-        final float t = (desk.partTicks[i] + partial) / DeskBlockEntity.PART_TICKS;
-        if (t < 1 && !desk.leaving[i].isEmpty()) part(desk.leaving[i], slot, t * t * 7, stack, buffers, light);
-        // A new part glides down, stops just above its socket and clicks in.
-        final float height = t >= 1 ? 0 : t < 0.7F ? 0.8F + 6 * (1 - t / 0.7F) * (1 - t / 0.7F) : 0.8F * (1 - (t - 0.7F) / 0.3F);
-        if (!desk.part(slot).isEmpty()) part(desk.part(slot), slot, height, stack, buffers, light);
-        if (t > 1.5F || !latest(desk.partTicks, i)) return;
-        final float reach = Hands.visit(desk.partTicks[i] + partial, 3, DeskBlockEntity.PART_TICKS, 5), up = desk.leaving[i].isEmpty() ? height : Math.min(1, t) * Math.min(1, t) * 7;
+        final float t = Mth.clamp((desk.partTicks[i] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
+        final boolean leaves = !desk.leaving[i].isEmpty();
+        final ItemStack item = leaves ? desk.leaving[i] : desk.part(slot);
         final AABB box = slot.box;
-        final Vec3 top = new Vec3(box.getCenter().x, box.maxY + up, box.getCenter().z);
         final boolean large = switch (slot.kind) {
             case BOARD, POWER, DISK, CARD -> true;
             default -> false;
         };
-        if (!large) Hands.one(desk, stack, top, UP, 1, reach, 0, buffers, light);
-        else {
-            final Vec3 end = box.getXsize() > box.getZsize() ? new Vec3(box.getXsize() / 2 - 0.6, 0, 0) : new Vec3(0, 0, box.getZsize() / 2 - 0.6);
-            Hands.both(desk, stack, top.subtract(end), top.add(end), UP, 1.5F, reach, buffers, light);
+        float height = 0, tilt = 0; // In degrees
+        if (leaves) { // It is rocked loose, then it comes out faster and faster.
+            final float loose = Mth.clamp(t / 0.4F, 0, 1), away = Mth.clamp((t - 0.4F) / 0.6F, 0, 1);
+            height = 0.5F * loose + 6.5F * away * away;
+            tilt = Mth.sin(loose * Mth.TWO_PI) * 4 + 6 * away * away;
+        } else if (t < 1) { // It glides down at an angle, stops just above its socket, and is pushed in.
+            final float far = Mth.clamp(1 - t / 0.65F, 0, 1), push = Mth.clamp((t - 0.72F) / 0.2F, 0, 1);
+            height = 0.8F * (1 - push * push) + 6 * far * far;
+            tilt = 8 * far;
         }
-    }
-
-    private static void part(ItemStack item, Slot slot, float height, PoseStack stack, MultiBufferSource buffers, int light) {
-        final Vec3 center = slot.box.getCenter();
+        if (slot.kind == kompsos.atrf.vm.Part.Kind.CPU) tilt = 0; // Its pins go straight up and down.
+        final boolean along = box.getZsize() >= box.getXsize();
         stack.pushPose();
-        stack.translate(center.x - 8, center.y - 8 + height, center.z - 8);
-        model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
+        stack.translate(box.getCenter().x, box.minY + height, box.getCenter().z);
+        if (tilt != 0) stack.mulPose((along ? Axis.XP : Axis.ZP).rotationDegrees(tilt));
+        stack.translate(-box.getCenter().x, -box.minY, -box.getCenter().z);
+        if (!item.isEmpty() && !(leaves && t >= 1)) {
+            final Vec3 center = box.getCenter();
+            stack.pushPose();
+            stack.translate(center.x - 8, center.y - 8, center.z - 8);
+            model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
+            stack.popPose();
+        }
+        final float time = desk.partTicks[i] + partial;
+        if (time < DeskBlockEntity.PART_TICKS * 1.5F && latest(desk.partTicks, i)) {
+            final float reach = Hands.visit(time, 3, DeskBlockEntity.PART_TICKS, 5);
+            final Vec3 top = new Vec3(box.getCenter().x, box.maxY, box.getCenter().z);
+            final Vec3 end = along ? new Vec3(0, 0, box.getZsize() / 2 - 0.6) : new Vec3(box.getXsize() / 2 - 0.6, 0, 0);
+            if (large) Hands.both(desk, stack, top.subtract(end), top.add(end), UP, 1.5F, reach, buffers, light);
+            else Hands.one(desk, stack, top, UP, 1, reach, 0, buffers, light);
+        }
         stack.popPose();
     }
 

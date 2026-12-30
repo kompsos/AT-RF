@@ -57,6 +57,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
@@ -91,6 +92,7 @@ public final class SelfTest {
     public SelfTest() {
         GAME.options.pauseOnLostFocus = false;
         NeoForge.EVENT_BUS.addListener(SelfTest::tick);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderFrameEvent.Post event) -> film());
     }
 
     private static final BlockPos DOOR = new BlockPos(1, -60, 3), PISTON = new BlockPos(-1, -60, 3), STONE = new BlockPos(-4, -60, 3), SENSOR = new BlockPos(4, -60, 3);
@@ -123,6 +125,15 @@ public final class SelfTest {
             workshop();
             aimedMonitors();
             laptop();
+            return;
+        }
+        if ("film".equals(System.getenv("ATRF_ONLY"))) {
+            films();
+            typing();
+            return;
+        }
+        if ("typing".equals(System.getenv("ATRF_ONLY"))) {
+            typing();
             return;
         }
         if ("late".equals(System.getenv("ATRF_ONLY"))) { // What comes after the laptop, in the order of the whole test.
@@ -339,6 +350,53 @@ public final class SelfTest {
         step("it sees the mouse and keyboard", () -> {}, () -> text().toLowerCase().contains("mouse") && text().toLowerCase().contains("keyboard"), 40);
         leave();
         step("switch it off", () -> type("poweroff\r"), () -> !computer().getBlockState().getValue(DeskBlock.ON), 600);
+    }
+
+    /** Only to look at how things move. */
+    private static void films() {
+        final BlockPos shop = TestBench.WORKSHOP, laptop = TestBench.LAPTOP;
+        step("go to the workshop", () -> subject = shop, null, 1);
+        view(-3.4, -60, -3.5, 90, 45);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        pause(20);
+        film("a-left-screw", () -> use(shop, Chassis.screwInCase(0)), 30);
+        film("b-right-screw", () -> use(shop, Chassis.screwInCase(1)), 30);
+        emptyHand();
+        film("c-lid", () -> use(shop, CASE_TOP), 22);
+        film("d-memory-out", () -> use(shop, top(Slot.RAM1)), 22);
+        film("e-memory-in", () -> use(shop, top(Slot.RAM1)), 22);
+        emptyHand();
+        film("f-disk-out", () -> use(shop, top(Slot.DISK1)), 22);
+        film("g-disk-in", () -> use(shop, top(Slot.DISK1)), 22);
+        emptyHand();
+        film("h-lid-shut", () -> use(shop, new Vec3(8, 10, 15.6)), 22);
+        step("go to the laptop", () -> subject = laptop, null, 1);
+        view(0.5, -59.6, -3.6, 180, 50);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        film("i-turn-over", () -> use(laptop, SHUT_TOP), 24);
+        film("j-laptop-screw", () -> use(laptop, LaptopBlock.SCREWS[0]), 30);
+        film("k-laptop-screw", () -> use(laptop, LaptopBlock.SCREWS[1]), 30);
+    }
+
+    private static void typing() {
+        step("start the computer", () -> subject = TestBench.COMPUTER, null, 1);
+        view(0.5, -60, -2.2, 0, 12);
+        emptyHand();
+        prompt("its prompt", () -> use(TestBench.COMPUTER, BUTTON), "minestone:~#", 2000);
+        step("lean in", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
+        step("look from outside", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), null, 10);
+        final String line = "echo hello world\r";
+        for (int i = 0; i < line.length(); i++) {
+            final String key = line.substring(i, i + 1);
+            if (i == 5) step("film typing", () -> {
+                filmName = "l-typing";
+                filmFrame = 0;
+            }, null, 1);
+            step("type", () -> type(key), null, 3);
+        }
+        step("cut", () -> filmName = null, null, 1);
+        step("look with the own eyes", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), null, 4);
+        leave();
     }
 
     /** Opens a case, swaps parts by hand and puts a monitor on top. */
@@ -895,6 +953,31 @@ public final class SelfTest {
 
     private static void pause(int ticks) {
         step("pause", () -> {}, null, ticks);
+    }
+
+    /** Every frame that is drawn while something moves goes into a row of pictures, to look at the motion. */
+    private static void film(String name, Runnable action, int ticks) {
+        step("film " + name, () -> {
+            filmName = name;
+            filmFrame = 0;
+            action.run();
+        }, null, ticks);
+        step("cut", () -> filmName = null, null, 1);
+    }
+
+    private static String filmName;
+    private static int filmFrame;
+
+    private static void film() {
+        if (filmName == null || filmFrame > 60) return;
+        new java.io.File(GAME.gameDirectory, "screenshots").mkdirs();
+        final var target = GAME.getMainRenderTarget();
+        try (NativeImage all = Screenshot.takeScreenshot(target); NativeImage small = new NativeImage(all.getWidth() / 2, all.getHeight() / 2, false)) {
+            all.resizeSubRectTo(0, 0, all.getWidth(), all.getHeight(), small);
+            small.writeToFile(new java.io.File(GAME.gameDirectory, "screenshots/film-%s-%02d.png".formatted(filmName, filmFrame++)));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private static void picture(String name) {

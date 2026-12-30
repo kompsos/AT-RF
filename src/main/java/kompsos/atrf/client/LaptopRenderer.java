@@ -42,7 +42,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
 
     /** The picture, measured from the hinge. Seen from the front, x runs right to left. */
     static final float LEFT = 13.6F, RIGHT = 2.4F, TOP = 9, BOTTOM = 2;
-    private static final int FOLD_TICKS = 10;
+    private static final int FOLD_TICKS = 12;
 
     public LaptopRenderer(BlockEntityRendererProvider.Context context) {}
 
@@ -76,18 +76,21 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         lights(laptop, partial, state, stack.last(), buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE)), light);
 
         final Vec3 top = new Vec3(0, 1, 0);
+        if (up && !flipped) {
+            Hands.typing(laptop, stack, 13.7F, 2.3F, 6.2F, 10, 1.8F, partial, buffers, light);
+            Hands.mouse(laptop, stack, new Vec3(8, 1.8, 8.2), partial, buffers, light);
+        }
         Hands.one(laptop, stack, new Vec3(2.5, 2, 11.4), top, 0, Hands.visit(laptop.buttonTicks + partial, 2, 6, 4), 0, buffers, light);
         Hands.one(laptop, stack, new Vec3(9, half, 2), new Vec3(0, 0, -1), 1, Hands.visit(laptop.flipTicks + partial, 3, LaptopBlockEntity.FLIP_TICKS, 4), 0, buffers, light);
-        final float fold = smooth((laptop.screenTicks + partial) / FOLD_TICKS);
         stack.pushPose();
         stack.translate(0, LaptopBlock.BASE, LaptopBlock.HINGE_Z);
-        stack.mulPose(Axis.XP.rotationDegrees((float) LaptopBlock.ANGLE * (up ? fold : 1 - fold)));
+        stack.mulPose(Axis.XP.rotationDegrees((float) LaptopBlock.ANGLE * DeskRenderer.swing((laptop.screenTicks + partial) / FOLD_TICKS, up)));
         stack.pushPose();
         stack.translate(0, -LaptopBlock.BASE, -LaptopBlock.HINGE_Z);
         DeskRenderer.model(models.screen, stack, buffers, light);
         stack.popPose();
         picture(laptop, partial, stack.last(), buffers);
-        Hands.one(laptop, stack, new Vec3(8, TOP + 1, 0), top, 1, Hands.visit(laptop.screenTicks + partial, 3, FOLD_TICKS, 4), 0, buffers, light);
+        Hands.one(laptop, stack, new Vec3(8, TOP + 1, 0), top, 1, Hands.lid(laptop.screenTicks + partial, FOLD_TICKS, up), 0, buffers, light);
         stack.popPose();
 
         DeskRenderer.disc(laptop, new Vec3(2.5, 0.9, 8.2), new Vec3(-1, 0, 0), partial, stack, buffers, light);
@@ -122,13 +125,12 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
             if (slot == Slot.LAPTOP_DISC) continue;
             if (slot == Slot.LAPTOP_BATTERY || laptop.lidOpen() || laptop.lidTicks < ComputerBlockEntity.LID_TICKS) DeskRenderer.part(laptop, slot, partial, stack, buffers, light);
         }
-        final float t = smooth((laptop.lidTicks + partial) / ComputerBlockEntity.LID_TICKS);
         stack.pushPose();
         stack.translate(0, LaptopBlock.HEIGHT, 12.2);
-        stack.mulPose(Axis.XP.rotationDegrees(90 * (laptop.lidOpen() ? t : 1 - t)));
+        stack.mulPose(Axis.XP.rotationDegrees(90 * DeskRenderer.swing((laptop.lidTicks + partial) / ComputerBlockEntity.LID_TICKS, laptop.lidOpen())));
         stack.translate(0, -LaptopBlock.HEIGHT, -12.2);
         DeskRenderer.model(MODELS.get(laptop.kind()).cover, stack, buffers, light);
-        Hands.one(laptop, stack, new Vec3(8, LaptopBlock.HEIGHT + 0.1, LaptopBlock.COVER.minZ + 1), new Vec3(0, 1, 0), 0, Hands.visit(laptop.lidTicks + partial, 3, ComputerBlockEntity.LID_TICKS, 4), 0, buffers, light);
+        Hands.one(laptop, stack, new Vec3(8, LaptopBlock.HEIGHT + 0.1, LaptopBlock.COVER.minZ + 1), new Vec3(0, 1, 0), 0, Hands.lid(laptop.lidTicks + partial, ComputerBlockEntity.LID_TICKS, laptop.lidOpen()), 0, buffers, light);
         for (int i = 0; i < ComputerBlockEntity.SCREWS; i++) DeskRenderer.screw(laptop, i, LaptopBlock.SCREWS[i], partial, stack, buffers, light);
         stack.popPose();
         stack.popPose();

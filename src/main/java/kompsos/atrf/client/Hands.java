@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
+import kompsos.atrf.block.Keyboard;
 import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.PartItem;
 import net.minecraft.Util;
@@ -45,7 +46,7 @@ public final class Hands {
     private static final Minecraft GAME = Minecraft.getInstance();
     /** Work that no renderer has mentioned for this long is over, in milliseconds. */
     private static final long FORGET = 120;
-    private static final double REACH = 7, NEAREST = 0.85, LEAN = 0.4;
+    private static final double REACH = 7, NEAREST = 1, LEAN = 0.4;
     /** Size of the arms in first person, where whole ones would hide the work. */
     private static final float ARM = 0.62F;
 
@@ -54,6 +55,10 @@ public final class Hands {
         final Vec3[] at = new Vec3[2];
         final float[] reach = new float[2];
         final long[] seen = new long[2];
+        /** How far a typing hand is lifted off its keys, from 0 to 1. Seen from outside this is drawn larger than it is. */
+        final float[] lifted = new float[2];
+        /** The hand that does the work. It stays the same until the work is over. */
+        HumanoidArm main;
 
         float reach(int side) {
             return at[side] == null || Util.getMillis() - seen[side] > FORGET ? 0 : reach[side];
@@ -131,22 +136,37 @@ public final class Hands {
         return smooth(Math.min(time / in, (until + out - time) / out));
     }
 
+    /** A hand that lifts a lid and lets it fall open, or shuts it all the way. */
+    static float lid(float time, int ticks, boolean opens) {
+        return visit(time, 3, ticks * (opens ? 0.5F : 0.75F), 4);
+    }
+
     private static AbstractClientPlayer worker(ComputerBlockEntity computer) {
         return computer.getLevel() != null && computer.getLevel().getEntity(computer.worker) instanceof AbstractClientPlayer player && !player.isSpectator() && !player.isInvisible()
                 && player.distanceToSqr(computer.getBlockPos().getCenter()) < REACH * REACH ? player : null;
     }
 
-    /** The main hand of the player who works on a computer holds on to a point. See {@link #hold(AbstractClientPlayer, HumanoidArm, PoseStack, Vec3, Vec3, float, float, float, MultiBufferSource, int)}. */
+    /** The hand that is on the side of a point, so that its arm doesn't cross the view. In the middle it is the main hand. */
+    private static HumanoidArm nearest(AbstractClientPlayer player, PoseStack stack, Vec3 at) {
+        final Work work = WORK.computeIfAbsent(player.getId(), id -> new Work());
+        if (work.main != null && (work.reach(0) > 0 || work.reach(1) > 0)) return work.main;
+        final Camera camera = GAME.gameRenderer.getMainCamera();
+        final Vec3 way = camera.getPosition().add(new Vec3(stack.last().pose().transformPosition(at.toVector3f()))).subtract(player.getEyePosition());
+        final double right = way.dot(Vec3.directionFromRotation(0, player.getYRot() + 90));
+        return work.main = Math.abs(right) < 0.06 ? player.getMainArm() : right > 0 ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
+    }
+
+    /** One hand of the player who works on a computer holds on to a point. See {@link #hold(AbstractClientPlayer, HumanoidArm, PoseStack, Vec3, Vec3, float, float, float, MultiBufferSource, int)}. */
     static void one(ComputerBlockEntity computer, PoseStack stack, Vec3 at, Vec3 away, float inside, float reach, float roll, MultiBufferSource buffers, int light) {
         final AbstractClientPlayer player = reach <= 0 ? null : worker(computer);
-        if (player != null) hold(player, player.getMainArm(), stack, at, away, inside, reach, roll, buffers, light);
+        if (player != null) hold(player, nearest(player, stack, at), stack, at, away, inside, reach, roll, buffers, light);
     }
 
     /** The other hand steadies something, at the point that is closer to its side. */
     static void other(ComputerBlockEntity computer, PoseStack stack, Vec3 a, Vec3 b, Vec3 away, float reach, MultiBufferSource buffers, int light) {
         final AbstractClientPlayer player = reach <= 0 ? null : worker(computer);
         if (player == null) return;
-        final HumanoidArm side = player.getMainArm().getOpposite();
+        final HumanoidArm side = nearest(player, stack, a).getOpposite(); // The other one is at work already.
         hold(player, side, stack, right(player, stack, a, b) == (side == HumanoidArm.RIGHT) ? b : a, away, 0, reach, 0, buffers, light);
     }
 
@@ -161,12 +181,47 @@ public final class Hands {
         if (player == null) return;
         final Vector3f across = stack.last().pose().transformDirection(b.subtract(a).toVector3f()).normalize();
         if (Math.abs(across.dot(Vec3.directionFromRotation(0, player.getYRot() + 90).toVector3f())) < 0.5F) { // One end is behind the other, so a second arm would only be in the way.
-            hold(player, player.getMainArm(), stack, a.add(b).scale(0.5), away, inside, reach, 0, buffers, light);
+            hold(player, nearest(player, stack, a.add(b).scale(0.5)), stack, a.add(b).scale(0.5), away, inside, reach, 0, buffers, light);
             return;
         }
         final boolean swapped = !right(player, stack, a, b);
         hold(player, HumanoidArm.LEFT, stack, swapped ? b : a, away, inside, reach, 0, buffers, light);
         hold(player, HumanoidArm.RIGHT, stack, swapped ? a : b, away, inside, reach, 0, buffers, light);
+    }
+
+    /**
+     * Hands on a keyboard and a mouse, for everyone who looks on.
+     *
+     * @param left,right,near,far where the keys are
+     */
+    static void typing(ComputerBlockEntity computer, PoseStack stack, float left, float right, float near, float far, float top, float partial, MultiBufferSource buffers, int light) {
+        final float reach = visiting(computer.typeFor, computer.typeTicks, partial);
+        final AbstractClientPlayer player = reach <= 0 ? null : seated(computer);
+        if (player == null) return;
+        for (int hand = 0; hand < 2; hand++) {
+            if (hand == Keyboard.RIGHT && computer.mouseTicks < computer.typeTicks) continue; // It is on the mouse.
+            final float press = visit(computer.keyTicks[hand] + partial, 1.5F, 1.5F, 2.5F);
+            final float[] key = Keyboard.place(computer.keys[hand]);
+            final float x = Mth.lerp(press, hand == Keyboard.LEFT ? 0.27F : 0.73F, key[0]), z = Mth.lerp(press, 0.5F, key[1]);
+            hold(player, hand == Keyboard.LEFT ? HumanoidArm.LEFT : HumanoidArm.RIGHT, stack, new Vec3(Mth.lerp(x, left, right), top + 0.7F * (1 - press), Mth.lerp(z, near, far)),
+                    new Vec3(0, 1, 0), 0, reach, 0, buffers, light);
+            WORK.get(player.getId()).lifted[hand] = 1 - press;
+        }
+    }
+
+    static void mouse(ComputerBlockEntity computer, PoseStack stack, Vec3 at, float partial, MultiBufferSource buffers, int light) {
+        final float reach = visiting(computer.mouseFor, computer.mouseTicks, partial);
+        final AbstractClientPlayer player = reach <= 0 ? null : seated(computer);
+        if (player != null) hold(player, HumanoidArm.RIGHT, stack, at, new Vec3(0, 1, 0), 0, reach, 0, buffers, light);
+    }
+
+    private static float visiting(int since, int last, float partial) {
+        return smooth(Math.min((since + partial) / 5, (ComputerBlockEntity.HANDS_REST + 6 - last - partial) / 6));
+    }
+
+    private static AbstractClientPlayer seated(ComputerBlockEntity computer) {
+        final AbstractClientPlayer player = worker(computer);
+        return player == GAME.player && !(GAME.screen instanceof KeyboardScreen) ? null : player; // The own hands are free again at once.
     }
 
     /**
@@ -184,8 +239,9 @@ public final class Hands {
         final Work work = WORK.computeIfAbsent(player.getId(), id -> new Work());
         work.at[hand] = camera.getPosition().add(new Vec3(grip));
         work.reach[hand] = reach;
+        work.lifted[hand] = 0;
         work.seen[hand] = Util.getMillis();
-        if (player != GAME.player || camera.isDetached() || camera.getEntity() != player) return;
+        if (player != GAME.player || camera.isDetached() || camera.getEntity() != player || GAME.screen instanceof KeyboardScreen) return;
 
         final float across = side == HumanoidArm.RIGHT ? -0.42F : 0.42F;
         final Vector3f shoulder = new Vector3f(camera.getLeftVector()).mul(across).add(new Vector3f(camera.getUpVector()).mul(-0.62F));
@@ -242,6 +298,8 @@ public final class Hands {
         }
         if (left > 0) point(model.leftArm, player, work.at[0], -1, left);
         if (right > 0) point(model.rightArm, player, work.at[1], 1, right);
+        model.leftArm.xRot -= work.lifted[0] * left * 0.35F;
+        model.rightArm.xRot -= work.lifted[1] * right * 0.35F;
         model.hat.copyFrom(model.head);
         model.jacket.copyFrom(model.body);
         model.leftSleeve.copyFrom(model.leftArm);

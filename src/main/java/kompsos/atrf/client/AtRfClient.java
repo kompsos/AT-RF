@@ -63,7 +63,7 @@ public final class AtRfClient {
             if (GAME.screen instanceof DeskScreen desk && GAME.player != null) desk.look(GAME.player, event.getPartialTick().getGameTimeDeltaPartialTick(true));
         });
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFov event) -> {
-            if (event.usedConfiguredFov() && GAME.screen instanceof DeskScreen desk && GAME.player != null) {
+            if (event.usedConfiguredFov() && !event.getCamera().isDetached() && GAME.screen instanceof DeskScreen desk && GAME.player != null) {
                 event.setFOV(desk.fov(event.getFOV(), GAME.player, (float) event.getPartialTick()));
             }
         });
