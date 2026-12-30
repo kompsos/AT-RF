@@ -1,0 +1,250 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_case"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_case",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_case",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_case",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "case": "true",
+        "open": "false"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_lid"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "case": "true",
+        "open": "false"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_lid",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "case": "true",
+        "open": "false"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_lid",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "case": "true",
+        "open": "false"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_433d_lid",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "monitor": "true",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14_raised"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "monitor": "true",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14_raised",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "monitor": "true",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14_raised",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "monitor": "true",
+        "case": "true"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14_raised",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "monitor": "true",
+        "case": "false"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "monitor": "true",
+        "case": "false"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "monitor": "true",
+        "case": "false"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "monitor": "true",
+        "case": "false"
+      },
+      "apply": {
+        "model": "atrf:block/viewsculk_14",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "keyboard": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_keyboard"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "keyboard": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_keyboard",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "keyboard": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_keyboard",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "keyboard": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_keyboard",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "mouse": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_mouse"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "mouse": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_mouse",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "mouse": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_mouse",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "mouse": "true"
+      },
+      "apply": {
+        "model": "atrf:block/dellslate_mouse",
+        "y": 270
+      }
+    }
+  ]
+}

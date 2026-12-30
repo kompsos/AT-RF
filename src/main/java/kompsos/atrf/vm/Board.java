@@ -25,7 +25,7 @@ final class Board implements Closeable {
     private final VirtIOBlockDevice[] disks;
     private final byte[] firmware;
 
-    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, BlockDevice... media) throws IOException {
+    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, int bootDisk, BlockDevice... media) throws IOException {
         Sedna.initialize();
         this.firmware = firmware;
         memory = Memory.create(ramMb * 1024 * 1024);
@@ -49,7 +49,7 @@ final class Board implements Closeable {
         }
         board.addDevice(shared);
 
-        board.setBootArguments("root=/dev/vda rw");
+        board.setBootArguments("root=/dev/vd" + (char) ('a' + bootDisk) + " rw");
         board.setStandardOutputDevice(console);
         board.setFirmwareSize(firmwareRegion);
         board.reset();

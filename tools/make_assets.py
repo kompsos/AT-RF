@@ -25,10 +25,10 @@ def tint(c, d):
 
 
 class Atlas:
-    """Packs one picture per cube face into one texture, one pixel per model unit."""
+    """Packs one picture per cube face into one texture. Fine is the number of pixels per model unit."""
 
-    def __init__(self, name, size):
-        self.name, self.size = name, size
+    def __init__(self, name, size, fine=1):
+        self.name, self.size, self.fine = name, size, fine
         self.img = Image.new("RGBA", (size, size), CASE + (255,))
         self.x = self.y = self.row = 0
         self.rng = random.Random(433)
@@ -48,7 +48,7 @@ class Atlas:
         for side, (u, v) in SIDES.items():
             if side in skip:
                 continue
-            w, h = (max(1, int(-(-(b[i] - a[i]) // 1))) for i in (u, v))
+            w, h = (max(1, int(-(-(b[i] - a[i]) * self.fine // 1))) for i in (u, v))
             x0, y0 = self.region(w, h)
             for y in range(h):
                 for x in range(w):
@@ -68,15 +68,36 @@ class Atlas:
         self.elements.append(e)
 
     def save(self, **extra):
+        self.save_texture()
+        self.model(f"block/{self.name}", **extra)
+
+    def model(self, name, shift=(0, 0, 0), **extra):
+        tex = f"atrf:block/{self.name}"
+        moved = [{**e, "from": [round(v + d, 3) for v, d in zip(e["from"], shift)],
+                  "to": [round(v + d, 3) for v, d in zip(e["to"], shift)]} for e in self.elements]
+        write(ASSETS / f"models/{name}.json", {"parent": "block/block", **extra, "textures": {"all": tex, "particle": tex}, "elements": moved})
+
+    def save_texture(self):
         path = ASSETS / f"textures/block/{self.name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         self.img.save(path)
-        tex = f"atrf:block/{self.name}"
-        write(ASSETS / f"models/block/{self.name}.json",
-              {"parent": "block/block", **extra, "textures": {"all": tex, "particle": tex}, "elements": self.elements})
 
 
-def computer():
+FACINGS = (("north", 0), ("east", 90), ("south", 180), ("west", 270))
+GREEN, CREAM, BROWN, GOLD, CHIP = (47, 125, 70), (232, 228, 210), (74, 48, 38), (224, 185, 74), (38, 38, 43)
+
+
+def big(scale):
+    """How a small thing is shown as an item. The model is in the middle of its space."""
+    return {"gui": {"rotation": [30, 225, 0], "scale": [scale] * 3},
+            "ground": {"translation": [0, 2, 0], "scale": [min(1.6, scale * 0.5)] * 3},
+            "fixed": {"rotation": [0, 180, 0], "scale": [scale * 0.8] * 3},
+            "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [min(1.5, scale * 0.45)] * 3},
+            "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, 2, 0], "scale": [min(1.8, scale * 0.55)] * 3},
+            "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 2, 0], "scale": [min(1.8, scale * 0.55)] * 3}}
+
+
+def case():
     a = Atlas("dellslate_433d", 64)
 
     def front(put, w, h):  # x runs from the badge on the left to the power button on the right
@@ -90,52 +111,199 @@ def computer():
     def back(put, w, h):  # com1 on the left, seen from behind
         for i in range(4):
             for dx in (0, 1): put(2 + i * 3 + dx, 2, STEEL if dx else BLUE)
-        for x in range(1, 5): put(x, 0, DARK)
-        for x in range(9, 13): put(x, 0, SHADE)
+        for x in (1, 2, 4, 6, 7): put(x, 0, DARK)
+        put(10, 0, (79, 166, 106)); put(12, 0, (138, 95, 192))
 
     def side(put, w, h):
         for x in range(2, w - 2, 2): put(x, 2, SHADE)
 
-    a.box([1, 0, 5], [15, 4, 16], paint={"north": front, "south": back, "east": side, "west": side})
-    a.box([4, 4, 8], [12, 5, 14], SHADE)
+    a.box([1, 0, 5], [15, 3.5, 5.5], paint={"north": front})
+    a.box([1, 0, 15.5], [15, 3.5, 16], paint={"south": back})
+    a.box([1, 0, 5.5], [1.5, 3.5, 15.5], paint={"west": side}, skip=("north", "south"))
+    a.box([14.5, 0, 5.5], [15, 3.5, 15.5], paint={"east": side}, skip=("north", "south"))
+    a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], (154, 157, 163), skip=("north", "south", "east", "west"))
+
+    def traces(put, w, h):
+        for y in range(h):
+            for x in range(w):
+                if (x * 3 + y * 5) % 7 == 0: put(x, y, (74, 158, 96))
+        for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)): put(x, y, GOLD)
+
+    a.box([1.6, 0.5, 5.7], [10.2, 0.9, 15.5], GREEN, paint={"up": traces}, skip=("down",))
+    a.box([6, 0.9, 6], [9.6, 1.1, 9.6], CREAM, skip=("down",))
+    for z in (6, 7.3, 8.6, 9.9): a.box([1.7, 0.9, z - 0.15], [5.7, 1.3, z + 0.65], CREAM, skip=("down",))
+    for x in (2.9, 5.4, 7.9): a.box([x - 0.15, 0.9, 11], [x + 0.55, 1.3, 14.6], BROWN, skip=("down",))
+    a.box([6.4, 0.9, 10.1], [7.9, 1.2, 10.8], CHIP, skip=("down",))
+    a.box([8.6, 0.9, 10.1], [9.6, 1.2, 10.8], CHIP, skip=("down",))
+    a.box([8.9, 0.9, 13.8], [9.9, 1.3, 14.8], STEEL, skip=("down",))
+    # Flat cable from the board to the disks, and wires from the power supply.
+    a.box([10.2, 0.5, 10.3], [13.6, 0.6, 10.9], (196, 198, 204), skip=("down",))
+    a.box([10.1, 0.5, 11.4], [10.5, 1.3, 11.8], (240, 180, 41), skip=("down",))
+    a.box([10.1, 0.5, 12.1], [10.5, 1.3, 12.5], (184, 58, 46), skip=("down",))
+    a.save_texture()
+    a.model("block/dellslate_433d_case")
+
+    b = Atlas("dellslate_433d_lid", 64)
+
+    def seams(put, w, h):
+        for x in range(2, w - 2): put(x, h - 2, SHADE)
+
+    b.box([1, 3.5, 5], [15, 4, 16], paint={"up": seams, "down": lambda put, w, h: [put(x, y, (154, 157, 163)) for x in range(1, w - 1) for y in range(1, h - 1)]})
+    b.save()
+    # The item is the case with its lid on.
+    lid = [{**e, "faces": {k: {**f, "texture": "#lid"} for k, f in e["faces"].items()}} for e in b.elements]
+    shell = [e for e in a.elements if e["from"][1] == 0]
+    write(ASSETS / "models/item/dellslate_433d.json", {
+        "parent": "block/block", "textures": {"all": "atrf:block/dellslate_433d", "lid": "atrf:block/dellslate_433d_lid", "particle": "atrf:block/dellslate_433d"},
+        "display": {"gui": {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3},
+                    "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.4] * 3}},
+        "elements": shell + lid})
+
+
+def monitor():
+    a = Atlas("viewsculk_14", 64)
 
     def glass(put, w, h):
         for y in range(2, 9):
             for x in range(1, 11): put(x, y, (34, 40, 40) if (x + y) % 7 else (46, 54, 54))
 
-    a.box([2, 5, 6], [14, 16, 10], paint={"north": glass})
-    a.box([2, 14, 5.4], [14, 16, 6], skip=("south",))
-
     def badge(put, w, h):
-        put(1, 1, BLUE); put(2, 1, BLUE)
-
-    a.box([2, 5, 5.4], [14, 7, 6], skip=("south",), paint={"north": badge})
-    a.box([2, 7, 5.4], [3, 14, 6], skip=("south", "up", "down"))
-    a.box([13, 7, 5.4], [14, 14, 6], skip=("south", "up", "down"))
+        put(1, 1, (20, 120, 130)); put(2, 1, (41, 223, 235))
 
     def vents(put, w, h):
         for y in (1, 3):
             for x in range(1, w - 1): put(x, y, DARK)
 
-    a.box([3, 6, 10], [13, 15, 15], (190, 187, 171), paint={"up": vents, "south": vents}, skip=("north",))
-    a.box([2, 0, 0], [14, 1, 4])
+    a.box([4, 0, 8], [12, 1, 14], SHADE)
+    a.box([2, 1, 6], [14, 12, 10], paint={"north": glass})
+    a.box([2, 10, 5.4], [14, 12, 6], skip=("south",))
+    a.box([2, 1, 5.4], [14, 3, 6], skip=("south",), paint={"north": badge})
+    a.box([2, 3, 5.4], [3, 10, 6], skip=("south", "up", "down"))
+    a.box([13, 3, 5.4], [14, 10, 6], skip=("south", "up", "down"))
+    a.box([3, 2, 10], [13, 11, 15], (190, 187, 171), paint={"up": vents, "south": vents}, skip=("north",))
+    a.save()
+    a.model("block/viewsculk_14_raised", (0, 4, 0))
+    a.model("item/viewsculk_14", (0, 2, -2), display={
+        "gui": {"rotation": [30, 45, 0], "scale": [0.68] * 3},
+        "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
+
+
+def keyboard():
+    a = Atlas("dellslate_keyboard", 32)
 
     def keys(put, w, h):
         for y in range(h):
-            for x in range(w):
-                put(x, y, (226, 223, 208) if (x + y) % 2 else (214, 211, 196))
-        for x in range(3, 8): put(x, h - 1, (232, 229, 214))
+            for x in range(w): put(x, y, (226, 223, 208) if (x + y) % 2 else (214, 211, 196))
+        for x in range(3, 7): put(x, h - 1, (232, 229, 214))
         put(0, 0, (150, 148, 138)); put(w - 1, 1, (150, 148, 138)); put(w - 1, 2, (150, 148, 138))
 
-    a.box([2.5, 1, 0.5], [13.5, 1.4, 3.5], (190, 187, 171), skip=("down",), paint={"up": keys})
-    a.save(display={
-        "gui": {"rotation": [30, 45, 0], "translation": [0, 0, 0], "scale": [0.625] * 3},
-        "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3},
-    })
-    write(ASSETS / "blockstates/dellslate_433d.json", {"variants": {
-        f"facing={f}": {"model": "atrf:block/dellslate_433d", **({"y": y} if y else {})}
-        for f, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
-    write(ASSETS / "models/item/dellslate_433d.json", {"parent": "atrf:block/dellslate_433d"})
+    a.box([4.5, 0, 0.2], [15, 1, 4])
+    a.box([5, 1, 0.6], [14.5, 1.4, 3.6], (190, 187, 171), skip=("down",), paint={"up": keys})
+    a.save()
+    a.model("item/dellslate_keyboard", (-1.75, 7.3, 5.9), display={**big(1.05), "gui": {"rotation": [45, 25, 0], "scale": [1.15] * 3}})
+
+
+def mouse():
+    a = Atlas("dellslate_mouse", 32, 2)
+
+    def buttons(put, w, h):
+        for y in range(h // 2, h):
+            put(w // 2 - 1, y, SHADE)
+        for x in range(w): put(x, h // 2 - 1, SHADE)
+
+    a.box([1.3, 0, 1], [3.1, 0.8, 3.8])
+    a.box([1.4, 0.8, 1.2], [3, 1.1, 3.5], (214, 211, 196), skip=("down",), paint={"up": buttons})
+    a.save()
+    a.model("item/dellslate_mouse", (5.8, 7.4, 5.6), display={**big(3.6), "gui": {"rotation": [40, 25, 0], "scale": [4] * 3}})
+
+
+def desk():
+    parts = []
+    for model, when in (("dellslate_433d_case", {"case": "true"}), ("dellslate_433d_lid", {"case": "true", "open": "false"}),
+                        ("viewsculk_14_raised", {"monitor": "true", "case": "true"}), ("viewsculk_14", {"monitor": "true", "case": "false"}),
+                        ("dellslate_keyboard", {"keyboard": "true"}), ("dellslate_mouse", {"mouse": "true"})):
+        for f, y in FACINGS:
+            parts.append({"when": {"facing": f, **when}, "apply": {"model": f"atrf:block/{model}", **({"y": y} if y else {})}})
+    write(ASSETS / "blockstates/desk.json", {"multipart": parts})
+
+
+def part(name, size, scale, draw):
+    """A part in the middle of its space. Draw gets a function that adds boxes measured from the corner of the part."""
+    a = Atlas(name, 64, 4)
+    o = [8 - v / 2 for v in size]
+    draw(lambda p, q, *args, **kw: a.box([o[i] + p[i] for i in range(3)], [o[i] + q[i] for i in range(3)], *args, **kw))
+    a.save_texture()
+    a.model(f"item/{name}", display=big(scale))
+
+
+def label(color, text=(60, 60, 66)):
+    def paint(put, w, h):
+        for y in range(h // 5, h - h // 5):
+            for x in range(w // 6, w - w // 6): put(x, y, color)
+        for y in range(h // 5 + 2, h - h // 5 - 1, 2):
+            for x in range(w // 6 + 1, w - w // 4 - (y % 3)): put(x, y, text)
+    return paint
+
+
+def parts():
+    def cpu(color, fins):
+        def draw(box):
+            def pins(put, w, h):
+                for x in range(1, w, 2):
+                    for y in range(1, h, 2): put(x, y, GOLD)
+            box([0, 0, 0], [3.2, 0.5, 3.2], color, paint={"down": pins})
+            if not fins:
+                box([0.5, 0.5, 0.5], [2.7, 0.65, 2.7], (150, 152, 158), skip=("down",), paint={"up": label((200, 202, 206), color)})
+            for i in range(fins): box([0.2, 0.5, 0.15 + i * 2.9 / fins], [3, 1.6, 0.15 + i * 2.9 / fins + 0.3], (176, 180, 188), skip=("down",))
+        return draw
+
+    part("inblock_i486dx_33", (3.2, 1.6, 3.2), 3.6, cpu((92, 86, 98), 0))
+    part("inblock_i486dx2_66", (3.2, 1.6, 3.2), 3.6, cpu((60, 120, 200), 4))
+    part("ocs_shard_dx4_100", (3.2, 1.6, 3.2), 3.6, cpu((59, 42, 84), 6))
+
+    def ram(color, chips):
+        def draw(box):
+            box([0, 0.2, 0.12], [3.8, 1.8, 0.32], color)
+            box([0.15, 0, 0.14], [3.65, 0.2, 0.3], GOLD)
+            for side in ((0, 0.12), (0.32, 0.44)):
+                for i in range(chips): box([0.25 + i * 3.4 / chips, 0.6, side[0]], [0.25 + (i + 0.75) * 3.4 / chips, 1.5, side[1]], CHIP)
+        return draw
+
+    part("kingstone_16", (3.8, 1.8, 0.5), 3.4, ram((176, 52, 40), 3))
+    part("kingstone_32", (3.8, 1.8, 0.5), 3.4, ram((176, 52, 40), 5))
+    part("minecron_64", (3.8, 1.8, 0.5), 3.4, ram((52, 104, 186), 6))
+
+    def disk(color):
+        def draw(box):
+            box([0, 0.25, 0], [3.4, 1.4, 4.4], (150, 154, 160), paint={"up": label(color)})
+            box([0.2, 0, 0.3], [3.2, 0.25, 4.1], GREEN)
+            box([0.6, 0.1, 4.2], [2.6, 0.5, 4.4], CHIP)
+        return draw
+
+    part("seagravel_rock_40", (3.4, 1.4, 4.4), 3, disk((206, 204, 196)))
+    part("western_diggital_cavern_80", (3.4, 1.4, 4.4), 3, disk((90, 160, 210)))
+    part("seagravel_boulder_170", (3.4, 1.4, 4.4), 3, disk((214, 170, 90)))
+
+    def card(color, chips, socket):
+        def draw(box):
+            box([0.12, 0.3, 0], [0.28, 2.3, 4.2], color)
+            box([0.14, 0, 0.4], [0.26, 0.3, 3], GOLD)
+            for i, (z, y, s) in enumerate(chips): box([0.28, y, z], [0.4, y + s, z + s], CHIP)
+            box([0, 0.2, 4.2], [0.4, 2.5, 4.3], STEEL)
+            box([0, 1.6, 4.3], [0.4, 2.3, 5.1], socket)
+        return draw
+
+    part("ocs_flint_mga", (0.4, 2.5, 4.5), 3, card((150, 118, 60), [(0.5, 1.4, 0.6), (1.4, 1.4, 0.6), (2.3, 1.4, 0.6), (0.9, 0.5, 0.6)], (90, 92, 100)))
+    part("ocs_basalt_vga", (0.4, 2.5, 4.5), 3, card((78, 54, 120), [(0.6, 0.7, 1.2), (2.3, 1.5, 0.5), (3.1, 1.5, 0.5), (2.3, 0.7, 0.5), (3.1, 0.7, 0.5)], BLUE))
+
+    def supply(box):
+        def fan(put, w, h):
+            for y in range(1, h - 1):
+                for x in range(3, w - 3):
+                    if (x - w / 2) ** 2 + (y - h / 2) ** 2 < 22: put(x, y, DARK if (x + y) % 2 else CHIP)
+        box([0, 0, 0], [3.9, 2.9, 4.4], (164, 167, 173), paint={"up": label((240, 226, 150)), "north": fan, "south": fan})
+
+    part("dellslate_145w", (3.9, 2.9, 4.4), 2.6, supply)
 
 
 def port():
@@ -163,54 +331,98 @@ def port():
         "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, 4, 0], "scale": [1, 1, 1]}}})
 
 
-def cable():
-    rows = ["................",
-            "...ssss.........",
-            "...sbbs.........",
-            "...ssss.........",
-            "....dd..........",
-            "....dk.dddd.....",
-            "....dkdkkkkd....",
-            "....ddk....kd...",
-            "....dk.dddd.kd..",
-            "....dkd....dkd..",
-            "....dkd....dkd..",
-            ".....kkddddk.d..",
-            "......kkkkk.dk..",
-            "...........ssss.",
-            "...........sbbs.",
-            "...........ssss."]
-    pal = {"s": STEEL, "b": BLUE, "d": (92, 94, 102), "k": (52, 53, 60)}
+def sprite(name, rows, pal, parent="item/generated"):
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     for y, r in enumerate(rows):
         for x, c in enumerate(r):
             if c in pal: img.putpixel((x, y), pal[c] + (255,))
-    path = ASSETS / "textures/item/serial_cable.png"
+    path = ASSETS / f"textures/item/{name}.png"
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path)
-    write(ASSETS / "models/item/serial_cable.json", {"parent": "item/generated", "textures": {"layer0": "atrf:item/serial_cable"}})
+    write(ASSETS / f"models/item/{name}.json", {"parent": parent, "textures": {"layer0": f"atrf:item/{name}"}})
+
+
+def flat():
+    cable = ["................",
+             "...ssss.........",
+             "...sbbs.........",
+             "...ssss.........",
+             "....dd..........",
+             "....dk.dddd.....",
+             "....dkdkkkkd....",
+             "....ddk....kd...",
+             "....dk.dddd.kd..",
+             "....dkd....dkd..",
+             "....dkd....dkd..",
+             ".....kkddddk.d..",
+             "......kkkkk.dk..",
+             "...........ssss.",
+             "...........sbbs.",
+             "...........ssss."]
+    dark, light = {"d": (92, 94, 102), "k": (52, 53, 60)}, {"d": (206, 203, 188), "k": (160, 157, 144)}
+    sprite("serial_cable", cable, {"s": STEEL, "b": BLUE, **dark})
+    sprite("display_cable", cable, {"s": BLUE, "b": (220, 224, 230), **dark})
+    sprite("peripheral_cable", cable, {"s": (138, 95, 192), "b": (220, 224, 230), **light})
+    sprite("screwdriver", ["................",
+                           "...........hh...",
+                           "..........hrrh..",
+                           ".........hrlrrh.",
+                           "........hrlrrrh.",
+                           ".......hrlrrrh..",
+                           ".......hrrrrh...",
+                           "........hrrh....",
+                           ".......ssh......",
+                           "......sg........",
+                           ".....sg.........",
+                           "....sg..........",
+                           "...sg...........",
+                           "..sg............",
+                           "..g.............",
+                           "................"],
+           {"h": (124, 36, 28), "r": (184, 58, 46), "l": (220, 100, 84), "s": (214, 218, 224), "g": (140, 144, 151)}, "item/handheld")
     Image.new("RGBA", (4, 4), (255, 255, 255, 255)).save(ASSETS / "textures/white.png")
 
 
 def data():
-    for name in ("dellslate_433d", "serial_port"):
-        entry = {"type": "minecraft:item", "name": f"atrf:{name}"}
-        if name == "dellslate_433d":  # the disk stays inside the computer
-            entry["functions"] = [{"function": "minecraft:copy_components", "source": "block_entity", "include": ["atrf:disk"]}]
-        write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
-            "rolls": 1, "entries": [entry], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+    # The desk block drops its pieces by itself, see DeskBlock.getDrops.
+    write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
+        "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
-    def shaped(name, count, pattern, **key):
+    known = {"I": "#c:ingots/iron", "G": "#c:glass_blocks", "R": "#c:dusts/redstone", "Q": "#c:gems/quartz", "N": "#c:nuggets/iron",
+             "O": "#c:ingots/gold", "C": "#c:ingots/copper", "S": "#c:strings", "P": "#minecraft:planks", "B": "minecraft:stone_button",
+             "T": "minecraft:stone", "D": "#c:gems/diamond", "L": "#c:gems/lapis", "M": "minecraft:comparator", "Y": "#c:dyes/green",
+             "K": "minecraft:obsidian", "E": "#c:dyes/red", "U": "#c:dyes/blue", "W": "#c:dyes/white", "V": "minecraft:basalt",
+             "F": "minecraft:flint", "A": "minecraft:amethyst_shard", "X": "minecraft:gravel", "H": "#c:rods/wooden", "Z": "minecraft:redstone_torch"}
+
+    def shaped(name, count, *pattern):
+        used = sorted(set("".join(pattern)) - {" "})
         write(DATA / f"recipe/{name}.json", {
-            "type": "minecraft:crafting_shaped", "category": "redstone", "pattern": pattern,
-            "key": {k: ({"tag": v[1:]} if v[0] == "#" else {"item": v}) for k, v in key.items()},
+            "type": "minecraft:crafting_shaped", "category": "redstone", "pattern": list(pattern),
+            "key": {k: ({"tag": known[k][1:]} if known[k][0] == "#" else {"item": known[k]}) for k in used},
             "result": {"id": f"atrf:{name}", "count": count}})
 
-    shaped("dellslate_433d", 1, ["IGI", "RCR", "IQI"], I="#c:ingots/iron", G="#c:glass_blocks", R="#c:dusts/redstone",
-           C="minecraft:comparator", Q="#c:gems/quartz")
-    shaped("serial_port", 2, [" N ", "NRN", "SSS"], N="#c:nuggets/iron", R="#c:dusts/redstone", S="minecraft:stone")
-    shaped("serial_cable", 2, ["NSN", "CCC", "NSN"], N="#c:nuggets/iron", S="#c:strings", C="#c:ingots/copper")
-    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:dellslate_433d", "atrf:serial_port"]})
+    shaped("dellslate_433d", 1, "III", "RMR", "IQI")
+    shaped("viewsculk_14", 1, "IGI", "GZG", "IRI")
+    shaped("dellslate_keyboard", 1, "BBB", "IRI")
+    shaped("dellslate_mouse", 1, "BB", "IR", "I ")
+    shaped("serial_port", 2, " N ", "NRN", "TTT")
+    shaped("serial_cable", 2, "NSN", "CCC", "NSN")
+    shaped("display_cable", 2, "NUN", "CCC", "NSN")
+    shaped("peripheral_cable", 2, "NWN", "CCC", "NSN")
+    shaped("screwdriver", 1, "I", "I", "E")
+    shaped("inblock_i486dx_33", 1, "OQO", "QRQ", "OQO")
+    shaped("inblock_i486dx2_66", 1, "OQO", "QLQ", "ODO")
+    shaped("ocs_shard_dx4_100", 1, "OKO", "ADA", "OKO")
+    shaped("kingstone_16", 1, "QEQ", "OOO")
+    shaped("kingstone_32", 1, "QEQ", "QRQ", "OOO")
+    shaped("minecron_64", 1, "QUQ", "QDQ", "OOO")
+    shaped("seagravel_rock_40", 1, "III", "XRX", "III")
+    shaped("western_diggital_cavern_80", 1, "III", "LRL", "III")
+    shaped("seagravel_boulder_170", 1, "III", "XDX", "III")
+    shaped("ocs_flint_mga", 1, "IFQ", "IYR", " O ")
+    shaped("ocs_basalt_vga", 1, "IVQ", "ILR", " O ")
+    shaped("dellslate_145w", 1, "ICI", "CRC", "ICI")
+    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:serial_port"]})
 
 
 def font(bdf):
@@ -229,5 +441,5 @@ def font(bdf):
     print("font:", len(out) // 18, "characters")
 
 
-computer(); port(); cable(); data()
+case(); monitor(); keyboard(); mouse(); desk(); parts(); port(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])

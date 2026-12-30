@@ -1,6 +1,9 @@
 #!/bin/sh
 cat <<'T'
 hardware                     list the parts in this computer
+disk list                    list the disks in this computer
+disk format                  use a second disk for more files
+disk install                 copy this system to a second disk
 driver list                  show the serial ports and what is on them
 driver available             show the drivers on this disk
 driver install lamp          install a driver

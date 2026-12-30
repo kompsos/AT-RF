@@ -8,10 +8,12 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -28,6 +30,10 @@ public final class Machine {
     private static final Logger LOG = LoggerFactory.getLogger("AT/RF machine");
     private static final int TICKS_PER_SECOND = 20;
     private static final long SHUTDOWN_NANOS = 8_000_000_000L;
+    /** Where an ext2 file system keeps its name. */
+    private static final int LABEL_OFFSET = 1024 + 120;
+    private static final String LINE = "\u001b[37m%-14s\u001b[1m%s\u001b[0m\r\n";
+    private static final String SYSTEM_LABEL = "minestone";
 
     private static final ExecutorService WORKERS = Executors.newFixedThreadPool(
             Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
@@ -35,8 +41,7 @@ public final class Machine {
 
     public enum Power {OFF, STARTING, RUNNING}
 
-    private final MachineSpec spec;
-    private final Path disk;
+    private volatile MachineSpec spec;
     private final Ports ports;
     private final Terminal terminal = new Terminal();
     private final ByteQueue keyboard = new ByteQueue();
@@ -49,26 +54,35 @@ public final class Machine {
     private volatile long diskAccesses;
     private Board board;
     private int postTick;
+    private int bootDisk;
 
-    public Machine(MachineSpec spec, Path disk, Ports ports) {
+    public Machine(MachineSpec spec, Ports ports) {
         this.spec = spec;
-        this.disk = disk;
         this.ports = ports;
-        this.files = sharedFolder(spec, ports);
+        this.files = sharedFolder();
         terminal.setReply(text -> keyboard.add(text.getBytes(StandardCharsets.UTF_8)));
     }
 
-    private static HostFiles sharedFolder(MachineSpec spec, Ports ports) {
+    /** Changes the parts. Only while the computer is off. */
+    public void fit(MachineSpec spec) {
+        if (isOn()) throw new IllegalStateException("The computer is on");
+        this.spec = spec;
+    }
+
+    private HostFiles sharedFolder() {
         final HostFiles files = new HostFiles()
-                .text("hardware/computer", () -> spec.brand() + " " + spec.model())
-                .text("hardware/bios", spec::bios)
-                .text("hardware/board", spec::board)
-                .text("hardware/cpu", () -> spec.cpu() + " " + spec.cpuMhz() + " MHz")
-                .text("hardware/memory", () -> spec.ram() + " " + spec.ramMb() + " MB")
-                .text("hardware/video", spec::gpu)
-                .text("hardware/disk", () -> spec.disk() + " " + spec.diskMb() + " MB")
-                .text("hardware/cpuinfo", () -> "processor\t: 0\nmodel name\t: " + spec.cpu()
-                        + "\ncpu MHz\t\t: " + spec.cpuMhz() + ".000\nisa\t\t: rv64imafdc");
+                .text("hardware/computer", () -> spec.model().toString())
+                .text("hardware/bios", () -> spec.model().bios())
+                .text("hardware/board", () -> spec.model().board())
+                .text("hardware/cpu", () -> spec.cpu().label())
+                .text("hardware/memory", () -> spec.ramMb() + " MB: " + spec.ramLabel())
+                .text("hardware/video", () -> spec.video() == null ? "none" : spec.video().label())
+                .text("hardware/disk", () -> spec.disks().getFirst().part().label())
+                .text("hardware/disk2", () -> spec.disks().size() > 1 ? spec.disks().get(1).part().label() : "none")
+                .text("hardware/keyboard", () -> ports.keyboard ? "plugged in" : "none")
+                .text("hardware/mouse", () -> ports.mouse ? "plugged in" : "none")
+                .text("hardware/cpuinfo", () -> "processor\t: 0\nmodel name\t: " + spec.cpu().brand + " " + spec.cpu().model
+                        + "\ncpu MHz\t\t: " + spec.cpu().amount + ".000\nisa\t\t: rv64imafdc");
         for (int i = 0; i < Ports.COUNT; i++) {
             final int port = i;
             final String dir = "ports/com" + (i + 1) + "/";
@@ -123,7 +137,7 @@ public final class Machine {
             try {
                 slice();
             } catch (Throwable e) {
-                LOG.error("{} {} stopped working", spec.brand(), spec.model(), e);
+                LOG.error("{} stopped working", spec.model(), e);
                 cutPower();
             } finally {
                 busy.set(false);
@@ -148,18 +162,49 @@ public final class Machine {
         if (power == Power.STARTING) {
             if (!selfTest(postTick++)) return;
             terminal.clear();
-            board = createBoard();
+            board = createBoard(bootDisk);
             power = Power.RUNNING;
         }
-        if (board != null && !board.run(spec.cpuMhz() * 1_000_000 / TICKS_PER_SECOND, terminal::write, keyboard)) cutPower();
+        if (board != null && !board.run(spec.cpu().amount * 1_000_000 / TICKS_PER_SECOND, terminal::write, keyboard)) cutPower();
     }
 
-    private Board createBoard() throws IOException {
-        if (!Files.exists(disk)) installSystem(disk);
-        final BlockDevice media = new CountingDisk(ByteBufferBlockDevice.createFromFile(disk.toFile(), false));
-        try (InputStream firmware = resource("firmware.bin")) {
-            return new Board(firmware.readAllBytes(), 8192, spec.cpuMhz() * 1_000_000, spec.ramMb(), files, media);
+    private Board createBoard(int bootDisk) throws IOException {
+        final BlockDevice[] media = new BlockDevice[spec.disks().size()];
+        for (int i = 0; i < media.length; i++) {
+            final MachineSpec.Disk disk = spec.disks().get(i);
+            media[i] = new CountingDisk(ByteBufferBlockDevice.createFromFile(disk.image().toFile(), disk.part().amount * 1024L * 1024, false));
         }
+        try (InputStream firmware = resource("firmware.bin")) {
+            return new Board(firmware.readAllBytes(), 8192, spec.cpu().amount * 1_000_000, spec.ramMb(), files, bootDisk, media);
+        }
+    }
+
+    /** Makes sure the image files of all disks exist. */
+    private void prepareDisks() throws IOException {
+        for (MachineSpec.Disk disk : spec.disks()) {
+            if (Files.exists(disk.image())) continue;
+            if (disk.withSystem()) {
+                installSystem(disk.image());
+                continue;
+            }
+            Files.createDirectories(disk.image().getParent());
+            try (var file = Files.newByteChannel(disk.image(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE, StandardOpenOption.SPARSE)) {
+                file.position(disk.part().amount * 1024L * 1024 - 1);
+                file.write(ByteBuffer.allocate(1));
+            }
+        }
+    }
+
+    /** Index of the first disk with a system on it, or -1. Minestone names the disks it can start from. */
+    private int findBootDisk() throws IOException {
+        for (int i = 0; i < spec.disks().size(); i++) {
+            final ByteBuffer label = ByteBuffer.allocate(SYSTEM_LABEL.length());
+            try (var file = Files.newByteChannel(spec.disks().get(i).image())) {
+                file.position(LABEL_OFFSET).read(label);
+            }
+            if (new String(label.array(), StandardCharsets.US_ASCII).equals(SYSTEM_LABEL)) return i;
+        }
+        return -1;
     }
 
     /** Pre-built computers come with the system already on the disk. */
@@ -177,36 +222,55 @@ public final class Machine {
                 () -> "Missing " + name + ". Run gradlew buildMinestone.");
     }
 
-    /** The BIOS screen. Returns true once it is done. */
-    private boolean selfTest(int t) {
+    /** The BIOS screen. Returns true once it is done. Stays false for good when something important is missing. */
+    private boolean selfTest(int t) throws IOException {
+        if (spec.cpu() == null) return false; // The fan turns, and nothing else happens.
+        if (spec.ram().isEmpty()) { // One long beep after another.
+            if (t % 30 == 12) terminal.print("\u0007");
+            return false;
+        }
+        if (spec.video() == null && (t == 12 || t == 20 || t == 24)) terminal.print("\u0007");
         if (t < 10) return false; // The picture tube warms up.
-        final String label = "\u001b[37m%-14s\u001b[1m%s\u001b[0m\r\n";
         final int memoryStart = 26, memoryTicks = 28, kb = spec.ramMb() * 1024;
         if (t == 10) {
-            terminal.print("\u001b[1;33m" + spec.bios() + "\u001b[0m\r\n");
-            terminal.print(spec.brand() + " " + spec.model() + "\r\n");
-            terminal.print("(C) 1989 " + spec.brand() + " Computer Corporation\r\n\r\n");
-        } else if (t == 16) terminal.print(label.formatted("Board", spec.board()));
-        else if (t == 20) terminal.print(label.formatted("Processor", spec.cpu() + " " + spec.cpuMhz() + " MHz"));
+            terminal.print("\u001b[1;33m" + spec.model().bios() + "\u001b[0m\r\n");
+            terminal.print(spec.model() + "\r\n");
+            terminal.print("(C) 1989 " + spec.model().brand() + " Computer Corporation\r\n\r\n");
+        } else if (t == 16) report("Board", spec.model().board());
+        else if (t == 20) report("Processor", spec.cpu().label());
         else if (t >= memoryStart && t < memoryStart + memoryTicks) {
-            final int counted = kb * (t - memoryStart + 1) / memoryTicks;
-            terminal.print("\r" + label.formatted("Memory", counted + " KB").stripTrailing());
-        } else if (t == memoryStart + memoryTicks) terminal.print("\r" + label.formatted("Memory", kb + " KB  " + spec.ram()));
-        else if (t == 58) terminal.print(label.formatted("Video", spec.gpu()));
-        else if (t == 64) terminal.print(label.formatted("Disk", spec.disk() + " " + spec.diskMb() + " MB"));
-        else if (t == 70) {
+            terminal.print("\r" + LINE.formatted("Memory", kb * (t - memoryStart + 1) / memoryTicks + " KB").stripTrailing());
+        } else if (t == memoryStart + memoryTicks) {
+            terminal.print("\r");
+            report("Memory", kb + " KB  " + spec.ramLabel());
+        } else if (t == 58) report("Video", spec.video() == null ? "none" : spec.video().label());
+        else if (t == 62) report("Keyboard", ports.keyboard ? "found" : "\u001b[31mnot plugged in");
+        else if (t == 64) report("Mouse", ports.mouse ? "found" : "none");
+        else if (t == 68) {
+            prepareDisks();
+            bootDisk = findBootDisk();
+            for (int i = 0; i < spec.disks().size(); i++) report("Disk " + (i + 1), spec.disks().get(i).part().label());
+        } else if (t == 74) {
             int used = 0;
             for (int i = 0; i < Ports.COUNT; i++) if (ports.device(i) != null) used++;
-            terminal.print(label.formatted("Serial ports", Ports.COUNT + " found, " + used + " in use"));
-        } else if (t == 78) terminal.print("\r\n\u001b[1;32mStarting Microbloc Minestone\u001b[0m\r\n\u0007");
-        return t >= 96;
+            report("Serial ports", Ports.COUNT + " found, " + used + " in use");
+        } else if (t == 80) {
+            if (bootDisk >= 0) terminal.print("\r\n\u001b[1;32mStarting Microbloc Minestone\u001b[0m\r\n\u0007");
+            else terminal.print("\r\n\u001b[1;31m" + (spec.disks().isEmpty() ? "No disk found." : "No system found on any disk.")
+                    + "\u001b[0m\r\nSwitch off and put in a disk with a system on it.\r\n\u0007");
+        }
+        return t >= 98 && bootDisk >= 0;
+    }
+
+    private void report(String what, String value) {
+        terminal.print(LINE.formatted(what, value));
     }
 
     private void cutPower() {
         try {
             if (board != null) board.close();
         } catch (IOException e) {
-            LOG.error("Could not close the disk {}", disk, e);
+            LOG.error("Could not close the disks of a {}", spec.model(), e);
         }
         board = null;
         askPowerOff = switchedOn = false;

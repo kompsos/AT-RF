@@ -1,0 +1,365 @@
+package kompsos.atrf.block;
+
+import com.mojang.serialization.MapCodec;
+import kompsos.atrf.AtRf;
+import kompsos.atrf.vm.Part;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** One block space with any of a computer, monitor, keyboard and mouse. The front faces {@link #FACING}. */
+public final class DeskBlock extends BaseEntityBlock {
+    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    /** The computer here is on. */
+    public static final BooleanProperty ON = BooleanProperty.create("on");
+    /** The monitor here shows a picture. */
+    public static final BooleanProperty LIT = BooleanProperty.create("lit");
+    /** The lid of the computer here is up or moving. */
+    public static final BooleanProperty OPEN = BooleanProperty.create("open");
+
+    /** The lid when it stands up, the button, and where the two screws of the lid are. */
+    public static final AABB LID = new AABB(1, 4, 15.4, 15, 15, 16);
+    private static final AABB BUTTON = new AABB(0.9, 0, 4, 5, 4, 5.3);
+    public static final Vec3[] SCREWS = {new Vec3(2.6, 4, 6.6), new Vec3(13.4, 4, 6.6)};
+
+    /** What the client does when a player uses a piece. */
+    public interface Use {
+        void use(DeskBlockEntity desk, Piece piece, boolean closeUp);
+    }
+
+    public static Use onUse = (desk, piece, closeUp) -> {};
+
+    private static final Map<BlockState, VoxelShape> OUTLINES = new ConcurrentHashMap<>(), COLLISIONS = new ConcurrentHashMap<>();
+
+    public DeskBlock(Properties properties) {
+        super(properties);
+        BlockState state = defaultBlockState().setValue(FACING, Direction.NORTH).setValue(ON, false).setValue(LIT, false).setValue(OPEN, false);
+        // Computers from 0.1.0 were a computer, monitor and keyboard in one.
+        for (Piece piece : Piece.values()) state = state.setValue(piece.property, piece != Piece.MOUSE);
+        registerDefaultState(state);
+    }
+
+    // ---------------------------------------------------------------- shape
+
+    /** Turns model coordinates (sixteenths, front to the north) into a position inside the block. */
+    public static Vec3 toWorld(Direction facing, double x, double y, double z) {
+        x /= 16;
+        y /= 16;
+        z /= 16;
+        return switch (facing) {
+            case EAST -> new Vec3(1 - z, y, x);
+            case SOUTH -> new Vec3(1 - x, y, 1 - z);
+            case WEST -> new Vec3(z, y, 1 - x);
+            default -> new Vec3(x, y, z);
+        };
+    }
+
+    /** The other way around, for a point in the world. */
+    public static Vec3 toModel(BlockState state, BlockPos pos, Vec3 point) {
+        final Vec3 p = point.subtract(Vec3.atLowerCornerOf(pos)).scale(16);
+        return switch (state.getValue(FACING)) {
+            case EAST -> new Vec3(p.z, p.y, 16 - p.x);
+            case SOUTH -> new Vec3(16 - p.x, p.y, 16 - p.z);
+            case WEST -> new Vec3(16 - p.z, p.y, p.x);
+            default -> p;
+        };
+    }
+
+    public static AABB toWorld(Direction facing, AABB box) {
+        return new AABB(toWorld(facing, box.minX, box.minY, box.minZ), toWorld(facing, box.maxX, box.maxY, box.maxZ));
+    }
+
+    private static VoxelShape shape(BlockState state, boolean detailed) {
+        final List<AABB> boxes = new ArrayList<>();
+        for (Piece piece : Piece.values()) {
+            if (!piece.in(state)) continue;
+            if (piece != Piece.CASE || !state.getValue(OPEN) || !detailed) {
+                boxes.add(piece.box(state));
+                continue;
+            }
+            // An open case is hollow, so that players can reach the parts.
+            final AABB box = piece.box(state);
+            boxes.add(new AABB(box.minX, 0, box.minZ, box.maxX, 0.9, box.maxZ));
+            boxes.add(new AABB(box.minX, 0, box.minZ, box.maxX, 4, box.minZ + 0.5));
+            boxes.add(new AABB(box.minX, 0, box.maxZ - 0.5, box.maxX, 4, box.maxZ));
+            boxes.add(new AABB(box.minX, 0, box.minZ, box.minX + 0.5, 4, box.maxZ));
+            boxes.add(new AABB(box.maxX - 0.5, 0, box.minZ, box.maxX, 4, box.maxZ));
+            boxes.add(LID);
+            for (Slot slot : Slot.values()) boxes.add(slot.reach);
+        }
+        VoxelShape shape = Shapes.empty();
+        for (AABB box : boxes) shape = Shapes.or(shape, Shapes.create(toWorld(state.getValue(FACING), box)));
+        return shape;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return OUTLINES.computeIfAbsent(state, s -> shape(s, true));
+    }
+
+    @Override
+    protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return COLLISIONS.computeIfAbsent(state, s -> shape(s, false));
+    }
+
+    // ---------------------------------------------------------------- state
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return simpleCodec(DeskBlock::new);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, ON, LIT, OPEN);
+        for (Piece piece : Piece.values()) builder.add(piece.property);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new DeskBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return createTickerHelper(type, AtRf.DESK_ENTITY.get(), level.isClientSide ? DeskBlockEntity::clientTick : DeskBlockEntity::serverTick);
+    }
+
+    // ---------------------------------------------------------------- using
+
+    /** Sneaking and clicking opens the close-up view, also with something in hand. */
+    public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
+        final ItemStack stack = event.getItemStack();
+        if (event.getLevel().getBlockState(event.getPos()).getBlock() instanceof DeskBlock && event.getEntity().isSecondaryUseActive()
+                && !(stack.getItem() instanceof PieceItem) && !(stack.getItem() instanceof CableItem)) event.setUseBlock(TriState.TRUE);
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (stack.getItem() instanceof CableItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION; // It plugs itself in.
+        final ItemInteractionResult done = ItemInteractionResult.sidedSuccess(level.isClientSide);
+        if (stack.getItem() instanceof PieceItem item) {
+            if (item.piece.in(state) || player.isSecondaryUseActive()) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION; // Next to it instead.
+            if (level.isClientSide) return done;
+            if (item.piece == Piece.MONITOR && state.getValue(OPEN)) return say(player, "close_first");
+            desk.put(item.piece, stack);
+            stack.consume(1, player);
+            level.playSound(null, pos, soundType.getPlaceSound(), SoundSource.BLOCKS, 0.8F, 1);
+            return done;
+        }
+        final Vec3 point = toModel(state, pos, hit.getLocation());
+        final boolean tool = stack.is(AtRf.SCREWDRIVER);
+        final Part part = PartItem.of(stack);
+        if (player.isSecondaryUseActive() || !tool && part == null || Piece.at(state, point) != Piece.CASE && !LID.inflate(0.1).contains(point)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (level.isClientSide) return done;
+        if (tool) return useScrewdriver(state, player, desk, point);
+
+        if (!desk.lidOpen()) return say(player, "open_first");
+        if (state.getValue(ON)) return say(player, "switch_off");
+        final Slot slot = freeSlot(desk, part, Slot.at(point));
+        if (slot == null) return say(player, "no_room");
+        desk.setPart(slot, stack.copyWithCount(1));
+        if (stack.has(AtRf.DISK)) stack.shrink(1); // Also in creative, so that no two disks hold the same files.
+        else stack.consume(1, player);
+        player.displayClientMessage(Component.translatable("message.atrf.case.fitted", part.label()), true);
+        return done;
+    }
+
+    private static ItemInteractionResult useScrewdriver(BlockState state, Player player, DeskBlockEntity desk, Vec3 point) {
+        if (Piece.MONITOR.in(state)) return say(player, "monitor_first");
+        if (desk.lidOpen()) return say(player, "close_first");
+        desk.turnScrew(nearestScrew(point));
+        return ItemInteractionResult.CONSUME;
+    }
+
+    public static int nearestScrew(Vec3 point) {
+        return point.distanceToSqr(SCREWS[0]) < point.distanceToSqr(SCREWS[1]) ? 0 : 1;
+    }
+
+    /** The slot the player points at when this part fits there, or else the first free one of its kind. */
+    private static Slot freeSlot(DeskBlockEntity desk, Part part, Slot wanted) {
+        if (wanted != null && wanted.kind == part.kind && desk.part(wanted).isEmpty()) return wanted;
+        for (Slot slot : Slot.values()) if (slot.kind == part.kind && desk.part(slot).isEmpty()) return slot;
+        return null;
+    }
+
+    /** The slot with a part in it that a player points at. In the disk bay the upper disk comes first. */
+    public static Slot aimedPart(DeskBlockEntity desk, Vec3 point) {
+        final Slot slot = Slot.at(point);
+        if (slot == null || slot.kind != Part.Kind.DISK) return slot;
+        return desk.part(Slot.DISK2).isEmpty() ? Slot.DISK1 : slot;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return InteractionResult.PASS;
+        final InteractionResult done = InteractionResult.sidedSuccess(level.isClientSide);
+        final Vec3 point = toModel(state, pos, hit.getLocation());
+        final boolean closeUp = player.isSecondaryUseActive();
+        final boolean lid = state.getValue(OPEN) && LID.inflate(0.1).contains(point);
+        final Piece piece = lid ? Piece.CASE : Piece.at(state, point);
+        if (piece == null) return InteractionResult.PASS;
+        if (piece == Piece.CASE && !closeUp) {
+            final boolean top = !desk.lidOpen() && !Piece.MONITOR.in(state) && point.y > 3.9 && desk.screwsOut();
+            final Slot slot = desk.lidOpen() && !lid ? aimedPart(desk, point) : null;
+            if (!lid && slot == null && BUTTON.contains(point)) {
+                if (!level.isClientSide) desk.pressPower();
+                return done;
+            }
+            if (lid || top) {
+                if (!level.isClientSide) desk.moveLid();
+                return done;
+            }
+            if (state.getValue(OPEN)) {
+                if (!level.isClientSide && slot != null && !desk.part(slot).isEmpty()) takePart(state, player, desk, slot);
+                return done;
+            }
+        }
+        if (level.isClientSide) onUse.use(desk, piece, closeUp);
+        return done;
+    }
+
+    private static void takePart(BlockState state, Player player, DeskBlockEntity desk, Slot slot) {
+        if (state.getValue(ON)) {
+            say(player, "switch_off");
+            return;
+        }
+        if (slot == desk.videoSlot() && desk.cable(DeskBlockEntity.DISPLAY) != null) {
+            say(player, "unplug_display");
+            return;
+        }
+        final ItemStack stack = desk.takePart(slot);
+        player.displayClientMessage(Component.translatable("message.atrf.case.taken", PartItem.of(stack).label()), true);
+        if (player.getMainHandItem().isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        else if (!player.addItem(stack)) player.drop(stack, false);
+    }
+
+    private static ItemInteractionResult say(Player player, String key) {
+        player.displayClientMessage(Component.translatable("message.atrf.case." + key), true);
+        return ItemInteractionResult.CONSUME;
+    }
+
+    // ---------------------------------------------------------------- taking away
+
+    /** The piece a player looks at. */
+    private static Piece aimed(BlockState state, BlockPos pos, Player player) {
+        final Vec3 eye = player.getEyePosition(), end = eye.add(player.getViewVector(1).scale(player.blockInteractionRange() + 1));
+        Piece best = null;
+        double nearest = Double.MAX_VALUE;
+        for (Piece piece : Piece.values()) {
+            if (!piece.in(state)) continue;
+            final AABB box = toWorld(state.getValue(FACING), piece.box(state)).move(pos);
+            final double distance = box.contains(eye) ? 0 : box.clip(eye, end).map(eye::distanceToSqr).orElse(Double.MAX_VALUE);
+            if (distance < nearest) {
+                nearest = distance;
+                best = piece;
+            }
+        }
+        return best;
+    }
+
+    private static int count(BlockState state) {
+        int count = 0;
+        for (Piece piece : Piece.values()) if (piece.in(state)) count++;
+        return count;
+    }
+
+    /** Takes only the piece the player looks at, when there are more in this space. */
+    @Override
+    public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
+        if (!(level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        // In creative nothing drops, but files shouldn't get lost.
+        final boolean keep = player.isCreative() && desk.hasUsedDisk();
+        if (count(state) == 1) {
+            if (!level.isClientSide && keep) popResource(level, pos, desk.stackOf(Piece.CASE));
+            return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        }
+        final Piece piece = aimed(state, pos, player);
+        if (piece == null || level.isClientSide) return false;
+        final ItemStack stack = desk.remove(piece);
+        if (!player.isCreative() || keep && piece == Piece.CASE) popResource(level, pos, stack);
+        return false;
+    }
+
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+        final List<ItemStack> drops = new ArrayList<>();
+        if (builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof DeskBlockEntity desk) {
+            for (Piece piece : Piece.values()) if (piece.in(state)) drops.add(desk.stackOf(piece));
+        }
+        return drops;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof DeskBlockEntity desk) desk.unplugAll();
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
+
+    @Override
+    public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
+        final Piece piece = Piece.at(state, toModel(state, pos, target.getLocation()));
+        return new ItemStack((piece == null ? Piece.CASE : piece).item());
+    }
+}

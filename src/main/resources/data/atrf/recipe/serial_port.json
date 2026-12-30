@@ -4,7 +4,7 @@
   "pattern": [
     " N ",
     "NRN",
-    "SSS"
+    "TTT"
   ],
   "key": {
     "N": {
@@ -13,7 +13,7 @@
     "R": {
       "tag": "c:dusts/redstone"
     },
-    "S": {
+    "T": {
       "item": "minecraft:stone"
     }
   },

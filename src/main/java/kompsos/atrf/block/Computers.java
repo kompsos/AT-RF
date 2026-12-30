@@ -1,8 +1,8 @@
 package kompsos.atrf.block;
 
 import com.mojang.logging.LogUtils;
-import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import org.slf4j.Logger;
 
@@ -20,13 +20,13 @@ import java.util.concurrent.TimeUnit;
  */
 public final class Computers {
     private static final Logger LOG = LogUtils.getLogger();
-    private static final Map<UUID, ComputerBlockEntity> OPEN = new HashMap<>();
+    private static final Map<UUID, DeskBlockEntity> OPEN = new HashMap<>();
     private static final Map<UUID, CompletableFuture<Void>> CLOSING = new HashMap<>();
 
     private Computers() {}
 
-    /** Reserves a disk. Returns the wanted one, or a new one when another computer is using it. */
-    static UUID claim(UUID wanted, ComputerBlockEntity computer) {
+    /** Reserves a disk. Returns the wanted one, or a new one when it is already in use. */
+    static UUID claim(UUID wanted, DeskBlockEntity computer) {
         final UUID disk = wanted == null || OPEN.getOrDefault(wanted, computer) != computer ? UUID.randomUUID() : wanted;
         OPEN.put(disk, computer);
         return disk;
@@ -40,9 +40,14 @@ public final class Computers {
         return false;
     }
 
-    static void release(UUID disk, ComputerBlockEntity computer) {
-        if (disk == null || !OPEN.remove(disk, computer)) return;
-        CLOSING.put(disk, computer.shutDown());
+    /** Gives back every disk of a computer once it has shut down. */
+    static void release(DeskBlockEntity computer) {
+        final CompletableFuture<Void> off = computer.shutDown();
+        OPEN.entrySet().removeIf(e -> {
+            if (e.getValue() != computer) return false;
+            CLOSING.put(e.getKey(), off);
+            return true;
+        });
     }
 
     static Path diskImage(MinecraftServer server, UUID disk) {
@@ -51,7 +56,7 @@ public final class Computers {
 
     /** Lets every computer save its files before the world closes. */
     public static void onServerStopping(ServerStoppingEvent event) {
-        List.copyOf(OPEN.entrySet()).forEach(e -> release(e.getKey(), e.getValue()));
+        List.copyOf(OPEN.values()).stream().distinct().forEach(Computers::release);
         try {
             CompletableFuture.allOf(CLOSING.values().toArray(CompletableFuture[]::new)).get(20, TimeUnit.SECONDS);
         } catch (Exception e) {

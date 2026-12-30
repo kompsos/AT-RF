@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "NUN",
+    "CCC",
+    "NSN"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "N": {
+      "tag": "c:nuggets/iron"
+    },
+    "S": {
+      "tag": "c:strings"
+    },
+    "U": {
+      "tag": "c:dyes/blue"
+    }
+  },
+  "result": {
+    "id": "atrf:display_cable",
+    "count": 2
+  }
+}

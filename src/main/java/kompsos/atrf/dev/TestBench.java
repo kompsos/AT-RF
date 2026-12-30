@@ -1,8 +1,11 @@
 package kompsos.atrf.dev;
 
 import kompsos.atrf.AtRf;
-import kompsos.atrf.block.ComputerBlock;
+import kompsos.atrf.block.DeskBlock;
+import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
+import kompsos.atrf.vm.Part;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -15,11 +18,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+import java.util.Arrays;
 import java.util.List;
 
 /** Sets up the bench in the development test world. Does nothing in a normal game. */
@@ -29,6 +35,12 @@ public final class TestBench {
     public static final BlockPos COMPUTER = new BlockPos(0, -59, 0);
     public static final BlockPos LAMP = new BlockPos(3, -59, 0), LAMP_PORT = LAMP.west();
     public static final BlockPos LEVER_BLOCK = new BlockPos(-3, -59, 0), LEVER = LEVER_BLOCK.north(), LEVER_PORT = LEVER_BLOCK.east();
+
+    /** A setup with every piece in a space of its own. Nothing is plugged in yet. */
+    public static final BlockPos SPREAD_CASE = new BlockPos(5, -60, -2), SPREAD_MONITOR = new BlockPos(5, -59, -4),
+            SPREAD_KEYBOARD = new BlockPos(4, -59, -4), SPREAD_MOUSE = new BlockPos(4, -59, -3);
+    /** A computer on the floor to work on, and a barrel with parts for it. */
+    public static final BlockPos WORKSHOP = new BlockPos(-5, -60, -4), BARREL = new BlockPos(-5, -60, -2);
 
     private TestBench() {}
 
@@ -49,22 +61,50 @@ public final class TestBench {
             put(level, at, (edge ? Blocks.POLISHED_DEEPSLATE : Blocks.POLISHED_ANDESITE).defaultBlockState());
         }
         for (int x = -3; x <= 3; x++) put(level, new BlockPos(x, -60, 0), Blocks.SPRUCE_PLANKS.defaultBlockState());
-        put(level, COMPUTER, AtRf.COMPUTER.get().defaultBlockState().setValue(ComputerBlock.FACING, Direction.NORTH));
+        put(level, COMPUTER, desk(Direction.NORTH, Piece.values()));
+        if (level.getBlockEntity(COMPUTER) instanceof DeskBlockEntity desk) {
+            for (int cable : new int[]{DeskBlockEntity.DISPLAY, DeskBlockEntity.KEYBOARD, DeskBlockEntity.MOUSE}) desk.plug(cable, COMPUTER);
+        }
         put(level, LAMP, Blocks.REDSTONE_LAMP.defaultBlockState());
         put(level, LAMP_PORT, port(Direction.WEST));
         put(level, LEVER_BLOCK, Blocks.IRON_BLOCK.defaultBlockState());
         put(level, LEVER, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACING, Direction.NORTH));
         put(level, LEVER_PORT, port(Direction.EAST));
 
+        for (BlockPos at : BlockPos.betweenClosed(4, -60, -4, 5, -60, -3)) put(level, at, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        put(level, SPREAD_CASE, desk(Direction.WEST, Piece.CASE));
+        put(level, SPREAD_MONITOR, desk(Direction.WEST, Piece.MONITOR));
+        put(level, SPREAD_KEYBOARD, desk(Direction.WEST, Piece.KEYBOARD));
+        put(level, SPREAD_MOUSE, desk(Direction.WEST, Piece.MOUSE));
+
+        put(level, WORKSHOP, desk(Direction.EAST, Piece.CASE));
+        put(level, BARREL, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
+        if (level.getBlockEntity(BARREL) instanceof BarrelBlockEntity barrel) {
+            int slot = 0;
+            for (Part part : Part.values()) {
+                final ItemStack stack = AtRf.stack(part);
+                stack.setCount(Math.min(4, stack.getMaxStackSize()));
+                barrel.setItem(slot++, stack);
+            }
+            for (var item : Arrays.asList(AtRf.COMPUTER_ITEM, AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM)) barrel.setItem(slot++, new ItemStack(item.get()));
+        }
+
         player.teleportTo(level, 0.5, -60, -2.2, 0, 12);
         player.getInventory().clearContent();
         player.getInventory().add(guide());
-        player.getInventory().add(new ItemStack(AtRf.SERIAL_CABLE.get(), 16));
+        for (var item : List.of(AtRf.SERIAL_CABLE, AtRf.DISPLAY_CABLE, AtRf.PERIPHERAL_CABLE)) player.getInventory().add(new ItemStack(item.get(), 16));
+        player.getInventory().add(new ItemStack(AtRf.SCREWDRIVER.get()));
         player.getInventory().add(new ItemStack(AtRf.SERIAL_PORT_ITEM.get(), 16));
-        player.getInventory().add(new ItemStack(AtRf.COMPUTER_ITEM.get()));
-        for (var item : List.of(Items.LEVER, Items.REDSTONE_LAMP, Items.IRON_DOOR, Items.PISTON)) {
-            player.getInventory().add(new ItemStack(item, 16));
+        int slot = 9;
+        for (var item : List.of(Items.LEVER, Items.REDSTONE_LAMP, Items.IRON_DOOR, Items.PISTON, Items.OAK_BUTTON, Items.DAYLIGHT_DETECTOR)) {
+            player.getInventory().setItem(slot++, new ItemStack(item, 16));
         }
+    }
+
+    private static BlockState desk(Direction facing, Piece... pieces) {
+        BlockState state = AtRf.DESK.get().defaultBlockState().setValue(DeskBlock.FACING, facing);
+        for (Piece piece : Piece.values()) state = state.setValue(piece.property, Arrays.asList(pieces).contains(piece));
+        return state;
     }
 
     private static BlockState port(Direction facing) {
@@ -78,11 +118,13 @@ public final class TestBench {
     private static ItemStack guide() {
         final ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
         final List<Filterable<Component>> pages = java.util.stream.Stream.of(
-                "AT/RF test bench\n\n1. Hold the serial cable. Click the port on the lamp, then the computer. That is com1.\n\n2. Do the same for the port on the iron block. That is com2.",
-                "3. Click the power button on the right of the case, or click the monitor and use the button there.\n\n4. Wait for the prompt, about 20 seconds.",
-                "5. Type:\n\ndriver list\ndriver install lamp\ndriver attach lamp com1\nlamp on\nlamp off",
-                "6. Type:\n\ndriver install lever\ndriver attach lever com2\nlever\n\nPull the lever and run lever again.",
-                "minestone-help lists the other commands.\n\npoweroff shuts down.\n\nSneak and click a port with an empty hand to unplug its cable."
+                "AT/RF test bench\n\nIn front of you: a setup in one block, already plugged in.\n\nOn your left: the same pieces in blocks of their own, not plugged in.\n\nOn your right: a computer to open, and a barrel of parts.",
+                "Start it\n\n1. Click the power button on the case.\n\n2. Click the monitor or the keyboard to use it. Esc steps away.\n\n3. Sneak and click for the close-up screen.\n\nThe prompt takes about 20 seconds.",
+                "Redstone\n\nWith a serial cable, click the port on the lamp, then the case. That is com1. Do the same for the port on the iron block, which gets com2. Then type:\n\ndriver install lamp\ndriver attach lamp com1\nlamp on",
+                "driver install lever\ndriver attach lever com2\nlever\n\nPull the lever and run lever again.\n\nminestone-help lists the other commands. poweroff shuts down.",
+                "Plug in the setup on your left\n\nDisplay cable: click the monitor, then the case.\n\nPeripheral cable: click the keyboard, then the case. The mouse works the same way.\n\nClick a plugged-in piece with the cable to unplug it.",
+                "Open the case\n\n1. Click the lid near each screw with the screwdriver.\n\n2. Click the lid.\n\n3. Click a part with an empty hand to take it out. Click with a part to fit it.\n\nThe computer has to be off, and no monitor on top.",
+                "Second disk\n\nFit one from the barrel, start the computer and type:\n\ndisk list\ndisk format\n\nIt then opens at /disk2.\n\nPieces can share a block: click a computer with a monitor, keyboard or mouse in hand."
         ).map(text -> Filterable.passThrough((Component) Component.literal(text))).toList();
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough("AT/RF test bench"), "Kompsos", 0, pages, true));
         return book;

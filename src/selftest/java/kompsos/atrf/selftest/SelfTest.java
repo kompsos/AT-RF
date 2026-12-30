@@ -1,22 +1,41 @@
 package kompsos.atrf.selftest;
 
 import kompsos.atrf.AtRf;
-import kompsos.atrf.block.ComputerBlock;
-import kompsos.atrf.block.ComputerBlockEntity;
+import kompsos.atrf.block.CableItem;
+import kompsos.atrf.block.DeskBlock;
+import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.Piece;
+import kompsos.atrf.block.SerialPortBlock;
+import kompsos.atrf.block.Slot;
 import kompsos.atrf.client.ComputerScreen;
+import kompsos.atrf.client.DeskScreen;
+import kompsos.atrf.client.KeyboardScreen;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.dev.TestWorldClient;
+import kompsos.atrf.vm.Part;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -33,6 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** Plays through the test bench the way a player does, checks every result, takes pictures and quits. */
 @Mod(value = "atrf_selftest", dist = Dist.CLIENT)
@@ -46,78 +66,285 @@ public final class SelfTest {
     private static int ticks;
     private static String marker = "";
     private static int commands;
+    private static boolean planned;
+    /** The computer whose screen the checks read. */
+    private static BlockPos subject = TestBench.COMPUTER;
+    private static volatile String recipes;
 
     public SelfTest() {
         GAME.options.pauseOnLostFocus = false;
-        plan();
         NeoForge.EVENT_BUS.addListener(SelfTest::tick);
     }
+
+    private static final BlockPos DOOR = new BlockPos(1, -60, 3), PISTON = new BlockPos(-1, -60, 3), STONE = new BlockPos(-4, -60, 3), SENSOR = new BlockPos(4, -60, 3);
+    private static final Vec3 BUTTON = new Vec3(2.5, 1.9, 5), CASE_FRONT = new Vec3(12, 2, 5), CASE_TOP = new Vec3(8, 4, 10),
+            LOW_SCREEN = new Vec3(8, 6.5, 5.5), HIGH_SCREEN = new Vec3(8, 10.5, 5.5), KEYBOARD = new Vec3(9, 1.4, 2), MOUSE = new Vec3(2, 1.1, 2);
 
     private static void plan() {
         step("world is ready", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null
                 && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT), 2400);
+        step("every recipe works", () -> server(SelfTest::checkRecipes), () -> "ok".equals(recipes), 60);
         pause(40);
         picture("01-bench-off");
-        step("take the cable", () -> GAME.player.getInventory().selected = 1, () -> GAME.player.getMainHandItem().is(AtRf.SERIAL_CABLE), 20);
-        step("plug lamp port", () -> click(TestBench.LAMP_PORT, Direction.WEST), null, 5);
-        step("into com1", () -> click(TestBench.COMPUTER, Direction.UP), () -> TestBench.LAMP_PORT.equals(computer().cable(0)), 40);
-        step("plug lever port", () -> click(TestBench.LEVER_PORT, Direction.EAST), null, 5);
-        step("into com2", () -> click(TestBench.COMPUTER, Direction.UP), () -> TestBench.LEVER_PORT.equals(computer().cable(1)), 40);
+        view(0.5, -58.6, -4.6, 0, 20);
+        picture("01b-overview");
+
+        plugSerial("lamp", TestBench.LAMP_PORT, 0);
+        plugSerial("lever", TestBench.LEVER_PORT, 1);
         pause(20);
         view(3.2, -58.4, 3.2, 135, 30);
         picture("02-cables");
         view(0.5, -60, -2.2, 0, 12);
-        step("empty hand", () -> GAME.player.getInventory().selected = 8, null, 5);
-        step("press the power button", () -> click(TestBench.COMPUTER, new Vec3(2.5 / 16, 1.9 / 16, 4.5 / 16), Direction.NORTH), () -> computer().lit, 40);
+
+        emptyHand();
+        step("click the monitor while it is off", () -> use(TestBench.COMPUTER, HIGH_SCREEN), null, 5);
+        step("no screen opens", () -> {}, () -> GAME.screen == null, 2);
+        step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
         step("BIOS screen", () -> {}, () -> text().contains("Serial ports  4 found, 2 in use"), 400);
         picture("03-bios");
-        step("open the screen", () -> click(TestBench.COMPUTER, new Vec3(0.5, 0.65, 5.4 / 16), Direction.NORTH), () -> GAME.screen instanceof ComputerScreen, 40);
+        step("click the monitor to use it in the world", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
         step("Linux starts", () -> {}, () -> text().contains("NET: Registered"), 1200);
         picture("04-boot");
         step("prompt", () -> {}, () -> text().contains("minestone:~#"), 1200);
-        picture("05-prompt");
         command("minestone-help");
-        picture("06-help");
-        command("driver install lamp && driver attach lamp com1 && lamp on");
-        step("lamp is lit", () -> {}, () -> GAME.level.getBlockState(TestBench.LAMP).getValue(RedstoneLampBlock.LIT), 60);
+        picture("05-in-world");
+        leave();
+        pause(5);
+        picture("06-stepped-away");
+        step("click the keyboard to use it", () -> use(TestBench.COMPUTER, KEYBOARD), () -> GAME.screen instanceof DeskScreen, 40);
+        command("clear; driver install lamp && driver attach lamp com1 && lamp on");
+        step("lamp is lit", () -> {}, () -> is(TestBench.LAMP, RedstoneLampBlock.LIT), 60);
         command("driver install lever && driver attach lever com2; lever");
         step("lever reads 0", () -> {}, () -> text().contains("\n0\n"), 40);
-        picture("07-drivers");
-        step("leave the screen", () -> GAME.screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0), () -> GAME.screen == null, 20);
+        leave();
+        sneak(true);
+        step("sneak and click for the full screen", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof ComputerScreen, 40);
+        pause(5);
+        picture("07-full-screen");
+        leave();
+        sneak(true);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("the same with something in hand", () -> use(TestBench.COMPUTER, CASE_FRONT), () -> GAME.screen instanceof ComputerScreen, 40);
+        leave();
+        sneak(false);
+        emptyHand();
         pause(10);
         picture("08-lamp-on");
         view(0.5, -60, -0.75, 0, 45);
         picture("09-close-up");
         view(0.5, -60, -2.2, 0, 12);
-        step("pull the lever", () -> click(TestBench.LEVER, Direction.NORTH), () -> GAME.level.getBlockState(TestBench.LEVER).getValue(LeverBlock.POWERED), 40);
+        step("pull the lever", () -> click(TestBench.LEVER, Direction.NORTH), () -> is(TestBench.LEVER, LeverBlock.POWERED), 40);
         command("clear; lever; lamp off");
         step("lever reads 15", () -> {}, () -> text().contains("15\n"), 40);
-        step("lamp is dark", () -> {}, () -> !GAME.level.getBlockState(TestBench.LAMP).getValue(RedstoneLampBlock.LIT), 60);
+        step("lamp is dark", () -> {}, () -> !is(TestBench.LAMP, RedstoneLampBlock.LIT), 60);
+
+        // The other drivers.
+        step("build a door, piston, button and sensor", () -> server(level -> {
+            final BlockState door = Blocks.IRON_DOOR.defaultBlockState();
+            level.setBlock(DOOR, door, Block.UPDATE_CLIENTS);
+            level.setBlock(DOOR.above(), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
+            level.setBlock(PISTON, Blocks.PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.UP), Block.UPDATE_ALL);
+            level.setBlock(STONE, Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(STONE.north(), Blocks.OAK_BUTTON.defaultBlockState().setValue(ButtonBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.WALL)
+                    .setValue(ButtonBlock.FACING, Direction.NORTH), Block.UPDATE_ALL);
+            level.setBlock(SENSOR, Blocks.DAYLIGHT_DETECTOR.defaultBlockState(), Block.UPDATE_ALL);
+            for (BlockPos at : List.of(DOOR, SENSOR)) level.setBlock(at.east(), AtRf.SERIAL_PORT.get().defaultBlockState().setValue(SerialPortBlock.FACING, Direction.EAST), Block.UPDATE_ALL);
+            for (BlockPos at : List.of(PISTON, STONE)) level.setBlock(at.west(), AtRf.SERIAL_PORT.get().defaultBlockState().setValue(SerialPortBlock.FACING, Direction.WEST), Block.UPDATE_ALL);
+        }), () -> GAME.level.getBlockState(STONE.west()).is(AtRf.SERIAL_PORT), 40);
+        plugSerial("door", DOOR.east(), 2);
+        plugSerial("piston", PISTON.west(), 3);
+        command("clear; for d in door piston button sensor; do driver install $d; done; driver attach door com3; driver attach piston com4; door open; piston extend");
+        step("door is open", () -> {}, () -> is(DOOR, DoorBlock.OPEN), 60);
+        step("piston is out", () -> {}, () -> is(PISTON, PistonBaseBlock.EXTENDED), 60);
+        view(0.5, -58, 0.8, 0, 35);
+        picture("10-door-and-piston");
+        command("door close; piston retract");
+        step("door is shut", () -> {}, () -> !is(DOOR, DoorBlock.OPEN), 60);
+        step("piston is in", () -> {}, () -> !is(PISTON, PistonBaseBlock.EXTENDED), 60);
+        emptyHand();
+        sneak(true);
+        step("unplug the door", () -> click(DOOR.east(), Direction.EAST), () -> computer().cable(2) == null, 40);
+        step("unplug the piston", () -> click(PISTON.west(), Direction.WEST), () -> computer().cable(3) == null, 40);
+        sneak(false);
+        plugSerial("button", STONE.west(), 2);
+        plugSerial("sensor", SENSOR.east(), 3);
+        command("clear; driver attach button com3; driver attach sensor com4; echo light $(sensor)");
+        step("daylight sensor reads 15", () -> {}, () -> text().contains("light 15"), 40);
+        emptyHand();
+        step("wait for the button", () -> type("while [ $(button) = 0 ]; do :; done; echo button $(button)\r"), null, 30);
+        step("press the button", () -> click(STONE.north(), Direction.NORTH), () -> text().contains("button 15"), 100);
+        view(0.5, -60, -2.2, 0, 12);
+
         command("echo remember-me > /root/note");
-        step("leave the world with the computer on", () -> {
-            GAME.level.disconnect();
-            GAME.disconnect(new TitleScreen());
-            TestWorldClient.reopen();
-        }, null, 5);
-        step("world opens again", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null, 1200);
-        step("cables are still in", () -> {}, () -> TestBench.LAMP_PORT.equals(computer().cable(0)) && TestBench.LEVER_PORT.equals(computer().cable(1)), 40);
+        reopen();
+        step("cables are still in", () -> {}, () -> TestBench.LAMP_PORT.equals(computer().cable(0)) && TestBench.LEVER_PORT.equals(computer().cable(1))
+                && TestBench.COMPUTER.equals(computer().cable(DeskBlockEntity.DISPLAY)), 40);
         step("computer starts again by itself", () -> {}, () -> text().contains("minestone:~#"), 1200);
         command("clear; cat note; lamp on");
-        step("file and drivers are still there", () -> {}, () -> text().contains("remember-me")
-                && GAME.level.getBlockState(TestBench.LAMP).getValue(RedstoneLampBlock.LIT), 60);
-        picture("10-in-world-text");
+        step("file and drivers are still there", () -> {}, () -> text().contains("remember-me") && is(TestBench.LAMP, RedstoneLampBlock.LIT), 60);
         step("shut down", () -> type("poweroff\r"), () -> !computer().lit, 600);
         pause(3);
         picture("11-tube-off");
-        step("lamp goes dark with it", () -> {}, () -> !GAME.level.getBlockState(TestBench.LAMP).getValue(RedstoneLampBlock.LIT), 60);
-        step("break the computer", () -> GAME.getSingleplayerServer().execute(() ->
-                GAME.getSingleplayerServer().overworld().destroyBlock(TestBench.COMPUTER, true)), () -> dropped(AtRf.SERIAL_CABLE.get()) == 2, 60);
-        step("its disk is kept", () -> {}, () -> GAME.level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(6))
-                .stream().anyMatch(e -> e.getItem().is(AtRf.COMPUTER_ITEM) && e.getItem().has(AtRf.DISK)), 60);
-        picture("12-picked-up");
+        step("lamp goes dark with it", () -> {}, () -> !is(TestBench.LAMP, RedstoneLampBlock.LIT), 60);
+
+        separatePieces();
+        workshop();
+
+        step("clear the floor", () -> server(level -> level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(16)).forEach(ItemEntity::discard)), null, 10);
+        step("break the first computer", () -> server(level -> level.destroyBlock(TestBench.COMPUTER, true)),
+                () -> dropped(AtRf.SERIAL_CABLE.get()) == 4 && dropped(AtRf.DISPLAY_CABLE.get()) == 1 && dropped(AtRf.PERIPHERAL_CABLE.get()) == 2, 60);
+        step("all four pieces drop", () -> {}, () -> dropped(AtRf.COMPUTER_ITEM.get()) == 1 && dropped(AtRf.MONITOR_ITEM.get()) == 1
+                && dropped(AtRf.KEYBOARD_ITEM.get()) == 1 && dropped(AtRf.MOUSE_ITEM.get()) == 1, 60);
+        step("put it back down", () -> {
+            final ItemStack old = GAME.level.getEntitiesOfClass(ItemEntity.class, new AABB(TestBench.COMPUTER).inflate(6)).stream()
+                    .map(ItemEntity::getItem).filter(stack -> stack.is(AtRf.COMPUTER_ITEM)).findFirst().orElseThrow().copy();
+            take(old);
+            click(TestBench.COMPUTER.below(), new Vec3(0.5, 1, 0.5), Direction.UP);
+        }, () -> computer() != null && Piece.CASE.in(computer().getBlockState()) && !Piece.MONITOR.in(computer().getBlockState()), 60);
+        emptyHand();
+        step("start it", () -> use(TestBench.COMPUTER, BUTTON), () -> text().contains("minestone:~#"), 1400);
+        plug("keyboard next to it", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_KEYBOARD, KEYBOARD, TestBench.COMPUTER, CASE_FRONT, null);
+        step("that keyboard is still taken, so it came loose", () -> {}, () -> keyboard().host(Piece.KEYBOARD) == null, 40);
+        plug("keyboard now", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_KEYBOARD, KEYBOARD, TestBench.COMPUTER, CASE_FRONT,
+                () -> TestBench.SPREAD_KEYBOARD.equals(computer().cable(DeskBlockEntity.KEYBOARD)));
+        command("clear; cat note");
+        step("its files moved along", () -> {}, () -> text().contains("remember-me"), 40);
+    }
+
+    /** Opens a world from 0.1.0, where the computer, monitor and keyboard were one block. */
+    private static void oldWorld() {
+        step("world is ready", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null, 2400);
+        view(0.5, -60, -2.2, 0, 12);
+        picture("50-old-world");
+        step("everything is still plugged in", () -> {}, () -> TestBench.COMPUTER.equals(computer().cable(DeskBlockEntity.DISPLAY))
+                && TestBench.COMPUTER.equals(computer().cable(DeskBlockEntity.KEYBOARD)), 40);
+        emptyHand();
+        step("start it if it is off", () -> {
+            if (!computer().getBlockState().getValue(DeskBlock.ON)) use(TestBench.COMPUTER, BUTTON);
+        }, () -> computer().lit && text().contains("minestone:~#"), 1400);
+        step("lean in", () -> use(TestBench.COMPUTER, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
+        command("clear; ls -la /root; cat /etc/issue; driver list");
+        picture("51-old-files");
+    }
+
+    /** Monitor, keyboard, mouse and computer in spaces of their own. */
+    private static void separatePieces() {
+        step("look at the separate pieces", () -> subject = TestBench.SPREAD_CASE, null, 1);
+        view(1.4, -59.6, -3.2, -90, 22);
+        picture("20-separate-unplugged");
+        emptyHand();
+        step("click the loose monitor", () -> use(TestBench.SPREAD_MONITOR, LOW_SCREEN), null, 5);
+        step("nothing opens", () -> {}, () -> GAME.screen == null, 2);
+        plug("wrong cable", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_MONITOR, LOW_SCREEN, TestBench.SPREAD_CASE, CASE_FRONT, null);
+        step("is refused", () -> {}, () -> computer().cable(DeskBlockEntity.DISPLAY) == null, 5);
+        plug("monitor", AtRf.DISPLAY_CABLE.get(), TestBench.SPREAD_MONITOR, LOW_SCREEN, TestBench.SPREAD_CASE, CASE_FRONT,
+                () -> TestBench.SPREAD_MONITOR.equals(computer().cable(DeskBlockEntity.DISPLAY)));
+        plug("keyboard", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_KEYBOARD, KEYBOARD, TestBench.SPREAD_CASE, CASE_FRONT,
+                () -> TestBench.SPREAD_KEYBOARD.equals(computer().cable(DeskBlockEntity.KEYBOARD)));
+        plug("mouse", AtRf.PERIPHERAL_CABLE.get(), TestBench.SPREAD_CASE, CASE_FRONT, TestBench.SPREAD_MOUSE, MOUSE,
+                () -> TestBench.SPREAD_MOUSE.equals(computer().cable(DeskBlockEntity.MOUSE)));
+        emptyHand();
+        step("start the separate computer", () -> use(TestBench.SPREAD_CASE, BUTTON),
+                () -> GAME.level.getBlockEntity(TestBench.SPREAD_MONITOR) instanceof DeskBlockEntity monitor && monitor.lit, 60);
+        step("prompt on the separate monitor", () -> {}, () -> text().contains("minestone:~#"), 1400);
+        picture("21-separate-on");
+        view(3.2, -59, 0.6, -140, 25);
+        picture("22-separate-cables");
+        view(6.6, -58, -5.6, 40, 30);
+        picture("22b-separate-back");
+        view(2.4, -60, -3.4, -90, 12);
+        step("use it from its keyboard", () -> use(TestBench.SPREAD_KEYBOARD, KEYBOARD), () -> GAME.screen instanceof DeskScreen, 40);
+        command("clear; hardware");
+        picture("23-separate-in-use");
+        step("it sees the mouse and keyboard", () -> {}, () -> text().toLowerCase().contains("mouse") && text().toLowerCase().contains("keyboard"), 40);
+        leave();
+        step("switch it off", () -> type("poweroff\r"), () -> !computer().getBlockState().getValue(DeskBlock.ON), 600);
+    }
+
+    /** Opens a case, swaps parts by hand and puts a monitor on top. */
+    private static void workshop() {
+        step("go to the workshop", () -> subject = TestBench.WORKSHOP, null, 1);
+        view(-3.4, -60, -3.5, 90, 45);
+        emptyHand();
+        step("the lid stays shut with its screws in", () -> use(TestBench.WORKSHOP, CASE_TOP), null, 5);
+        step("shut", () -> {}, () -> !computer().lidOpen() && GAME.screen == null, 5);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("loosen the left screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[0]), () -> computer().screwOut(0), 40);
+        pause(4);
+        picture("30-screwdriver");
+        step("loosen the right screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[1]), () -> computer().screwsOut(), 40);
+        pause(16);
+        emptyHand();
+        step("open the lid", () -> use(TestBench.WORKSHOP, CASE_TOP), () -> computer().lidOpen() && computer().getBlockState().getValue(DeskBlock.OPEN), 40);
+        pause(2);
+        picture("31-lid-moving");
+        pause(14);
+        picture("32-inside");
+        view(-4.1, -59.7, -3.5, 90, 65);
+        picture("33-inside-close");
+
+        emptyHand();
+        step("take the memory out", () -> use(TestBench.WORKSHOP, top(Slot.RAM1)), () -> computer().part(Slot.RAM1).isEmpty(), 40);
+        picture("34-part-leaving");
+        step("it is in the hand", () -> {}, () -> GAME.player.getMainHandItem().is(item(Part.KINGSTONE_32)), 40);
+        emptyHand();
+        step("take the processor out", () -> use(TestBench.WORKSHOP, top(Slot.CPU)), () -> computer().part(Slot.CPU).isEmpty(), 40);
+        emptyHand();
+        step("take the graphics card out", () -> use(TestBench.WORKSHOP, top(Slot.CARD1)), () -> computer().part(Slot.CARD1).isEmpty(), 40);
+        pause(12);
+        picture("35-parts-out");
+        fit(Part.OCS_SHARD_DX4_100, Slot.CPU);
+        fit(Part.MINECRON_64, Slot.RAM2);
+        fit(Part.OCS_FLINT_MGA, Slot.CARD2);
+        fit(Part.WESTERN_DIGGITAL_CAVERN_80, Slot.DISK2);
+        picture("36-part-arriving");
+        pause(12);
+        picture("37-new-parts");
+        step("the wrong slot sends a part to a right one", () -> {
+            take(AtRf.stack(Part.KINGSTONE_16));
+            use(TestBench.WORKSHOP, top(Slot.CPU));
+        }, () -> computer().part(Slot.RAM1).is(item(Part.KINGSTONE_16)), 40);
+        emptyHand();
+        step("close the lid", () -> use(TestBench.WORKSHOP, new Vec3(8, 10, 15.6)), () -> !computer().lidOpen() && !computer().getBlockState().getValue(DeskBlock.OPEN), 60);
+        hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("tighten the left screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[0]), () -> !computer().screwOut(0), 40);
+        step("tighten the right screw", () -> use(TestBench.WORKSHOP, DeskBlock.SCREWS[1]), () -> !computer().screwOut(1), 40);
+
+        for (Piece piece : List.of(Piece.MONITOR, Piece.KEYBOARD, Piece.MOUSE)) {
+            step("add a " + piece.property.getName() + " to the same space", () -> {
+                take(new ItemStack(piece.item()));
+                use(TestBench.WORKSHOP, CASE_TOP.add(0, 0, -4));
+            }, () -> piece.in(computer().getBlockState()), 40);
+        }
+        plug("monitor on top", AtRf.DISPLAY_CABLE.get(), TestBench.WORKSHOP, HIGH_SCREEN, TestBench.WORKSHOP, CASE_FRONT,
+                () -> TestBench.WORKSHOP.equals(computer().cable(DeskBlockEntity.DISPLAY)));
+        plug("keyboard in front", AtRf.PERIPHERAL_CABLE.get(), TestBench.WORKSHOP, KEYBOARD, TestBench.WORKSHOP, CASE_FRONT,
+                () -> TestBench.WORKSHOP.equals(computer().cable(DeskBlockEntity.KEYBOARD)));
+        view(-2.6, -60, -3.5, 90, 28);
+        emptyHand();
+        step("start with the new parts", () -> use(TestBench.WORKSHOP, BUTTON), () -> text().contains("OCS Shard DX4") && text().contains("Minecron 64 MB"), 400);
+        picture("38-new-parts-bios");
+        step("prompt with the new parts", () -> {}, () -> text().contains("minestone:~#"), 1400);
+        command("clear; disk list; disk format --yes; df -h /disk2; disk list");
+        step("the second disk works", () -> {}, () -> text().contains("/disk2"), 40);
+        step("lean in", () -> use(TestBench.WORKSHOP, HIGH_SCREEN), () -> GAME.screen instanceof DeskScreen, 40);
+        pause(12);
+        picture("39-green-screen");
+        leave();
+        step("switch it off by hand", () -> use(TestBench.WORKSHOP, BUTTON), () -> !computer().getBlockState().getValue(DeskBlock.ON), 60);
+        step("take only the monitor away", () -> GAME.gameMode.startDestroyBlock(TestBench.WORKSHOP, Direction.EAST),
+                () -> !Piece.MONITOR.in(computer().getBlockState()) && Piece.CASE.in(computer().getBlockState()) && Piece.KEYBOARD.in(computer().getBlockState()), 60);
+        step("its cable came loose", () -> {}, () -> computer().cable(DeskBlockEntity.DISPLAY) == null, 40);
+        step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
+        view(0.5, -60, -2.2, 0, 12);
     }
 
     private static void tick(ClientTickEvent.Post event) {
+        if (!planned) {
+            planned = true;
+            if (Files.exists(GAME.gameDirectory.toPath().resolve("old-world"))) oldWorld();
+            else plan();
+        }
         if (current == null) {
             current = STEPS.poll();
             ticks = 0;
@@ -177,6 +404,97 @@ public final class SelfTest {
         }, null, 12);
     }
 
+    private static void server(Consumer<ServerLevel> action) {
+        GAME.getSingleplayerServer().execute(() -> action.accept(GAME.getSingleplayerServer().overworld()));
+    }
+
+    /** Crafts everything with the first item that fits each ingredient, and looks for recipes in each other's way. */
+    private static void checkRecipes(ServerLevel level) {
+        final List<String> wrong = new ArrayList<>();
+        final List<Item> made = new ArrayList<>();
+        for (var holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (!holder.id().getNamespace().equals(AtRf.ID) || !(holder.value() instanceof ShapedRecipe recipe)) continue;
+            final List<ItemStack> grid = recipe.getIngredients().stream().map(i -> i.isEmpty() ? ItemStack.EMPTY : i.getItems().length == 0 ? new ItemStack(Blocks.BARRIER) : i.getItems()[0]).toList();
+            final var input = CraftingInput.of(recipe.getWidth(), recipe.getHeight(), grid);
+            final var found = level.getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, level);
+            if (found.size() != 1 || !found.getFirst().id().equals(holder.id())) wrong.add(holder.id() + " gives " + found.stream().map(f -> f.id().toString()).toList());
+            made.add(recipe.assemble(input, level.registryAccess()).getItem());
+        }
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item)) wrong.add(item + " can't be made");
+        }
+        recipes = wrong.isEmpty() ? "ok" : wrong.toString();
+        if (!wrong.isEmpty()) RESULTS.add("Recipes: " + recipes);
+    }
+
+    private static void reopen() {
+        step("leave the world with the computer on", () -> {
+            GAME.level.disconnect();
+            GAME.disconnect(new TitleScreen());
+            TestWorldClient.reopen();
+        }, null, 5);
+        step("world opens again", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null, 1200);
+    }
+
+    private static void take(ItemStack stack) {
+        GAME.player.getInventory().selected = 8;
+        GAME.player.getInventory().setItem(8, stack);
+        GAME.gameMode.handleCreativeModeItemAdd(stack, 44);
+    }
+
+    private static void hold(ItemStack stack) {
+        step("hold something", () -> take(stack), null, 3);
+    }
+
+    private static void emptyHand() {
+        hold(ItemStack.EMPTY);
+    }
+
+    private static void sneak(boolean on) {
+        step("sneak", () -> GAME.options.keyShift.setDown(on), null, 4);
+    }
+
+    private static void leave() {
+        step("step away", () -> GAME.screen.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0), () -> GAME.screen == null, 20);
+    }
+
+    private static void plugSerial(String name, BlockPos port, int com) {
+        hold(new ItemStack(AtRf.SERIAL_CABLE.get()));
+        step("cable into the " + name + " port", () -> click(port, GAME.level.getBlockState(port).getValue(SerialPortBlock.FACING)), null, 5);
+        step("and into com" + (com + 1), () -> use(TestBench.COMPUTER, CASE_FRONT), () -> port.equals(computer().cable(com)), 40);
+    }
+
+    /** Plugs a cable in at both ends. */
+    private static void plug(String name, CableItem cable, BlockPos from, Vec3 fromPoint, BlockPos to, Vec3 toPoint, BooleanSupplier done) {
+        hold(new ItemStack(cable));
+        step("cable for the " + name, () -> use(from, fromPoint), null, 5);
+        step("plug in the " + name, () -> use(to, toPoint), done, done == null ? 5 : 40);
+    }
+
+    private static void fit(Part part, Slot slot) {
+        hold(AtRf.stack(part));
+        step("fit " + part.label(), () -> use(TestBench.WORKSHOP, top(slot)), () -> computer().part(slot).is(item(part)), 40);
+    }
+
+    private static Vec3 top(Slot slot) {
+        final Vec3 center = slot.box.getCenter();
+        return new Vec3(center.x, slot.box.maxY, center.z);
+    }
+
+    private static Item item(Part part) {
+        return AtRf.stack(part).getItem();
+    }
+
+    private static boolean is(BlockPos pos, net.minecraft.world.level.block.state.properties.BooleanProperty property) {
+        final BlockState state = GAME.level.getBlockState(pos);
+        return state.hasProperty(property) && state.getValue(property);
+    }
+
+    /** Clicks a point on a desk, given in model units. */
+    private static void use(BlockPos pos, Vec3 point) {
+        click(pos, DeskBlock.toWorld(GAME.level.getBlockState(pos).getValue(DeskBlock.FACING), point.x, point.y, point.z), Direction.UP);
+    }
+
     /** Runs a shell command and waits until it has finished. */
     private static void command(String line) {
         step(line, () -> {
@@ -188,7 +506,7 @@ public final class SelfTest {
 
     /** Types through the open screen when there is one, so the keyboard handling is tested too. */
     private static void type(String keys) {
-        final ComputerScreen screen = GAME.screen instanceof ComputerScreen open ? open : new ComputerScreen(computer());
+        final KeyboardScreen screen = GAME.screen instanceof KeyboardScreen open ? open : new ComputerScreen(computer(), computer());
         for (char c : keys.toCharArray()) {
             if (c == '\r') screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
             else screen.charTyped(c, 0);
@@ -208,9 +526,12 @@ public final class SelfTest {
                 .stream().map(ItemEntity::getItem).filter(stack -> stack.is(item)).mapToInt(ItemStack::getCount).sum();
     }
 
-    private static ComputerBlockEntity computer() {
-        return GAME.level.getBlockEntity(TestBench.COMPUTER) instanceof ComputerBlockEntity computer
-                && computer.getBlockState().hasProperty(ComputerBlock.ON) ? computer : null;
+    private static DeskBlockEntity computer() {
+        return GAME.level.getBlockEntity(subject) instanceof DeskBlockEntity computer ? computer : null;
+    }
+
+    private static DeskBlockEntity keyboard() {
+        return (DeskBlockEntity) GAME.level.getBlockEntity(TestBench.SPREAD_KEYBOARD);
     }
 
     private static String text() {

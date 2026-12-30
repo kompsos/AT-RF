@@ -8,7 +8,7 @@ public final class ScreenState {
     public final char[] chars = new char[Terminal.COLS * Terminal.ROWS];
     public final byte[] attrs = new byte[Terminal.COLS * Terminal.ROWS];
     public int cursor = -1;
-    public boolean appCursorKeys, diskBusy;
+    public boolean appCursorKeys, diskBusy, mono;
     /** Rows that changed since they were last drawn. */
     public int dirtyRows = (1 << Terminal.ROWS) - 1;
     /** The picture made from this text and how to throw it away. Both belong to the renderer. */
@@ -18,6 +18,12 @@ public final class ScreenState {
     public ScreenState() {
         java.util.Arrays.fill(chars, ' ');
         java.util.Arrays.fill(attrs, Terminal.DEFAULT_ATTR);
+    }
+
+    /** Whether the graphics card knows only one color. */
+    void setMono(boolean mono) {
+        if (this.mono != mono) dirtyRows = (1 << Terminal.ROWS) - 1;
+        this.mono = mono;
     }
 
     public void apply(ScreenPayload update) {

@@ -65,7 +65,7 @@ public final class ScreenPicture extends AbstractTexture {
             if ((screen.dirtyRows >> row & 1) == 0) continue;
             for (int col = 0; col < Terminal.COLS; col++) {
                 final int i = row * Terminal.COLS + col, attr = screen.attrs[i];
-                drawChar(col * 8, row * 16, screen.chars[i], abgr(attr & 15), abgr(attr >> 4 & 15));
+                drawChar(col * 8, row * 16, screen.chars[i], abgr(attr & 15, screen.mono), abgr(attr >> 4 & 15, screen.mono));
             }
         }
         screen.dirtyRows = 0;
@@ -82,13 +82,16 @@ public final class ScreenPicture extends AbstractTexture {
         }
     }
 
-    /** Text color as red, green and blue. */
-    public static int rgb(int color) {
-        return PALETTE[color];
+    /** Text color as red, green and blue. A one-color card shows it in shades of green. */
+    public static int rgb(int color, boolean mono) {
+        final int rgb = PALETTE[color];
+        if (!mono) return rgb;
+        final double bright = color == 0 ? 0 : 0.35 + 0.65 * (0.3 * (rgb >> 16) + 0.59 * (rgb >> 8 & 255) + 0.11 * (rgb & 255)) / 255;
+        return (int) (0x40 * bright) << 16 | (int) (0xFF * bright) << 8 | (int) (0x70 * bright);
     }
 
-    private static int abgr(int color) {
-        final int rgb = PALETTE[color];
+    private static int abgr(int color, boolean mono) {
+        final int rgb = rgb(color, mono);
         // Black glows a little, as on a real picture tube.
         final int r = Math.max(rgb >> 16, 10), g = Math.max(rgb >> 8 & 255, 12), b = Math.max(rgb & 255, 14);
         return 0xFF000000 | b << 16 | g << 8 | r;

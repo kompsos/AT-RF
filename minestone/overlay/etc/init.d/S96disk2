@@ -1,0 +1,4 @@
+#!/bin/sh
+# Opens the second disk when it holds files.
+[ "$1" = start ] && /usr/bin/disk mount
+exit 0

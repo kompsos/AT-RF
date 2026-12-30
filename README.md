@@ -2,12 +2,13 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.1.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.2.0.
 
 ## Try it
 
 Double-click `Play AT-RF.bat`, or run `.\gradlew.bat runTestWorld`. The game opens in a test world with a
-computer, a lamp and a lever on a bench. The book in the hotbar has the steps. Every version makes a new
+compact setup on a bench, a setup with every piece in its own block, and a computer to take apart. The book in
+the hotbar has the steps. Every version makes a new
 test world of its own, in `run/saves`.
 
 | Command | What it does |
@@ -19,14 +20,23 @@ test world of its own, in `run/saves`.
 | `.\gradlew.bat buildMinestone` | Rebuilds the operating system after a change in `minestone/` |
 | `sh tools/selftest.sh` | Plays through the test bench by itself, in a window that is never shown |
 
-## What is in 0.1.0
+## What is in the mod
 
 - **Dellslate System 433D**: a pre-built PC with an Inblock i486DX at 33 MHz, 32 MB of Kingstone memory and
   a 40 MB Seagravel disk. It boots real Linux, called Microbloc Minestone. Files stay on the disk when the
   world closes and when the computer is picked up.
-- **Analog Serial Port**: goes on any side of any block. It powers that block and reads its signal.
-- **Serial Cable**: joins a port to one of the four com ports of a computer, up to 16 blocks away.
+- **ViewSculk 14 monitor, Dellslate keyboard and mouse**: separate pieces. Put them in blocks of their own, or
+  click them onto the computer to share its block. Either way they need a **Display Cable** or a
+  **Peripheral Cable** (8 blocks) to work.
+- **Using it**: click the monitor or keyboard to use the computer in the world. Sneak and click for the full
+  screen.
+- **Parts**: loosen the two screws with a screwdriver, lift the lid, and swap the processor, memory, disks,
+  graphics card and power supply by hand. The parts decide the speed, the memory and the disk space.
+- **Analog Serial Port** and **Serial Cable** (16 blocks): read and power any block from one of the four com ports.
 - **Drivers** for lamps, doors, pistons, levers, buttons and sensors.
+
+Not there yet: the mouse is detected, but there is nothing to point at until the graphical desktop. The board
+stays in the case.
 
 ## Where things are
 

@@ -4,6 +4,9 @@ import java.util.concurrent.atomic.AtomicIntegerArray;
 
 /** The four serial ports on the back of a computer. Shared between the machine and the game thread. */
 public final class Ports {
+    /** Whether these are plugged in. */
+    public volatile boolean keyboard, mouse;
+
     public static final int COUNT = 4;
 
     private final AtomicIntegerArray in = new AtomicIntegerArray(COUNT);

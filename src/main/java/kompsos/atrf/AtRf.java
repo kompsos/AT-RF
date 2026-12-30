@@ -1,22 +1,28 @@
 package kompsos.atrf;
 
-import kompsos.atrf.block.ComputerBlock;
-import kompsos.atrf.block.ComputerBlockEntity;
+import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.Computers;
-import kompsos.atrf.block.SerialCableItem;
+import kompsos.atrf.block.DeskBlock;
+import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.PartItem;
+import kompsos.atrf.block.Piece;
+import kompsos.atrf.block.PieceItem;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.SerialPortBlockEntity;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.net.Net;
-import net.minecraft.core.GlobalPos;
+import kompsos.atrf.vm.Part;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Unit;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -30,6 +36,9 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Mod(AtRf.ID)
@@ -42,37 +51,52 @@ public final class AtRf {
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     private static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ID);
 
-    public static final DeferredBlock<ComputerBlock> COMPUTER = BLOCKS.registerBlock("dellslate_433d", ComputerBlock::new,
+    public static final DeferredBlock<DeskBlock> DESK = BLOCKS.registerBlock("desk", DeskBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(1.5F, 6).sound(SoundType.METAL).noOcclusion()
-                    .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(ComputerBlock.ON) ? 5 : 0));
+                    .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(DeskBlock.LIT) ? 5 : 0));
     public static final DeferredBlock<SerialPortBlock> SERIAL_PORT = BLOCKS.registerBlock("serial_port", SerialPortBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.5F).sound(SoundType.METAL).noOcclusion()
                     .noCollission().pushReaction(PushReaction.DESTROY));
 
-    public static final DeferredItem<BlockItem> COMPUTER_ITEM = ITEMS.registerSimpleBlockItem(COMPUTER, new Item.Properties().stacksTo(1));
+    public static final DeferredItem<PieceItem> COMPUTER_ITEM = piece("dellslate_433d", Piece.CASE);
+    public static final DeferredItem<PieceItem> MONITOR_ITEM = piece("viewsculk_14", Piece.MONITOR);
+    public static final DeferredItem<PieceItem> KEYBOARD_ITEM = piece("dellslate_keyboard", Piece.KEYBOARD);
+    public static final DeferredItem<PieceItem> MOUSE_ITEM = piece("dellslate_mouse", Piece.MOUSE);
     public static final DeferredItem<BlockItem> SERIAL_PORT_ITEM = ITEMS.registerSimpleBlockItem(SERIAL_PORT);
-    public static final DeferredItem<SerialCableItem> SERIAL_CABLE = ITEMS.registerItem("serial_cable", SerialCableItem::new);
+    public static final DeferredItem<CableItem> SERIAL_CABLE = cable("serial_cable", CableItem.Kind.SERIAL);
+    public static final DeferredItem<CableItem> DISPLAY_CABLE = cable("display_cable", CableItem.Kind.DISPLAY);
+    public static final DeferredItem<CableItem> PERIPHERAL_CABLE = cable("peripheral_cable", CableItem.Kind.PERIPHERAL);
+    public static final DeferredItem<Item> SCREWDRIVER = ITEMS.registerSimpleItem("screwdriver", new Item.Properties().stacksTo(1));
+    public static final Map<Part, DeferredItem<PartItem>> PARTS = new EnumMap<>(Part.class);
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ComputerBlockEntity>> COMPUTER_ENTITY = BLOCK_ENTITIES.register(
-            "computer", () -> BlockEntityType.Builder.of(ComputerBlockEntity::new, COMPUTER.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DeskBlockEntity>> DESK_ENTITY = BLOCK_ENTITIES.register(
+            "computer", () -> BlockEntityType.Builder.of(DeskBlockEntity::new, DESK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SerialPortBlockEntity>> SERIAL_PORT_ENTITY = BLOCK_ENTITIES.register(
             "serial_port", () -> BlockEntityType.Builder.of(SerialPortBlockEntity::new, SERIAL_PORT.get()).build(null));
 
-    /** Which disk image belongs to a computer that was picked up. */
+    /** Which disk image belongs to a disk. Blank disks get one when they are first used. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> DISK = COMPONENTS.registerComponentType(
             "disk", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
-    /** Where the first end of a serial cable is plugged in. */
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<GlobalPos>> CABLE_START = COMPONENTS.registerComponentType(
-            "cable_start", b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
+    /** On disks that leave the factory with Microbloc Minestone. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> WITH_SYSTEM = COMPONENTS.registerComponentType(
+            "with_system", b -> b.persistent(Unit.CODEC).networkSynchronized(StreamCodec.unit(Unit.INSTANCE)));
+    /** Where the first end of a cable is plugged in. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CableItem.End>> CABLE_START = COMPONENTS.registerComponentType(
+            "cable_end", b -> b.persistent(CableItem.End.CODEC).networkSynchronized(CableItem.End.STREAM_CODEC));
 
     static {
+        for (Part part : Part.values()) PARTS.put(part, ITEMS.registerItem(part.id(), p -> new PartItem(part, p), new Item.Properties().stacksTo(part.kind == Part.Kind.RAM ? 16 : 1)));
+        BLOCKS.addAlias(id("dellslate_433d"), id("desk")); // Its name in 0.1.0.
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.atrf"))
                 .icon(() -> COMPUTER_ITEM.get().getDefaultInstance())
                 .displayItems((parameters, output) -> {
-                    output.accept(COMPUTER_ITEM);
-                    output.accept(SERIAL_PORT_ITEM);
-                    output.accept(SERIAL_CABLE);
+                    for (var item : List.of(COMPUTER_ITEM, MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
+                            SERIAL_PORT_ITEM, SERIAL_CABLE, SCREWDRIVER)) output.accept(item);
+                    PARTS.values().forEach(output::accept);
+                    final ItemStack system = stack(Part.SEAGRAVEL_ROCK_40);
+                    system.set(WITH_SYSTEM, Unit.INSTANCE);
+                    output.accept(system);
                 }).build());
     }
 
@@ -84,7 +108,21 @@ public final class AtRf {
         COMPONENTS.register(bus);
         bus.addListener(Net::register);
         NeoForge.EVENT_BUS.addListener(Computers::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(DeskBlock::onRightClick);
         if (TestBench.ENABLED) NeoForge.EVENT_BUS.addListener(TestBench::onLogin);
+    }
+
+    private static DeferredItem<PieceItem> piece(String name, Piece piece) {
+        return ITEMS.registerItem(name, p -> new PieceItem(piece, p), new Item.Properties().stacksTo(1));
+    }
+
+    private static DeferredItem<CableItem> cable(String name, CableItem.Kind kind) {
+        return ITEMS.registerItem(name, p -> new CableItem(kind, p));
+    }
+
+    /** One of a part. */
+    public static ItemStack stack(Part part) {
+        return new ItemStack(PARTS.get(part).get());
     }
 
     public static ResourceLocation id(String path) {

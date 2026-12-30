@@ -16,7 +16,7 @@ import java.util.zip.GZIPOutputStream;
  * itself format a new disk and copy the system over, so no other tools are needed.
  */
 public final class MinestoneBuilder {
-    private static final int DISK_MB = MachineSpec.DELLSLATE_433.diskMb();
+    private static final int DISK_MB = Part.SEAGRAVEL_ROCK_40.amount;
 
     public static void main(String[] args) throws Exception {
         final Path overlay = Path.of(args[0]), output = Path.of(args[1]);
@@ -37,7 +37,7 @@ public final class MinestoneBuilder {
         final byte[] disk = new byte[DISK_MB * 1024 * 1024];
         final StringBuilder log = new StringBuilder();
         final ByteQueue keyboard = new ByteQueue();
-        try (Board board = new Board(firmware, 8192, 100_000_000, 64, files,
+        try (Board board = new Board(firmware, 8192, 100_000_000, 64, files, 0,
                 ByteBufferBlockDevice.createFromStream(Buildroot.getRootFilesystem(), false),
                 ByteBufferBlockDevice.wrap(ByteBuffer.wrap(disk), false))) {
             await(board, keyboard, log, "login:");

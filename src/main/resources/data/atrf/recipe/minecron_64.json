@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "QUQ",
+    "QDQ",
+    "OOO"
+  ],
+  "key": {
+    "D": {
+      "tag": "c:gems/diamond"
+    },
+    "O": {
+      "tag": "c:ingots/gold"
+    },
+    "Q": {
+      "tag": "c:gems/quartz"
+    },
+    "U": {
+      "tag": "c:dyes/blue"
+    }
+  },
+  "result": {
+    "id": "atrf:minecron_64",
+    "count": 1
+  }
+}

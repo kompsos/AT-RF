@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "QEQ",
+    "QRQ",
+    "OOO"
+  ],
+  "key": {
+    "E": {
+      "tag": "c:dyes/red"
+    },
+    "O": {
+      "tag": "c:ingots/gold"
+    },
+    "Q": {
+      "tag": "c:gems/quartz"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "result": {
+    "id": "atrf:kingstone_32",
+    "count": 1
+  }
+}
