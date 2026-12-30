@@ -63,6 +63,8 @@ public final class LaptopBlock extends BaseEntityBlock {
     public static final AABB BUTTON = new AABB(1.8, BASE, 11, 3.2, BASE + 0.3, 11.9);
     /** The disc drive, in the right side. */
     public static final AABB DRIVE = new AABB(0.8, 0.3, 6, 1.1, 1.5, 10.4);
+    /** The USB socket, in front of it. */
+    public static final AABB USB = new AABB(0.8, 0.5, 3.4, 1.1, 1.1, 4.7);
     /** Above this height a click is on the edge of the screen. */
     private static final double RIM = BASE + 9 * RISE;
 
@@ -157,11 +159,12 @@ public final class LaptopBlock extends BaseEntityBlock {
     // ---------------------------------------------------------------- using
 
     /** What a player points at. */
-    public enum Aim {SCREEN, EDGE, KEYS, BUTTON, SHUT, SCREW, COVER, PART, BOTTOM, DRIVE}
+    public enum Aim {SCREEN, EDGE, KEYS, BUTTON, SHUT, SCREW, COVER, PART, BOTTOM, DRIVE, USB}
 
     public static Aim aim(LaptopBlockEntity laptop, Vec3 point) {
         final BlockState state = laptop.getBlockState();
         if (!state.getValue(FLIPPED) && DRIVE.contains(point)) return Aim.DRIVE;
+        if (!state.getValue(FLIPPED) && USB.contains(point)) return Aim.USB;
         if (state.getValue(OPEN)) {
             if (BUTTON.inflate(0.1).contains(point)) return Aim.BUTTON;
             if (point.y < BASE + 0.1) return Aim.KEYS;
@@ -194,7 +197,11 @@ public final class LaptopBlock extends BaseEntityBlock {
         if (level.isClientSide) return ItemInteractionResult.SUCCESS;
         laptop.by(player);
         final Vec3 point = DeskBlock.toModel(state, pos, hit.getLocation());
-        if (part != null && part.kind == Part.Kind.DISC && !state.getValue(FLIPPED)) return laptop.useDrive(stack, player);
+        if (part != null && !state.getValue(FLIPPED)) {
+            if (part.kind == Part.Kind.DISC) return laptop.useDrive(laptop.discSlot(), stack, player);
+            if (part.kind == Part.Kind.USB) return laptop.useDrive(laptop.usbSlot(), stack, player);
+        }
+        if (part != null && part.kind == Part.Kind.FLOPPY) return DeskBlock.say(player, "floppy");
         if (!state.getValue(FLIPPED)) {
             if (part != null) return DeskBlock.say(player, "turn_over");
             if (state.getValue(OPEN)) return DeskBlock.say(player, "shut_laptop");
@@ -231,7 +238,8 @@ public final class LaptopBlock extends BaseEntityBlock {
                 laptop.pressPower();
                 if (!laptop.isOn() && !laptop.hasPower()) player.displayClientMessage(Component.translatable("message.atrf.use.no_power"), true);
             }
-            case DRIVE -> laptop.useDrive(ItemStack.EMPTY, player);
+            case DRIVE -> laptop.useDrive(laptop.discSlot(), ItemStack.EMPTY, player);
+            case USB -> laptop.useDrive(laptop.usbSlot(), ItemStack.EMPTY, player);
             case SHUT, EDGE -> {
                 level.setBlock(pos, state.cycle(OPEN).setValue(DeskBlock.LIT, false), Block.UPDATE_ALL);
                 level.playSound(null, pos, aim == Aim.SHUT ? SoundEvents.WOODEN_TRAPDOOR_OPEN : SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.4F, 1.8F);

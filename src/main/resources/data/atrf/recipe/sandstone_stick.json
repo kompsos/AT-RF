@@ -1,0 +1,29 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "VQN",
+    "VER"
+  ],
+  "key": {
+    "E": {
+      "tag": "c:dyes/red"
+    },
+    "N": {
+      "tag": "c:nuggets/iron"
+    },
+    "Q": {
+      "tag": "c:gems/quartz"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "V": {
+      "item": "minecraft:basalt"
+    }
+  },
+  "result": {
+    "id": "atrf:sandstone_stick",
+    "count": 1
+  }
+}

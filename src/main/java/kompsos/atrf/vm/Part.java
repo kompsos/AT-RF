@@ -43,6 +43,9 @@ public enum Part {
     PICKAXE_D5(Kind.BOARD, Fit.SERVER, "Hewlett-Pickaxe", "D5 server board", 0),
     SUNFLOWER_U2(Kind.BOARD, Fit.SERVER, "Sunflower", "U2 server board", 0),
     MINESTONE_DISC(Kind.DISC, Fit.ANY, "Microbloc", "Minestone install disc", 0),
+    VERBATLITH_CDRW(Kind.DISC, Fit.ANY, "Verbatlith", "CD-RW", 650),
+    SANDSTONE_STICK(Kind.USB, Fit.ANY, "Sandstone", "Cruiser USB drive", 64),
+    MAXSHELL_FLOPPY(Kind.FLOPPY, Fit.ANY, "Maxshell", "HD floppy disc", 0),
     QUARTZTRONICS_SKYLINK(Kind.CARD, Role.RADIO, "Quartztronics", "SkyLink radio card", RadioCard.BYTES_PER_TICK),
     HOPPERAUGE_WINTV(Kind.CARD, Role.TV, "Hopperauge", "WinTV card", 0),
     KINGSTONE_SLIM_16(Kind.RAM, Fit.LAPTOP, "Kingstone", "Slim", 16),
@@ -56,7 +59,7 @@ public enum Part {
     MVIDIBLOC_LCD(Kind.CARD, Fit.SOLDERED, "Mvidibloc", "Pane LCD 512 KB", 0),
     COBBLE_ETHERSTONE_SLIM(Kind.CARD, Fit.SOLDERED, Role.NETWORK, "3Cobble", "EtherStone Slim", 62_500);
 
-    public enum Kind {CPU, RAM, DISK, CARD, POWER, BATTERY, BOARD, DISC}
+    public enum Kind {CPU, RAM, DISK, CARD, POWER, BATTERY, BOARD, DISC, USB, FLOPPY}
 
     /** What a card is for. Everything that isn't a card has none. */
     public enum Role {NONE, VIDEO, NETWORK, MODEM, SOUND, RADIO, TV}
@@ -71,7 +74,7 @@ public enum Part {
     public final Fit fit;
     public final Role role;
     public final String brand, model;
-    /** MHz for processors, megabytes for memory and disks, minutes for batteries, bytes in a tick for network cards and modems. */
+    /** MHz for processors, megabytes for memory, disks and discs, minutes for batteries, bytes in a tick for network cards and modems. */
     public final int amount;
 
     Part(Kind kind, String brand, String model, int amount) {
@@ -105,6 +108,15 @@ public enum Part {
             case SOCKET_5 -> 80_000_000 + amount * 600_000;
             case SERVER -> 100_000_000 + amount * 450_000;
             default -> amount * 1_000_000;
+        };
+    }
+
+    /** How many bytes of files a disc or a USB drive holds, or 0 for anything else. */
+    public long room() {
+        return switch (kind) {
+            case DISC, USB -> (long) amount << 20;
+            case FLOPPY -> 1_474_560;
+            default -> 0;
         };
     }
 

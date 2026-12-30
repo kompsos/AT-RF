@@ -269,7 +269,7 @@ public final class CableItem extends Item {
             case SERIAL_PORT -> ((SerialPortBlockEntity) entity).computer() != null;
             case JACK -> ((JackBlockEntity) entity).computer() != null;
             case MONITOR, KEYBOARD, MOUSE -> entity instanceof DeskBlockEntity desk && desk.host(end.desk()) != null;
-            case COMPUTER -> single() >= 0 && ((ComputerBlockEntity) entity).cable(single()) != null;
+            case COMPUTER -> kind == Kind.USB ? ((ComputerBlockEntity) entity).freePort(kind, null) < 0 : single() >= 0 && ((ComputerBlockEntity) entity).cable(single()) != null;
             case HUB -> false;
             case GEAR -> ((GearBlockEntity) entity).freeSocket(kind) < 0;
         };
@@ -283,7 +283,7 @@ public final class CableItem extends Item {
     private void unplug(Level level, End end, Thing thing) {
         if (thing == Thing.GEAR) gear(level, end).unplugLast(kind);
         else if (thing == Thing.JACK) JackBlock.pull(level, end.at.pos());
-        else if (thing == Thing.COMPUTER) ((ComputerBlockEntity) level.getBlockEntity(end.at.pos())).unplug(single());
+        else if (thing == Thing.COMPUTER) ((ComputerBlockEntity) level.getBlockEntity(end.at.pos())).unplug(kind == Kind.USB ? ComputerBlockEntity.USB2 : single());
         else if (level.getBlockEntity(end.at.pos()) instanceof DeskBlockEntity desk) desk.unplugPiece(end.desk());
     }
 

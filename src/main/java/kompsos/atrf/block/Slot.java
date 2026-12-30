@@ -32,7 +32,10 @@ public enum Slot {
     LAPTOP_DISK(Part.Kind.DISK, 10, 1.3, 7.2, 13.2, 2.2, 11.6, 0.2),
     LAPTOP_BATTERY(Part.Kind.BATTERY, 8.4, 1.4, 2.6, 14.2, 2.8, 6, 0),
     /** In the right side, while the laptop stands on its feet. */
-    LAPTOP_DISC(Part.Kind.DISC, 0, 0, 0, 0, 0, 0, 0);
+    LAPTOP_DISC(Part.Kind.DISC, 0, 0, 0, 0, 0, 0, 0),
+    /** The USB sockets on the outside, for USB drives. See {@link Chassis#usb}. */
+    LAPTOP_USB(Part.Kind.USB, 0, 0, 0, 0, 0, 0, 0),
+    USB(Part.Kind.USB, 0, 0, 0, 0, 0, 0, 0);
 
     /** The slots of each kind of computer. */
     public static final List<Slot> DESKTOP = of(false), LAPTOP = of(true);
@@ -46,7 +49,8 @@ public enum Slot {
     Slot(Part.Kind kind, double x0, double y0, double z0, double x1, double y1, double z1, double grow) {
         this.kind = kind;
         laptop = name().startsWith("LAPTOP");
-        index = laptop ? ordinal() - 19 : ordinal(); // The first nineteen belong to desktops and servers.
+        // The first nineteen belong to desktops and servers, and so does the last, which came later.
+        index = laptop ? ordinal() - 19 : name().equals("USB") ? 19 : ordinal();
         box = new AABB(x0, y0, z0, x1, y1, z1);
         reach = box.inflate(grow, 0, kind == Part.Kind.CARD ? 0 : grow);
     }
@@ -58,6 +62,11 @@ public enum Slot {
     /** A bay in the front of a server. */
     public boolean bay() {
         return name().startsWith("BAY");
+    }
+
+    /** On the outside of a computer, where things go in and out while it is on. */
+    public boolean outside() {
+        return kind == Part.Kind.DISC || kind == Part.Kind.USB;
     }
 
     private static List<Slot> of(boolean laptop) {
@@ -81,7 +90,7 @@ public enum Slot {
 
     /** The slot at a point in model units, or null. */
     public static Slot at(List<Slot> slots, Vec3 point) {
-        for (Slot slot : slots) if (slot.kind != Part.Kind.DISC && slot.reach.inflate(0.05).contains(point)) return slot;
+        for (Slot slot : slots) if (!slot.outside() && slot.reach.inflate(0.05).contains(point)) return slot;
         return null;
     }
 }

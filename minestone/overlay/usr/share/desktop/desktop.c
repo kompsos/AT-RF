@@ -409,14 +409,14 @@ static void files_load(struct window *w) {
 	redraw = 1;
 }
 static int files_rows(struct window *w) { return (HIGH(w) - FTOP - 20) / 18; }
-static const char *FILE_BUTTONS[] = {"Up", "Home", "New folder", "New file", "Rename", "Delete"};
-static const int FILE_X[] = {4, 40, 92, 188, 268, 332, 396};
+static const char *FILE_BUTTONS[] = {"Up", "Home", "New folder", "New file", "Rename", "Delete", "Drives"};
+static const int FILE_X[] = {4, 40, 92, 188, 268, 332, 396, 460};
 static void files_draw(struct window *w) {
 	struct files *f = w->data;
 	int x = LEFT(w), y = TOP(w), i, rows = files_rows(w);
 	char size[32];
 	fill(x, y, WIDE(w), HIGH(w), GRAY);
-	for (i = 0; i < 6; i++) button(x + FILE_X[i], y + 4, FILE_X[i + 1] - FILE_X[i] - 4, FILE_BUTTONS[i], 0);
+	for (i = 0; i < 7; i++) button(x + FILE_X[i], y + 4, FILE_X[i + 1] - FILE_X[i] - 4, FILE_BUTTONS[i], 0);
 	fill(x + 4, y + 30, WIDE(w) - 8, HIGH(w) - 52, PAPER);
 	frame(x + 4, y + 30, WIDE(w) - 8, HIGH(w) - 52, DARK, WHITE);
 	if (f->typing) {
@@ -509,10 +509,11 @@ static void files_mouse(struct window *w, int x, int y, int down, int twice) {
 	}
 	if (down != 1) return;
 	if (y >= 4 && y < 26) {
-		for (i = 0; i < 6; i++) if (x >= FILE_X[i] && x < FILE_X[i + 1] - 4) break;
+		for (i = 0; i < 7; i++) if (x >= FILE_X[i] && x < FILE_X[i + 1] - 4) break;
 		f->typing = 0; redraw = 1;
 		if (i == 0) files_up(w);
 		if (i == 1) { strcpy(f->path, "/root"); files_load(w); }
+		if (i == 6) { strcpy(f->path, "/drives"); files_load(w); }
 		if (i == 2 || i == 3) { f->typing = i - 1; f->typed[0] = 0; }
 		if (i > 3 && i < 6 && f->chosen < 0) { tell("Click a file first."); return; }
 		if (i == 4) { f->typing = 3; strcpy(f->typed, f->names[f->chosen] + 1); }
@@ -565,7 +566,7 @@ static void files_key(struct window *w, const char *k, int n) {
 }
 static int files_close(struct window *w) { free(((struct files *)w->data)->names); return 1; }
 static struct window *open_files(const char *path) {
-	struct window *w = open_window("Files", I_FOLDER, 420, 330, sizeof(struct files));
+	struct window *w = open_window("Files", I_FOLDER, 472, 330, sizeof(struct files));
 	struct files *f;
 	if (!w) return 0;
 	f = w->data;

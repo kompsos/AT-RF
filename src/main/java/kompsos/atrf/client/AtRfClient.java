@@ -6,6 +6,7 @@ import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.PhotoItem;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.RadioBlockEntity;
@@ -81,6 +82,9 @@ public final class AtRfClient {
         NeoForge.EVENT_BUS.addListener(MicrophoneSounds::onTick);
         Net.onPhoto = PhotoPictures::arrive;
         CameraItem.onShot = PhotoPictures::shoot;
+        PartItem.onFiles = hand -> GAME.setScreen(new DiscScreen(hand, GAME.player.getItemInHand(hand)));
+        Net.onMedium = DiscScreen::hear;
+        Net.onUpload = DiscScreen::hear;
         PhotoItem.onLook = photo -> GAME.setScreen(new PhotoScreen(photo));
         GearBlock.onOpen = gear -> {
             if (gear instanceof RadioBlockEntity radio) GAME.setScreen(new RadioScreen(radio));

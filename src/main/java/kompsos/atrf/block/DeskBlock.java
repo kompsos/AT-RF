@@ -134,7 +134,7 @@ public final class DeskBlock extends BaseEntityBlock {
             inside.add(Chassis.LID);
             final Chassis kind = state.getValue(CHASSIS);
             if (kind.server) inside.add(new AABB(box.minX, -Chassis.LIFT, box.minZ, box.maxX, 0.5, box.maxZ));
-            for (Slot slot : kind.slots()) if (slot.kind != Part.Kind.DISC && !slot.bay()) inside.add(slot.reach);
+            for (Slot slot : kind.slots()) if (!slot.outside() && !slot.bay()) inside.add(slot.reach);
             for (AABB flat : inside) boxes.add(kind.fromCase(flat));
         }
         VoxelShape shape = Shapes.empty();
@@ -232,7 +232,9 @@ public final class DeskBlock extends BaseEntityBlock {
         desk.by(player);
         final Vec3 inCase = desk.kind().toCase(point);
         if (tool) return useScrewdriver(state, player, desk, inCase);
-        if (part.kind == Part.Kind.DISC) return desk.useDrive(stack, player);
+        if (part.kind == Part.Kind.DISC) return desk.useDrive(desk.discSlot(), stack, player);
+        if (part.kind == Part.Kind.USB) return desk.useDrive(desk.usbSlot(), stack, player);
+        if (part.kind == Part.Kind.FLOPPY) return say(player, "floppy");
 
         if (!desk.lidOpen() && !(part.kind == Part.Kind.DISK && desk.kind().server)) return say(player, "open_first");
         if (state.getValue(ON)) return say(player, "switch_off");
@@ -294,8 +296,12 @@ public final class DeskBlock extends BaseEntityBlock {
             if (!level.isClientSide) desk.by(player);
             final boolean top = !desk.lidOpen() && !Piece.MONITOR.in(state) && inCase.y > 3.9 && desk.screwsOut();
             final Slot slot = lid ? null : desk.lidOpen() ? aimedPart(desk, inCase) : Slot.bayAt(desk.slots(), inCase);
+            if (!lid && slot == null && desk.kind().usb.inflate(0.3, 0.3, desk.part(desk.usbSlot()).isEmpty() ? 0.3 : 3).contains(point)) {
+                if (!level.isClientSide) desk.useDrive(desk.usbSlot(), ItemStack.EMPTY, player);
+                return done;
+            }
             if (!lid && slot == null && desk.kind().disc.inflate(0.3).contains(point)) {
-                if (!level.isClientSide) desk.useDrive(ItemStack.EMPTY, player);
+                if (!level.isClientSide) desk.useDrive(desk.discSlot(), ItemStack.EMPTY, player);
                 return done;
             }
             if (!lid && slot == null && desk.kind().button.inflate(0.6, 0.6, 0.3).contains(point)) {

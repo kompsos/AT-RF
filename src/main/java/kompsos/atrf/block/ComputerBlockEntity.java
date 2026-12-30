@@ -56,7 +56,7 @@ import java.util.concurrent.CompletableFuture;
 /** Everything a block with a computer in it has: parts, cables, the running machine and its screen. */
 public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** Cable numbers after the four com ports. */
-    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, USB = DISPLAY + 6, ANTENNA = DISPLAY + 7, VIDEO = DISPLAY + 8, CABLES = DISPLAY + 9;
+    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, USB = DISPLAY + 6, ANTENNA = DISPLAY + 7, VIDEO = DISPLAY + 8, USB2 = DISPLAY + 9, CABLES = DISPLAY + 10;
     public static final int LID_TICKS = 14, PART_TICKS = 14, SCREW_TICKS = 24, SCREWS = 2;
     /** Players further away than this don't get screen updates. */
     private static final double VIEW_DISTANCE = 48;
@@ -141,6 +141,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** The slot of the disc drive. */
     public final Slot discSlot() {
         return model().portable() ? Slot.LAPTOP_DISC : Slot.DISC;
+    }
+
+    /** The slot of the USB socket for drives. */
+    public final Slot usbSlot() {
+        return model().portable() ? Slot.LAPTOP_USB : Slot.USB;
     }
 
     /** Where the keyboard is, or null when there is none. */
@@ -256,7 +261,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     }
 
     boolean hasUsedDisk() {
-        return parts.stream().anyMatch(stack -> stack.has(AtRf.DISK));
+        return parts.stream().anyMatch(stack -> stack.has(AtRf.DISK) || stack.has(AtRf.MEDIUM));
     }
 
     // ---------------------------------------------------------------- parts
@@ -298,30 +303,38 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     public void setPart(Slot slot, ItemStack stack) {
         parts.set(slot.index, stack);
-        if (slot != discSlot()) refit = true; // The drive notices a disc by itself, also when the computer is on.
-        else if (machine != null) loadDisc();
+        if (!slot.outside()) refit = true; // The drives notice what is in them by themselves, also when the computer is on.
+        else loadDrives();
         changed();
     }
 
-    private void loadDisc() {
-        machine.setDisc(part(discSlot()).isEmpty() ? null : Computers.file(level.getServer(), Machine.discFile()));
+    /** Tells the machine what is in its drives now. */
+    private void loadDrives() {
+        final ItemStack disc = part(discSlot()), usb = part(usbSlot());
+        final boolean blank = Media.holdsFiles(disc) && !disc.has(AtRf.MEDIUM) || Media.holdsFiles(usb) && !usb.has(AtRf.MEDIUM);
+        ports.cd = Media.of(level.getServer(), disc);
+        ports.usb = Media.of(level.getServer(), usb);
+        ports.usbName = usb.isEmpty() ? "none" : PartItem.of(usb).label();
+        if (blank) setChanged();
+        if (machine != null) machine.setDisc(PartItem.of(disc) == Part.MINESTONE_DISC ? Computers.file(level.getServer(), Machine.discFile()) : null);
     }
 
     boolean discInUse() {
         return machine != null && machine.discInUse();
     }
 
-    /** Puts a disc in the drive, or takes it out when the stack is empty. */
-    ItemInteractionResult useDrive(ItemStack stack, Player player) {
-        final ItemStack inside = part(discSlot());
-        if (inside.isEmpty() == stack.isEmpty()) return DeskBlock.say(player, stack.isEmpty() ? "drive_empty" : "drive_full");
+    /** Puts a disc or a USB drive in from outside, or takes it out when the stack is empty. */
+    ItemInteractionResult useDrive(Slot slot, ItemStack stack, Player player) {
+        final String socket = slot == usbSlot() ? "usb_" : "drive_";
+        if (part(slot).isEmpty() == stack.isEmpty()) return DeskBlock.say(player, socket + (stack.isEmpty() ? "empty" : "full"));
         if (stack.isEmpty()) {
-            if (discInUse()) return DeskBlock.say(player, "disc_in_use");
-            DeskBlock.handOver(player, takePart(discSlot()));
+            if (slot == discSlot() && discInUse()) return DeskBlock.say(player, "disc_in_use");
+            DeskBlock.handOver(player, takePart(slot));
         } else {
-            setPart(discSlot(), stack.copyWithCount(1));
-            stack.consume(1, player);
-            DeskBlock.told(player, "fitted", parts.get(discSlot().index));
+            setPart(slot, stack.copyWithCount(1));
+            if (part(slot).has(AtRf.MEDIUM)) stack.shrink(1); // Also in creative, so that no two hold the same files.
+            else stack.consume(1, player);
+            DeskBlock.told(player, "fitted", part(slot));
         }
         return ItemInteractionResult.CONSUME;
     }
@@ -332,7 +345,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         setPart(slot, ItemStack.EMPTY);
         if (stack.has(AtRf.DISK)) Computers.release(this); // The rest is claimed again right away.
         if (slot.bay()) sound(SoundEvents.IRON_DOOR_OPEN, 0.3F, 2);
-        if (slot == discSlot()) sound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 0.3F, 1.8F);
+        if (slot.outside()) sound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 0.3F, 1.8F);
         return stack;
     }
 
@@ -361,14 +374,14 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
                     disks.add(new MachineSpec.Disk(part, Computers.diskImage(level.getServer(), disk), stack.has(AtRf.WITH_SYSTEM)));
                 }
                 case POWER -> power = part;
-                case BATTERY, BOARD, DISC -> {}
+                case BATTERY, BOARD, DISC, USB, FLOPPY -> {}
             }
         }
         if (!ready) return false;
         final MachineSpec spec = new MachineSpec(model(), chassis(), power, cpu, ram, disks, video, cards);
         if (machine == null) machine = new Machine(spec, ports);
         else machine.fit(spec);
-        loadDisc();
+        loadDrives();
         refit = false;
         return true;
     }
@@ -462,6 +475,9 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     private void updatePorts(Level level) {
         ports.keyboard = model().portable() || cables[KEYBOARD] != null;
         ports.mouse = model().portable() || cables[MOUSE] != null;
+        final FloppyDriveBlockEntity drive = usb(FloppyDriveBlockEntity.class);
+        ports.floppy = drive == null ? null : drive.medium();
+        ports.floppyName = drive == null ? "none" : "Iomegalith Slab floppy drive";
         for (int i = 0; i < Ports.COUNT; i++) {
             final BlockPos at = cables[i];
             if (at == null) {
@@ -533,7 +549,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     @Override
     public CableItem.Kind kindOf(int cable) {
-        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : cable == AUDIO ? CableItem.Kind.AUDIO : cable == USB ? CableItem.Kind.USB : cable == ANTENNA ? CableItem.Kind.ANTENNA : cable == VIDEO ? CableItem.Kind.VIDEO : CableItem.Kind.PERIPHERAL;
+        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : cable == AUDIO ? CableItem.Kind.AUDIO : cable == USB || cable == USB2 ? CableItem.Kind.USB : cable == ANTENNA ? CableItem.Kind.ANTENNA : cable == VIDEO ? CableItem.Kind.VIDEO : CableItem.Kind.PERIPHERAL;
     }
 
     @Override
@@ -578,7 +594,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         }
         if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE || kind == CableItem.Kind.AUDIO || kind == CableItem.Kind.USB || kind == CableItem.Kind.ANTENNA || kind == CableItem.Kind.VIDEO) {
             final int port = kind == CableItem.Kind.PHONE ? PHONE : kind == CableItem.Kind.AUDIO ? AUDIO : kind == CableItem.Kind.USB ? USB : kind == CableItem.Kind.ANTENNA ? ANTENNA : kind == CableItem.Kind.VIDEO ? VIDEO : NETWORK;
-            return cables[port] == null ? port : -1;
+            return cables[port] == null ? port : port == USB && cables[USB2] == null ? USB2 : -1;
         }
         if (model().portable() && kind == CableItem.Kind.PERIPHERAL && (cables[KEYBOARD] != null || cables[MOUSE] != null)) return -1; // They share one port.
         final int port = DISPLAY + other.ordinal() - Piece.MONITOR.ordinal();
@@ -615,12 +631,20 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         return screenshot;
     }
 
+    /** The first thing of a kind on a USB cable, or null. */
+    private <T> T usb(Class<T> kind) {
+        for (int cable : new int[]{USB, USB2}) {
+            if (cables[cable] != null && level.isLoaded(cables[cable]) && kind.isInstance(level.getBlockEntity(cables[cable]))) return kind.cast(level.getBlockEntity(cables[cable]));
+        }
+        return null;
+    }
+
     /** Lets the TV card work for one tick, or else the USB receiver, which gets television too. */
     private void runTv() {
         final TvCard tv = ports.tv;
         final long now = level.getGameTime();
         final Part card = machine.spec().card(Part.Role.TV);
-        final SdrBlockEntity sdr = card == null && cables[USB] != null && level.isLoaded(cables[USB]) && level.getBlockEntity(cables[USB]) instanceof SdrBlockEntity box ? box : null;
+        final SdrBlockEntity sdr = card == null ? usb(SdrBlockEntity.class) : null;
         tv.kind = card != null ? card.label() : sdr != null ? "Netherelec SmartStone USB receiver" : "";
         final Air.Antenna antenna = sdr != null ? sdr.aerial() : card != null && cables[ANTENNA] != null && level.isLoaded(cables[ANTENNA]) && level.getBlockEntity(cables[ANTENNA]) instanceof AntennaBlockEntity mast ? mast.antenna() : null;
         final boolean in = card != null && cables[VIDEO] != null;
@@ -640,7 +664,8 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         CabledBlockEntity holder = null;
         int cable = AUDIO;
         final Part card = machine.spec().card(Part.Role.RADIO);
-        if (cables[USB] != null && (card == null || cables[AUDIO] == null) && level.isLoaded(cables[USB]) && level.getBlockEntity(cables[USB]) instanceof SdrBlockEntity sdr) {
+        final SdrBlockEntity sdr = card == null || cables[AUDIO] == null ? usb(SdrBlockEntity.class) : null;
+        if (sdr != null) {
             radio.kind = "Netherelec SmartStone USB receiver";
             radio.fitted = true;
             radio.cable = sdr.wired(CableItem.Kind.ANTENNA);

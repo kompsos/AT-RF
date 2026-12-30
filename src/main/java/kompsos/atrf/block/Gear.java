@@ -20,7 +20,8 @@ public enum Gear {
     STONY_STUDIOCAM(new AABB(4, 0, 4, 12, 15.5, 12), false, List.of(new Socket(CableItem.Kind.VIDEO, 8, 1)), VideoCameraBlockEntity::new),
     HARRISITE_TRANSMITTER(new AABB(1, 0, 3, 15, 8, 14), false, List.of(new Socket(CableItem.Kind.ANTENNA, 3.5, 5), new Socket(CableItem.Kind.VIDEO, 8, 2), new Socket(CableItem.Kind.AUDIO, 12, 2)), TransmitterBlockEntity::new),
     STONY_TRINIBRICK(new AABB(1, 0, 2, 15, 12.5, 14), false, List.of(new Socket(CableItem.Kind.ANTENNA, 4, 3), new Socket(CableItem.Kind.VIDEO, 8, 3), new Socket(CableItem.Kind.VIDEO, 11, 3)), TelevisionBlockEntity::new),
-    SHURESTONE_55(new AABB(5.5, 0, 5.5, 10.5, 11.5, 10.5), false, List.of(new Socket(CableItem.Kind.AUDIO, 8, 0.8)), MicrophoneBlockEntity::new);
+    SHURESTONE_55(new AABB(5.5, 0, 5.5, 10.5, 11.5, 10.5), false, List.of(new Socket(CableItem.Kind.AUDIO, 8, 0.8)), MicrophoneBlockEntity::new),
+    IOMEGALITH_SLAB(new AABB(4.5, 0, 3, 11.5, 1.8, 12), false, List.of(new Socket(CableItem.Kind.USB, 8, 0.9)), FloppyDriveBlockEntity::new);
 
     /** A socket in the back. */
     public record Socket(CableItem.Kind kind, double x, double y) {}

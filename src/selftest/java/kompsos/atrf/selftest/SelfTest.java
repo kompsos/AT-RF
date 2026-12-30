@@ -180,6 +180,14 @@ public final class SelfTest {
             microphone();
             return;
         }
+        if ("laptopdisc".equals(System.getenv("ATRF_ONLY"))) {
+            laptopDisc();
+            return;
+        }
+        if ("discs".equals(System.getenv("ATRF_ONLY"))) {
+            discs();
+            return;
+        }
         if ("sdr".equals(System.getenv("ATRF_ONLY"))) {
             receiver();
             return;
@@ -1464,6 +1472,161 @@ public final class SelfTest {
         step("nothing went out", () -> {}, rests, 5);
         view(-0.6, -59.6, -8.6, 145, 25);
         picture("m2-close");
+    }
+
+    private static final BlockPos FLOPPY = new BlockPos(2, -59, 0);
+    private static final List<String> UPLOADS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static volatile String onDisc = "";
+    private static volatile String folder = "";
+
+    private static void upload(int action, int number, String name, long size, byte[] data) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new kompsos.atrf.net.UploadPayload(action, false, number, name, size, data));
+    }
+
+    /** Everything on the real disk that belongs to discs, to see whether anything got out of its folder. */
+    private static void look() {
+        server(level -> {
+            final var root = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            try (var all = Files.walk(root)) {
+                folder = String.join(" ", all.filter(Files::isRegularFile).map(f -> root.relativize(f).toString().replace('\\', '/')).filter(f -> f.contains("media/") || f.contains("evil")).sorted().toList());
+            } catch (IOException e) {
+                folder = "failed " + e;
+            }
+        });
+    }
+
+    /** Files from outside go on a USB drive, a CD and a floppy disc, and the computer reads them. Then everything that must not work. */
+    private static void discs() {
+        final int look = kompsos.atrf.net.UploadPayload.LOOK, start = kompsos.atrf.net.UploadPayload.START, data = kompsos.atrf.net.UploadPayload.DATA, delete = kompsos.atrf.net.UploadPayload.DELETE;
+        final java.nio.file.Path files = GAME.gameDirectory.toPath().resolve("samples");
+        final byte[] large = new byte[3_000_000];
+        new java.util.Random(4).nextBytes(large);
+        view(0.5, -60, -2.2, 0, 12);
+        step("files to pick", () -> {
+            try {
+                Files.createDirectories(files);
+                Files.write(files.resolve("large file (1).bin"), large);
+                Files.writeString(files.resolve("hello.txt"), "hello from outside\n");
+                final var picture = new java.awt.image.BufferedImage(1600, 900, java.awt.image.BufferedImage.TYPE_INT_RGB);
+                for (int x = 0; x < 1600; x++) for (int y = 0; y < 900; y++) picture.setRGB(x, y, x * 255 / 1600 << 16 | y * 255 / 900 << 8 | 90);
+                javax.imageio.ImageIO.write(picture, "png", files.resolve("photo.png").toFile());
+            } catch (IOException e) {
+                fail(e.toString());
+            }
+            final var medium = kompsos.atrf.net.Net.onMedium;
+            kompsos.atrf.net.Net.onMedium = p -> {
+                onDisc = p.files().toString();
+                medium.accept(p);
+            };
+            final var upload = kompsos.atrf.net.Net.onUpload;
+            kompsos.atrf.net.Net.onUpload = p -> {
+                if (!p.result().isEmpty()) UPLOADS.add(p.number() + " " + p.result());
+                upload.accept(p);
+            };
+        }, null, 5);
+        step("a USB drive", () -> take(AtRf.stack(Part.SANDSTONE_STICK)), null, 10);
+        step("its window", () -> GAME.gameMode.useItem(GAME.player, net.minecraft.world.InteractionHand.MAIN_HAND), () -> GAME.screen != null && "[]".equals(onDisc), 40);
+        step("three files", () -> GAME.screen.onFilesDrop(List.of(files.resolve("hello.txt"), files.resolve("large file (1).bin"), files.resolve("photo.png"))),
+                () -> UPLOADS.stream().filter(u -> u.endsWith("done")).count() == 3, 400);
+        step("they are there", () -> RESULTS.add(onDisc), () -> onDisc.contains("name=hello.txt, folder=false, size=19]") && onDisc.contains("name=large_file_1_.bin, folder=false, size=3000000]") && onDisc.contains("photo.png"), 5);
+        picture("d1-window");
+
+        step("a name that points outside", () -> upload(start, 900, "../../../evil.txt", 4, new byte[0]), null, 5);
+        step("its bytes", () -> upload(data, 900, "", 0, "evil".getBytes()), () -> UPLOADS.contains("900 done"), 20);
+        step("it became an ordinary name", () -> {}, () -> onDisc.contains("name=evil.txt"), 20);
+        step("a name that is a path on Windows", () -> upload(start, 901, "C:\\evil2.txt", 0, new byte[0]), () -> UPLOADS.contains("901 done") && onDisc.contains("name=evil2.txt"), 20);
+        step("too large", () -> upload(start, 902, "x", 200L << 20, new byte[0]), () -> UPLOADS.contains("902 too_large"), 20);
+        step("less than nothing", () -> upload(start, 903, "x", -5, new byte[0]), () -> UPLOADS.contains("903 too_large"), 20);
+        step("more than there is room", () -> upload(start, 904, "x", 63L << 20, new byte[0]), () -> UPLOADS.contains("904 no_room"), 20);
+        step("more bytes than it said", () -> {
+            upload(start, 905, "liar", 10, new byte[0]);
+            upload(data, 905, "", 0, new byte[11]);
+        }, () -> UPLOADS.contains("905 stopped"), 20);
+        step("bytes without a file", () -> upload(data, 906, "", 0, new byte[100]), null, 5);
+        step("delete outside", () -> upload(delete, 0, "../list", 0, new byte[0]), null, 5);
+        step("half a file", () -> upload(start, 907, "half", 50_000, new byte[0]), null, 3);
+        step("then the drive leaves the hand", () -> {
+            upload(data, 907, "", 0, new byte[1000]);
+            GAME.setScreen(null);
+        }, null, 3);
+        step("put it away", () -> server(level -> {
+            final var inventory = level.getServer().getPlayerList().getPlayers().getFirst().getInventory();
+            final ItemStack stick = inventory.getSelected();
+            inventory.setItem(inventory.selected, ItemStack.EMPTY);
+            inventory.setItem(30, stick);
+        }), () -> UPLOADS.contains("907 put_away"), 40);
+        step("a look with an empty hand", () -> {
+            onDisc = "";
+            upload(look, 0, "", 0, new byte[0]);
+        }, null, 20);
+        step("shows nothing", () -> {}, () -> onDisc.isEmpty(), 5);
+        step("in hand again", () -> server(level -> {
+            final var inventory = level.getServer().getPlayerList().getPlayers().getFirst().getInventory();
+            inventory.setItem(inventory.selected, inventory.getItem(30));
+            inventory.setItem(30, ItemStack.EMPTY);
+        }), null, 10);
+        step("the half file is gone", () -> upload(look, 0, "", 0, new byte[0]), () -> onDisc.contains("evil.txt") && !onDisc.contains("half") && !onDisc.contains("liar"), 20);
+        step("where it all is", SelfTest::look, () -> !folder.isEmpty(), 40);
+        step("only numbers in one folder", () -> RESULTS.add(folder), () -> java.util.Arrays.stream(folder.split(" ")).allMatch(f -> f.matches("atrf/media/[0-9a-f-]{36}/(\\d+|list)")), 5);
+
+        step("into the USB socket", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 5)), () -> !computer().part(Slot.USB).isEmpty(), 40);
+        step("a floppy drive", () -> server(level -> {
+            level.setBlockAndUpdate(FLOPPY, AtRf.GEAR.get(kompsos.atrf.block.Gear.IOMEGALITH_SLAB).get().defaultBlockState());
+            ((ComputerBlockEntity) level.getBlockEntity(TestBench.COMPUTER)).plug(ComputerBlockEntity.USB, FLOPPY);
+        }), () -> FLOPPY.equals(computer().cable(ComputerBlockEntity.USB)), 40);
+        step("a floppy disc", () -> take(AtRf.stack(Part.MAXSHELL_FLOPPY)), null, 10);
+        step("in the drive", () -> use(FLOPPY, new Vec3(8, 1, 3)), () -> !((kompsos.atrf.block.FloppyDriveBlockEntity) gear(FLOPPY)).disc().isEmpty(), 40);
+        step("a CD", () -> take(AtRf.stack(Part.VERBATLITH_CDRW)), null, 10);
+        step("its window", () -> GAME.gameMode.useItem(GAME.player, net.minecraft.world.InteractionHand.MAIN_HAND), () -> GAME.screen != null && "[]".equals(onDisc), 40);
+        step("a file for it", () -> GAME.screen.onFilesDrop(List.of(files.resolve("hello.txt"))), () -> onDisc.contains("hello.txt"), 100);
+        step("close it", () -> GAME.setScreen(null), null, 5);
+        step("in the CD drive", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.disc.getCenter().with(Direction.Axis.Z, 5)), () -> !computer().part(((DeskBlockEntity) computer()).discSlot()).isEmpty(), 40);
+        emptyHand();
+        picture("d2-drives");
+        view(2.6, -58.9, -1.2, 25, 35);
+        picture("d3-floppy");
+        view(-0.1, -58.9, -1.0, -25, 25);
+        picture("d4-front");
+        view(0.5, -60, -2.2, 0, 12);
+        step("power", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+        prompt("prompt", () -> {}, "minestone:~#", 1600);
+        command("clear; cat /drives/usb/hello.txt /drives/cd/hello.txt; ls /drives/usb");
+        step("it reads them", () -> RESULTS.add(text().strip()), () -> text().split("hello from outside", -1).length == 3 && text().contains("photo.png"), 100);
+        command("clear; echo $(cat /drives/usb/large_file_1_.bin | md5sum); cp /drives/usb/hello.txt /drives/floppy/copy.txt; sync; cat /drives/floppy/copy.txt; hardware | tail -6");
+        step("the large file is whole", () -> RESULTS.add(text().strip()), () -> text().contains(md5(large)) && text().contains("hello from outside") && text().contains("Iomegalith"), 600);
+        step("nothing outside of the drives", () -> {}, null, 1);
+        command("clear; ls /drives/usb/../../../../../.. ; ls /drives/usb/../..; cat /drives/usb/../../../../run/options.txt; ln -s /../../../../run /drives/usb/link; echo end");
+        step("a way out leads nowhere", () -> RESULTS.add(text().strip()), () -> text().contains("end") && !text().contains("guiScale"), 100);
+        step("take the floppy out", () -> use(FLOPPY, new Vec3(8, 1, 3)), () -> ((kompsos.atrf.block.FloppyDriveBlockEntity) gear(FLOPPY)).disc().isEmpty(), 40);
+        step("what is on it", () -> {
+            onDisc = "";
+            upload(look, 0, "", 0, new byte[0]);
+        }, () -> onDisc.contains("copy.txt"), 40);
+        emptyHand();
+        step("the USB drive comes out while it runs", () -> use(TestBench.COMPUTER, kompsos.atrf.block.Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 5)), () -> computer().part(Slot.USB).isEmpty(), 40);
+        laptopDisc();
+    }
+
+    private static void laptopDisc() {
+        step("go to the laptop", () -> subject = TestBench.LAPTOP, null, 1);
+        view(0.5, -60, -2.9, 180, 25);
+        emptyHand();
+        step("open it", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN), 40);
+        step("a USB drive", () -> take(AtRf.stack(Part.SANDSTONE_STICK)), null, 20);
+        step("into its side", () -> use(TestBench.LAPTOP, LaptopBlock.USB.getCenter().with(Direction.Axis.X, 1)), () -> !computer().part(Slot.LAPTOP_USB).isEmpty(), 40);
+        emptyHand();
+        view(1.6, -58.6, -2.7, 140, 40);
+        picture("d5-laptop");
+        view(-0.6, -58.6, -2.7, 220, 40);
+        picture("d6-laptop");
+    }
+
+    private static String md5(byte[] data) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("MD5").digest(data));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** The laptop hears the first station through its USB receiver. */

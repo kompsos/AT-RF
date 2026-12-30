@@ -27,6 +27,7 @@ files share                  share the folder /srv/files
 files library                see what the computer library shares
 mail to library              write a letter to it, mail shows yours
 
+ls /drives/usb               what is on a USB drive, also /drives/cd and /drives/floppy
 open FILE                    open a picture, sound, zip or text
 view photo.png               show a picture
 unzip things.zip             unpack a zip, zip NEW.zip FILES makes one

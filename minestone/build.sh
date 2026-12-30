@@ -19,6 +19,7 @@ rm -f /new/etc/hosts
 ln -s /mnt/atrf/net/hosts /new/etc/hosts
 sed -i -e '/^tty1/d' -e 's#^console::respawn:.*#console::respawn:/sbin/getty -n -l /usr/lib/atrf/autologin -L console 0 screen#' /new/etc/inittab
 ln -s /mnt/atrf/ports /new/ports
+ln -s /mnt/atrf/drives /new/drives
 chroot /new /usr/bin/tcc -o /usr/lib/atrf/desktop /usr/share/desktop/desktop.c
 chroot /new /usr/bin/tcc -o /usr/lib/atrf/radio-screen /usr/share/desktop/radio.c
 chroot /new /usr/bin/tcc -o /usr/lib/atrf/tv-screen /usr/share/desktop/tv.c

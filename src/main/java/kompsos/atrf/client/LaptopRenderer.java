@@ -95,7 +95,9 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         Hands.one(laptop, stack, new Vec3(8, Mth.lerp(open, 1.6, 0.5), Mth.lerp(open, 1.2, -0.8) - LaptopBlock.SCREEN), new Vec3(0, 1 - open, -open), 1, Hands.lid(laptop.screenTicks + partial, FOLD_TICKS, up), 0, buffers, light);
         stack.popPose();
 
-        DeskRenderer.disc(laptop, new Vec3(2.5, 0.9, 8.2), new Vec3(-1, 0, 0), partial, stack, buffers, light);
+        DeskRenderer.socket(stack.last(), buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE)), LaptopBlock.USB.move(0.15, 0, 0), light);
+        DeskRenderer.disc(laptop, laptop.discSlot(), new Vec3(2.5, 0.9, 8.2), new Vec3(-1, 0, 0), partial, stack, buffers, light);
+        DeskRenderer.disc(laptop, laptop.usbSlot(), new Vec3(-0.2, 0.8, 4.05), new Vec3(-1, 0, 0), partial, stack, buffers, light);
         if (flipped || turning) bottom(laptop, partial, half, stack, buffers, light);
         stack.popPose();
 
@@ -124,7 +126,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         stack.mulPose(Axis.ZP.rotationDegrees(180));
         stack.translate(-8, -half, 0);
         for (Slot slot : Slot.LAPTOP) {
-            if (slot == Slot.LAPTOP_DISC) continue;
+            if (slot.outside()) continue;
             if (slot == Slot.LAPTOP_BATTERY || laptop.lidOpen() || laptop.lidTicks < ComputerBlockEntity.LID_TICKS) DeskRenderer.part(laptop, slot, partial, stack, buffers, light);
         }
         stack.pushPose();

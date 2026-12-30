@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/iomegalith_slab"
+    },
+    "facing=east": {
+      "model": "atrf:block/iomegalith_slab",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/iomegalith_slab",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/iomegalith_slab",
+      "y": 270
+    }
+  }
+}

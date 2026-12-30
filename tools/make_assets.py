@@ -471,10 +471,9 @@ def boards():
     board("minestar_ms5", (150, 34, 34), (194, 70, 62), (60, 60, 68), ["k..k", ".kk.", "kkkk", "k..k"], True)
 
 
-def disc():
-    a = Atlas("minestone_disc", 128, 8)
+def disc(name="minestone_disc", label=(104, 186, 78), tone=(0, 0, 0)):
+    a = Atlas(name, 128, 8)
     rows = ((-1.8, 1.1), (-1.45, 1.45), (-0.9, 1.8), (0.9, 1.45), (1.45, 1.1), (1.8, 0))
-    label = (104, 186, 78)
 
     def shine(z0, half):
         """Light on the tracks: bands of color that turn around the middle."""
@@ -486,7 +485,7 @@ def disc():
                     dx, dz = (x + 0.5) / 8 - half, (y + 0.5) / 8 + z0
                     r, t = (dx * dx + dz * dz) ** 0.5, math.atan2(dz, dx) * 2
                     glow = max(0, math.cos(t - 0.7)) ** 3
-                    c = [198 + 34 * glow + 40 * glow * math.sin(r * 4 + k * 2.1) for k in range(3)]
+                    c = [198 + tone[k] + 34 * glow + 40 * glow * math.sin(r * 4 + k * 2.1) for k in range(3)]
                     if r > 1.68: c = [v - 34 for v in c]
                     f.dot(x, y, [int(max(0, min(255, v))) for v in c])
         return paint
@@ -495,12 +494,13 @@ def disc():
     def top(f):
         f = f.turned()
         f.rect(0, 0, f.w, f.h, label); f.rect(0, 0, f.w, 1, tint(label, 30)); f.rect(0, f.h - 1, f.w, f.h, tint(label, -30))
-        f.rect(2, 2, 6, 6, (150, 154, 158)); f.rect(3, 3, 4, 4, (200, 60, 48)); f.rect(4, 4, 5, 5, (200, 60, 48))  # Redstone in stone
+        if name == "minestone_disc": f.rect(2, 2, 6, 6, (150, 154, 158)); f.rect(3, 3, 4, 4, (200, 60, 48)); f.rect(4, 4, 5, 5, (200, 60, 48))  # Redstone in stone
+        else: f.rect(2, 2, 6, 6, (238, 206, 96)); f.rect(3, 3, 5, 5, WHITE)
         f.rect(8, 3, 14, 4, WHITE); f.rect(8, 5, 12, 6, WHITE); f.rect(2, 11, 13, 12, tint(label, 50))
     a.box([7, 8.08, 7], [9, 8.1, 9], label, paint={"up": top}, skip=("down",))
     a.box([7.75, 8.1, 7.75], [8.25, 8.12, 8.25], (40, 42, 48), skip=("down",))
     a.save_texture()
-    a.model("item/minestone_disc", display={**big(3.4), "gui": {"rotation": [60, 20, 0], "scale": [3.7] * 3}})
+    a.model(f"item/{name}", display={**big(3.4), "gui": {"rotation": [60, 20, 0], "scale": [3.7] * 3}})
 
 
 def monitor():
@@ -1327,6 +1327,20 @@ def gear():
     socket(a, 8, 0.8, 10.5, jackred)
     a.save(); placed("shurestone_55", at(1.05, 1))
 
+    # Iomegalith Slab: a flat drive for floppy discs. Its lamp and the disc in it are drawn by GearRenderer.
+    a = Atlas("iomegalith_slab", 128, 4)
+    shell = (44, 92, 120)
+
+    def face(f):
+        f.rect(4, 2, f.w - 4, 4, (14, 16, 20)); f.rect(f.w // 2 - 4, 1, f.w // 2 + 4, 2, tint(shell, -26))
+        f.rect(4, f.h - 2, 8, f.h - 1, (206, 208, 212))
+    a.box([4.5, 0.2, 3], [11.5, 1.8, 12], shell, paint={"north": face, "up": lambda f: (f.sunk(3, 5, f.w - 3, f.h - 4, tint(shell, 14)), f.rect(6, 8, 14, 9, WHITE), f.rect(6, 10, 11, 11, (120, 196, 226))),
+                                                      "east": lambda f: f.slots(4, 2, f.w - 4, f.h - 2, tint(shell, -30), 3), "west": lambda f: f.slots(4, 2, f.w - 4, f.h - 2, tint(shell, -30), 3)})
+    a.box([7.4, 0.6, 12], [8.6, 1.2, 12.3], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (30, 30, 34))})
+    for x in (5, 10.2):
+        for z in (3.6, 10.6): a.box([x, 0, z], [x + 0.8, 0.2, z + 0.8], CHIP, skip=("up",))
+    a.save(); placed("iomegalith_slab", at(1.3, 4))
+
     # The instant camera and what comes out of it
     def camera(box):
         white, black = (232, 230, 222), (38, 39, 44)
@@ -1341,6 +1355,23 @@ def gear():
     write(ASSETS / "models/item/photo.json", {"parent": "builtin/entity", "gui_light": "front", "display": {
         "ground": {"translation": [0, 2, 0], "scale": [0.5] * 3}, "head": {"rotation": [0, 180, 0], "translation": [0, 13, 7]}, "fixed": {"rotation": [0, 180, 0]},
         "thirdperson_righthand": {"translation": [0, 3, 1], "scale": [0.55] * 3}, "firstperson_righthand": {"rotation": [0, -8, 4], "translation": [-1.5, 3.5, 0], "scale": [0.75] * 3}}})
+
+
+def drives():
+    """What files go on, apart from CDs. The end that goes in first is at the south."""
+    def stick(box):
+        red, black = (196, 48, 40), (34, 35, 40)
+        box([0, 0, 0], [1.1, 0.42, 2.2], black, paint={"up": lambda f: (f.rect(1, 2, f.w - 1, 7, red), f.rect(2, 3, f.w - 2, 4, (240, 220, 180)), f.rect(2, 10, f.w - 2, 14, (201, 168, 92))), "north": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, red)})
+        box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], (196, 200, 208), skip=("north",), paint={"up": lambda f: (f.rect(1, 3, 2, 5, (60, 62, 70)), f.rect(f.w - 2, 3, f.w - 1, 5, (60, 62, 70))), "south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (236, 236, 232))})
+    part("sandstone_stick", (1.1, 0.42, 3.1), 4.4, stick)
+
+    def floppy(box):
+        shell, label = (38, 40, 48), (238, 234, 220)
+        box([0, 0, 0], [3.5, 0.18, 3.6], shell, paint={
+            "up": lambda f: (f.rect(3, 0, f.w - 3, 15, label), f.rect(3, 0, f.w - 3, 3, (232, 178, 58)), [f.rect(5, y, f.w - 6, y + 1, (170, 176, 190)) for y in (6, 9, 12)], f.rect(f.w - 3, f.h - 4, f.w - 1, f.h - 2, tint(shell, -20))),
+            "down": lambda f: (f.disk(f.w / 2, f.h / 2, 5, (176, 180, 188)), f.rect(f.w // 2 - 1, f.h // 2 - 1, f.w // 2 + 1, f.h // 2 + 1, (60, 62, 70)))})
+        box([0.85, -0.03, 2.4], [2.65, 0.21, 3.63], (188, 192, 200), paint={k: lambda f: f.rect(f.w - 5, 2, f.w - 3, f.h - 1, (40, 42, 50)) for k in ("up", "down")})
+    part("maxshell_floppy", (3.5, 0.18, 3.6), 3.6, floppy)
 
 
 def brands():
@@ -1446,6 +1477,16 @@ def brands():
     d = logo((74, 78, 87), "round")                                             # Shurestone: a ribbed microphone
     d.rounded_rectangle(R(5, 2.5, 11, 10.5), 12, (222, 225, 232)); d.rectangle(R(7.6, 10.5, 8.4, 13), W); d.rectangle(R(5.5, 12.6, 10.5, 13.6), W)
     for x in (6, 7.4, 8.8, 10): d.line(P((x, 4), (x, 9)), (50, 53, 60), 2)
+    d = logo((42, 63, 143), "round")                                            # Verbatlith: a disc in a stone
+    d.ellipse(R(3, 3, 13, 13), (206, 214, 226)); d.pieslice(R(3, 3, 13, 13), 200, 250, (250, 220, 130)); d.pieslice(R(3, 3, 13, 13), 20, 70, (150, 190, 250)); d.ellipse(R(6.4, 6.4, 9.6, 9.6), (42, 63, 143)); d.ellipse(R(7.3, 7.3, 8.7, 8.7), W)
+    d = logo((201, 168, 92))                                                    # Sandstone: layers with a face
+    for y, c in ((3, (232, 206, 140)), (6.4, (176, 140, 70)), (9.8, (232, 206, 140))): d.rectangle(R(3, y, 13, y + 2.6), c)
+    d.rectangle(R(5, 7, 6.6, 8.4), (90, 62, 24)); d.rectangle(R(9.4, 7, 11, 8.4), (90, 62, 24))
+    d = logo((22, 24, 28))                                                      # Maxshell: a shell that bursts
+    for x, y in ((8, 2), (13, 4.5), (14, 9), (11, 13.4), (5, 13.4), (2, 9), (3, 4.5)): d.line(P((8, 8.4), (x, y)), (232, 178, 58), 5)
+    d.ellipse(R(5, 5.4, 11, 11.4), (240, 214, 140)); d.ellipse(R(6.6, 7, 9.4, 9.8), (22, 24, 28))
+    d = logo((44, 110, 142))                                                    # Iomegalith: a standing stone on a slab
+    d.polygon(P((6, 2.5), (10, 3.2), (10.6, 11), (5.4, 11)), (222, 230, 236)); d.polygon(P((8.4, 2.9), (10, 3.2), (10.6, 11), (8.6, 11)), (164, 180, 192)); d.rectangle(R(2.6, 11, 13.4, 13.6), W)
     d = logo()                                                                  # Microbloc: four blocks
     for x, y, c in ((2, 2, (126, 190, 80)), (8.5, 2, (150, 110, 72)), (2, 8.5, (142, 146, 152)), (8.5, 8.5, (92, 206, 220))): d.rectangle(R(x, y, x + 5.5, y + 5.5), c)
     d = logo()                                                                  # No brand: a plug
@@ -1498,7 +1539,7 @@ def data():
     write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
-    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55")
+    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab")
     for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
@@ -1592,6 +1633,10 @@ def data():
     shaped("pickaxe_d5", 1, "OQO", "CYC", "RMR")
     shaped("sunflower_u2", 1, "OQO", "CAC", "RMR")
     shaped("minestone_disc", 1, " G ", "GYG", " G ")
+    shaped("verbatlith_cdrw", 1, " G ", "GLG", " G ")
+    shaped("sandstone_stick", 1, "VQN", "VER")
+    shaped("maxshell_floppy", 1, "VNV", "VCV", "V4V")
+    shaped("iomegalith_slab", 1, "INI", "RMR", "IEI")
     shaped("compick_prismario", 1, "IGI", "RMR", "ILI")
     shaped("compick_cell_60", 1, "ICI", "RUR", "III")
     shaped("toshibamboo_425", 1, "IGI", "RMR", "IBI")
@@ -1619,8 +1664,8 @@ def font(bdf):
     print("font:", len(out) // 18, "characters")
 
 
-cases(); boards(); disc(); monitor(); keyboard(); mouse()
+cases(); boards(); disc(); disc("verbatlith_cdrw", (42, 63, 143), (-26, -10, 14)); monitor(); keyboard(); mouse()
 laptop("toshibamboo_425", (84, 87, 94), (58, 60, 67), (208, 58, 46), (176, 180, 188), (92, 124, 172))
 laptop("compick_prismario", (44, 48, 54), (74, 78, 84), (46, 160, 150), (214, 60, 50), (46, 140, 134))
-desk(); parts(); port(); hub(); jack(); gear(); brands(); tab_logo(); flat(); data()
+desk(); parts(); drives(); port(); hub(); jack(); gear(); brands(); tab_logo(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])

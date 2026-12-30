@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.10.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.11.0.
 
 ## Try it
 
@@ -76,8 +76,14 @@ settings in `untested/run`, so it can't harm the stable ones.
   computers' network over the air, and `radio screen` shows it all. A Telecopier joined straight to the card scans and prints.
   Computers from before 0.8.1 get these commands when their system is installed again from the disc.
 - **Files on computers**: `open` shows or plays a file with the program that fits it, and so does a double click in Files. `view` shows PNG, JPEG, GIF
-  and BMP pictures, `zip` and `unzip` pack and unpack, `play` plays `.wav` files, and `radio play` sends one through a radio card. There is no way yet to bring
-  files in from outside the game. Computers from before 0.10.0 need their system installed again from the disc.
+  and BMP pictures, `zip` and `unzip` pack and unpack, `play` plays `.wav` files, and `radio play` sends one through a radio card. Computers from
+  before 0.10.0 need their system installed again from the disc.
+- **Your own files**: use a Sandstone Cruiser USB drive (64 MB), a Verbatlith CD-RW (650 MB) or a Maxshell floppy disc (1.4 MB) in the air, and pick files
+  from your real computer or drop them on the window. A USB drive goes into the socket in the front of a PC or the side of a laptop, a CD into the disc
+  drive, and a floppy disc into the Iomegalith Slab, an external drive with a **USB Cable**. The computer finds them in `/drives`, and with the
+  Drives button in Files. It can write to USB drives and floppy discs, and only read CDs. OGG, FLAC and WAV sounds become WAV files that the
+  computers can play, and large pictures get smaller. Switch Convert off to keep files as they are. MP3 files can be stored but not played yet.
+  Computers from before 0.11.0 need their system installed again from the disc.
 - **USB receiver**: the Netherelec SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
   socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.
@@ -100,6 +106,16 @@ settings in `untested/run`, so it can't harm the stable ones.
 
 A pre-built computer takes memory, disks and cards from any brand, but only its own maker's motherboard and power
 supply. A computer that is picked up keeps its parts, and its item looks the way it was left: a shut laptop stays shut.
+
+## Files from outside, and safety
+
+- Only a file that a player picks or drops goes into the game. The server has no way to ask for one, and no message sends a file back to a real computer.
+- The server keeps the files under numbers in `atrf/media` in the world folder. Their names are cleaned and never used as paths on the real disk, and nothing on the
+  server opens or runs them. The computers in the game are emulated, and see the contents of discs only through the emulator.
+- Everyone who can use a disc can read what is on it. Files on a disc that is thrown away stay in `atrf/media`.
+- A copy of a disc made in creative mode is the same disc, with the same files.
+- The server settings are in `atrf-server.toml`: `uploads.enabled`, `uploads.permissionLevel` (2 is for operators only), `uploads.largestFileMb`,
+  `uploads.kilobytesPerSecond` for each player, and `discs.totalMb` for all discs together.
 
 ## Where things are
 

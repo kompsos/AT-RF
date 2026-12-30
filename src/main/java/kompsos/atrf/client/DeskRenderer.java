@@ -128,7 +128,9 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final float lift = kind.server ? (float) Chassis.LIFT : 0;
         light(stack.last(), solid, kind.tower ? 3.3F : 4.1F, kind.tower ? 6 : 2.3F + lift, on, 0x9DFF5A, 0x24401A, frontLight);
         light(stack.last(), solid, kind.tower ? 2.1F : 4.1F, kind.tower ? 6 : 1.1F + lift, on && desk.screen.diskBusy, 0xFFB52E, 0x4A3410, frontLight);
-        disc(desk, kind.disc.getCenter().with(Direction.Axis.Z, 6.2), new Vec3(0, 0, -1), partial, stack, buffers, frontLight);
+        socket(stack.last(), solid, kind.usb, frontLight);
+        disc(desk, desk.discSlot(), kind.disc.getCenter().with(Direction.Axis.Z, 6.2), OUT, partial, stack, buffers, frontLight);
+        disc(desk, desk.usbSlot(), kind.usb.getCenter().with(Direction.Axis.Z, 3.7), OUT, partial, stack, buffers, frontLight);
 
         final boolean open = state.getValue(DeskBlock.OPEN);
         stack.pushPose();
@@ -139,7 +141,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.translate(0, lift, 0);
         for (Slot slot : desk.slots()) if (slot.bay()) bay(desk, slot, on, partial, stack, buffers, frontLight);
         for (Slot slot : desk.slots()) { // Cards also show through the back.
-            if (slot != Slot.DISC && !slot.bay() && (open || slot.kind == kompsos.atrf.vm.Part.Kind.CARD)) part(desk, slot, partial, stack, buffers, light);
+            if (!slot.outside() && !slot.bay() && (open || slot.kind == kompsos.atrf.vm.Part.Kind.CARD)) part(desk, slot, partial, stack, buffers, light);
         }
         solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
         if (open && !desk.part(Slot.BOARD).isEmpty() && desk.partTicks[Slot.BOARD.index] >= DeskBlockEntity.PART_TICKS) { // The lever of the processor socket stands up while the socket is empty.
@@ -188,9 +190,20 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.popPose();
     }
 
-    /** A disc slides into the drive until only its edge sticks out. The way is the direction in which it comes out. */
-    static void disc(ComputerBlockEntity desk, Vec3 inside, Vec3 way, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
-        final Slot slot = desk.discSlot();
+    /** The metal frame of a USB socket with the white tongue in it. */
+    static void socket(PoseStack.Pose pose, VertexConsumer solid, AABB at, int light) {
+        final float x0 = (float) at.minX, y0 = (float) at.minY, z0 = (float) at.minZ, x1 = (float) at.maxX, y1 = (float) at.maxY, z1 = (float) at.maxZ;
+        final boolean side = x1 - x0 < z1 - z0;
+        Shapes3d.box(pose, solid, x0, y0, z0, x1, y1, z1, STEEL, light);
+        if (side) Shapes3d.box(pose, solid, x0 - 0.02F, y0 + 0.1F, z0 + 0.12F, x1, y1 - 0.1F, z1 - 0.12F, 0x17181B, light);
+        else Shapes3d.box(pose, solid, x0 + 0.12F, y0 + 0.1F, z0 - 0.02F, x1 - 0.12F, y1 - 0.1F, z1, 0x17181B, light);
+        final float half = (y0 + y1) / 2;
+        if (side) Shapes3d.box(pose, solid, x0 - 0.04F, half, z0 + 0.22F, x1, half + 0.1F, z1 - 0.22F, 0xE8E8E4, light);
+        else Shapes3d.box(pose, solid, x0 + 0.22F, half, z0 - 0.04F, x1 - 0.22F, half + 0.1F, z1, 0xE8E8E4, light);
+    }
+
+    /** A disc slides into the drive until only its edge sticks out, and a USB drive into its socket. The way is the direction in which it comes out. */
+    static void disc(ComputerBlockEntity desk, Slot slot, Vec3 inside, Vec3 way, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
         final float t = Mth.clamp((desk.partTicks[slot.index] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
         final boolean in = !desk.part(slot).isEmpty();
         final ItemStack item = in ? desk.part(slot) : desk.leaving[slot.index];
@@ -198,7 +211,9 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final Vec3 at = inside.add(way.scale((in ? (1 - t) * (1 - t) : t * t) * 5));
         stack.pushPose();
         Hands.one(desk, stack, at.add(way.scale(2)), way, 1, Hands.visit(desk.partTicks[slot.index] + partial, 3, DeskBlockEntity.PART_TICKS - 1, 5), 0, buffers, light);
-        stack.translate(at.x - 8, at.y - 8, at.z - 8);
+        stack.translate(at.x, at.y, at.z);
+        if (way.x != 0) stack.mulPose(Axis.YP.rotationDegrees(90));
+        stack.translate(-8, -8, -8);
         model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
         stack.popPose();
     }
@@ -250,6 +265,14 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
 
     static void model(ModelResourceLocation model, PoseStack stack, MultiBufferSource buffers, int light) {
         model(Minecraft.getInstance().getModelManager().getModel(model), stack, buffers, light);
+    }
+
+    /** An item with its middle at a point. */
+    static void item(ItemStack item, float x, float y, float z, PoseStack stack, MultiBufferSource buffers, int light) {
+        stack.pushPose();
+        stack.translate(x - 8, y - 8, z - 8);
+        model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
+        stack.popPose();
     }
 
     /** Draws a model with its own units, so sixteen to a block. */

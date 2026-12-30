@@ -59,6 +59,7 @@ final class CaseHints {
         if (piece == null) return null;
         final AABB box = piece.box(state);
         if (piece == Piece.MONITOR && desk.turn() != 0) return new Aim(state, box, null, desk);
+        if (piece == Piece.CASE && kind.usb.inflate(0.3).contains(point)) return usb(desk, state, kind.usb);
         if (piece == Piece.CASE && kind.disc.inflate(0.3).contains(point)) return drive(desk, state, kind.disc);
         final Slot bay = piece == Piece.CASE ? Slot.bayAt(desk.slots(), inCase) : null;
         if (bay != null) return new Aim(state, kind.fromCase(bay.box.setMaxZ(bay.box.minZ + 0.4)), name(desk, bay));
@@ -82,6 +83,10 @@ final class CaseHints {
         return new Aim(state, box, computer.part(computer.discSlot()).isEmpty() ? "drive" : "eject");
     }
 
+    private static Aim usb(ComputerBlockEntity computer, BlockState state, AABB box) {
+        return new Aim(state, box, computer.part(computer.usbSlot()).isEmpty() ? "usb" : "unplug_usb");
+    }
+
     private static Component name(ComputerBlockEntity computer, Slot slot) {
         final Part part = PartItem.of(computer.part(slot));
         return part != null ? Component.literal(part.label()) : Component.translatable("hint.atrf.empty." + slot.kind.name().toLowerCase(Locale.ROOT));
@@ -97,6 +102,7 @@ final class CaseHints {
         return switch (LaptopBlock.aim(laptop, point)) {
             case SCREEN, KEYS -> null; // The usual outline.
             case DRIVE -> drive(laptop, state, LaptopBlock.DRIVE);
+            case USB -> usb(laptop, state, LaptopBlock.USB);
             case BUTTON -> new Aim(state, LaptopBlock.BUTTON, "power");
             case EDGE -> new Aim(state, null, "shut_laptop");
             case SHUT -> new Aim(state, LaptopBlock.BODY, tool ? "turn_over" : "open_laptop");

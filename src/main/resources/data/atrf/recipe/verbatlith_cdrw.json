@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    " G ",
+    "GLG",
+    " G "
+  ],
+  "key": {
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "L": {
+      "tag": "c:gems/lapis"
+    }
+  },
+  "result": {
+    "id": "atrf:verbatlith_cdrw",
+    "count": 1
+  }
+}

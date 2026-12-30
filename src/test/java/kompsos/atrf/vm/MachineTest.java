@@ -328,6 +328,11 @@ class MachineTest {
         doubleClick(40, 30);
         ticks(200);
         shot("9-files");
+        click(488, 51);
+        ticks(150);
+        shot("9b-drives");
+        click(126, 51);
+        ticks(150);
         doubleClick(FILES_X, FILES_Y);
         ticks(500);
         shot("10-files-view");

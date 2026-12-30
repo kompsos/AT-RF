@@ -76,6 +76,8 @@ public final class TestBench {
     /** A microphone for the first station. It is off, because that radio would send whenever somebody walks by. */
     public static final BlockPos MICROPHONE = RADIO_A.east(2);
 
+    private static final List<Part> DISCS = List.of(Part.SANDSTONE_STICK, Part.VERBATLITH_CDRW, Part.MAXSHELL_FLOPPY);
+
     private TestBench() {}
 
     private static BlockState gear(Gear gear) {
@@ -127,6 +129,7 @@ public final class TestBench {
         put(level, BARREL3, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
         final List<ItemStack> items = new ArrayList<>(List.of(new ItemStack(AtRf.CAMERA.get()), new ItemStack(Items.PAPER, 64), AtRf.stack(Part.QUARTZTRONICS_SKYLINK), AtRf.stack(Part.QUARTZTRONICS_SKYLINK),
                 AtRf.CAMCORDER.toStack(), AtRf.stack(Part.HOPPERAUGE_WINTV)));
+        for (Part part : DISCS) items.add(AtRf.stack(part));
         for (var item : AtRf.GEAR_ITEMS.values()) items.add(item.toStack(2));
         for (var item : List.of(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.SERIAL_CABLE, AtRf.USB_CABLE, AtRf.VIDEO_CABLE)) items.add(item.toStack(16));
         fill(level, BARREL3, items);
@@ -192,6 +195,7 @@ public final class TestBench {
             for (var item : items) others.add(new ItemStack(item.get()));
         }
         for (Part part : AtRf.PARTS.keySet()) {
+            if (DISCS.contains(part)) continue; // These are with the radios.
             final ItemStack stack = AtRf.stack(part);
             stack.setCount(Math.min(4, stack.getMaxStackSize()));
             (part.fit == Part.Fit.LAPTOP || part.fit == Part.Fit.SERVER ? others : parts).add(stack);
@@ -268,6 +272,7 @@ public final class TestBench {
                 "Microphone\n\nThe microphone beside the teletype is joined to the left radio, and is off. Click it, switch both radios on, and play a note block or a jukebox near it.\n\nThe radio sends while there is something to hear.",
                 "Photos\n\nThe camera is in the barrel. Lay a photo on the fax and it goes out as sound, for about 20 seconds.\n\nThe teletype on the other side prints nonsense while it hears a photo. So did real ones.",
                 "Computers and radio\n\nFit a SkyLink radio card, or join the TNC-1200 to a serial port. Then an audio cable to a radio, and type:\n\nradio\nradio screen\nradio say Hello\nradio network on",
+                "Your own files\n\nThe barrel behind the laptop has a USB drive, a CD, a floppy disc and its drive. Use a disc in the air to put files from your real computer on it.\n\nThen click the front of the computer with it. The files are in /drives, or behind Drives in Files.",
                 "USB receiver\n\nThe small Netherelec box needs no radio, only an antenna, and a USB cable to a computer. The one beside the laptop is plugged in.\n\nradio scan\nlists all that is on the air.\nradio screen\nshows it. Click a signal to hear it.",
                 "Television\n\nThe station is behind the spare setup. Switch the transmitter on at its left, then the television beside the laptop.\n\nClick the camera to aim it where you look, sneak and click to zoom. The buttons on the right of the television change channel and volume.",
                 "Filming\n\nThe camcorder is in the barrel behind the laptop. Use it and what you see goes out on channel 3. It doesn't reach far.\n\nOn a computer with the WinTV card or the USB receiver, open Television or type tv.",

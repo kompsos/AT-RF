@@ -42,6 +42,10 @@ public enum Brand {
     HARRISITE("Harrisite", "Pictures for everyone", 0xB45428, 0xFFFFFF, "harrisite"),
     HOPPERAUGE("Hopperauge", "Catches every channel", 0x28606C, 0xFFE27A, "hopperauge"),
     SHURESTONE("Shurestone", "Hears a pebble drop", 0x4A4E57, 0xE8D9A8, "shurestone"),
+    VERBATLITH("Verbatlith", "Written in light", 0x2A3F8F, 0xFFFFFF, "verbatlith"),
+    SANDSTONE("Sandstone", "Holds more than it looks", 0xC9A85C, 0x3A2A12, "sandstone"),
+    MAXSHELL("Maxshell", "Survives any explosion", 0x16181C, 0xE8B23A, "maxshell"),
+    IOMEGALITH("Iomegalith", "Big blocks of data", 0x2C6E8E, 0xFFFFFF, "iomegalith"),
     MICROBLOC("Microbloc", "Makers of Minestone", 0x3A7D44, 0xFFFFFF, "minestone"),
     NONE("Cables and tools", "", 0x6B6E76, 0xFFFFFF, "serial", "display", "peripheral", "antenna", "audio", "usb", "video", "screwdriver");
 

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "VNV",
+    "VCV",
+    "V4V"
+  ],
+  "key": {
+    "4": {
+      "item": "minecraft:paper"
+    },
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "N": {
+      "tag": "c:nuggets/iron"
+    },
+    "V": {
+      "item": "minecraft:basalt"
+    }
+  },
+  "result": {
+    "id": "atrf:maxshell_floppy",
+    "count": 1
+  }
+}

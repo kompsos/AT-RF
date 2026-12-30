@@ -1,5 +1,6 @@
 package kompsos.atrf;
 
+import kompsos.atrf.block.Uploads;
 import kompsos.atrf.block.AntennaBlockEntity;
 import kompsos.atrf.block.CamcorderItem;
 import kompsos.atrf.block.CameraItem;
@@ -13,6 +14,7 @@ import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.Computers;
+import kompsos.atrf.block.Media;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.HubBlock;
@@ -52,7 +54,9 @@ import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -181,6 +185,9 @@ public final class AtRf {
     /** The picture on a photo. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> PHOTO = COMPONENTS.registerComponentType(
             "photo", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
+    /** Which files are on a CD, a USB drive or a floppy disc. See {@link kompsos.atrf.block.Media}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> MEDIUM = COMPONENTS.registerComponentType(
+            "medium", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
     /** The channel of a camcorder. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CHANNEL = COMPONENTS.registerComponentType(
             "channel", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
@@ -212,7 +219,8 @@ public final class AtRf {
                 }).build());
     }
 
-    public AtRf(IEventBus bus) {
+    public AtRf(IEventBus bus, ModContainer mod) {
+        mod.registerConfig(ModConfig.Type.SERVER, Uploads.CONFIG);
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
@@ -227,6 +235,11 @@ public final class AtRf {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (PlayLevelSoundEvent.AtPosition event) -> Microphones.onSound(event));
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (PlayLevelSoundEvent.AtEntity event) -> Microphones.onSound(event));
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, Microphones::onGameEvent);
+        NeoForge.EVENT_BUS.addListener(Uploads::onTick);
+        NeoForge.EVENT_BUS.addListener(Uploads::onLogout);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, Uploads::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(Media::onTick);
+        NeoForge.EVENT_BUS.addListener(Media::onServerStopped);
         NeoForge.EVENT_BUS.addListener(CamcorderItem::onTick);
         NeoForge.EVENT_BUS.addListener(DeskBlock::onRightClick);
         NeoForge.EVENT_BUS.addListener(GearBlock::onRightClick);

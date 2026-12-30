@@ -88,7 +88,7 @@ public final class LaptopBlockEntity extends ComputerBlockEntity {
 
     @Override
     public Vec3 socket(int cable) {
-        return new Vec3(cable < DISPLAY ? 3.5 + cable * 2.5 : cable == DISPLAY ? 8.5 : cable == NETWORK ? 13.6 : cable == USB ? 1.9 : 11.5, 0.9, back());
+        return new Vec3(cable < DISPLAY ? 3.5 + cable * 2.5 : cable == DISPLAY ? 8.5 : cable == NETWORK ? 13.6 : cable == USB || cable == USB2 ? 1.9 : 11.5, cable == USB2 ? 1.6 : 0.9, back());
     }
 
     @Override

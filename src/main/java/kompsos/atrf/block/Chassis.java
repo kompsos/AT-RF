@@ -48,7 +48,7 @@ public enum Chassis implements StringRepresentable {
     public final MachineSpec.Chassis spec;
     public final boolean tower, server;
     /** These are where they are in the world, also on a tower. */
-    public final AABB box, button, disc;
+    public final AABB box, button, disc, usb;
     private final Map<Slot, Part> factory;
     private final List<Slot> slots;
 
@@ -62,11 +62,13 @@ public enum Chassis implements StringRepresentable {
             box = new AABB(1, 0, 5, 5, 14, 16);
             button = new AABB(2.1, 7, 4.5, 3.9, 8.6, 5.1);
             disc = new AABB(1.2, 11, 4.7, 4.8, 12.5, 5.1);
+            usb = new AABB(2.3, 4.9, 4.8, 3.4, 5.4, 5.1);
         } else {
             final double lift = server ? LIFT : 0;
             box = new AABB(1, 0, 5, 15, 4 + lift, 16);
             button = new AABB(1.7, 1.1, 4.5, 3.3, 2.7, 5.1).move(0, lift, 0);
             disc = new AABB(5.9, 2.05, 4.7, 9.7, 3.45, 5.1).move(0, lift, 0);
+            usb = new AABB(4, 2.5, 4.8, 5.1, 3, 5.1).move(0, lift, 0);
         }
     }
 

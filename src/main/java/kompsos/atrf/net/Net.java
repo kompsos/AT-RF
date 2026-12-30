@@ -6,6 +6,7 @@ import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.GearBlockEntity;
 import kompsos.atrf.block.Microphones;
 import kompsos.atrf.block.Photos;
+import kompsos.atrf.block.Uploads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -25,10 +26,14 @@ public final class Net {
 
     public static Consumer<HearPayload> onHear = p -> {};
 
+    public static Consumer<MediumPayload> onMedium = p -> {};
+
+    public static Consumer<UploadStatePayload> onUpload = p -> {};
+
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("8");
+        final PayloadRegistrar registrar = event.registrar("9");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
             if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
         });
@@ -45,6 +50,10 @@ public final class Net {
         });
         registrar.playToClient(HearPayload.TYPE, HearPayload.CODEC, (p, context) -> onHear.accept(p));
         registrar.playToServer(HeardPayload.TYPE, HeardPayload.CODEC, (p, context) -> Microphones.take((ServerPlayer) context.player(), p));
+        // Files only ever go from a player to the server. Nothing in this mod asks a player's game for a file or sends one back.
+        registrar.playToClient(MediumPayload.TYPE, MediumPayload.CODEC, (p, context) -> onMedium.accept(p));
+        registrar.playToClient(UploadStatePayload.TYPE, UploadStatePayload.CODEC, (p, context) -> onUpload.accept(p));
+        registrar.playToServer(UploadPayload.TYPE, UploadPayload.CODEC, (p, context) -> Uploads.take((ServerPlayer) context.player(), p));
         registrar.playToServer(ShotPayload.TYPE, ShotPayload.CODEC, (p, context) -> CameraItem.shot((ServerPlayer) context.player(), p.packed()));
         registrar.playToServer(VideoPayload.TYPE, VideoPayload.CODEC, (p, context) -> CamcorderItem.shot((ServerPlayer) context.player(), p.packed()));
         registrar.playToServer(PhotoRequestPayload.TYPE, PhotoRequestPayload.CODEC, (p, context) -> {
