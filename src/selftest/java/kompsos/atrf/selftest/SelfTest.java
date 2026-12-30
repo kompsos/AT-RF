@@ -969,6 +969,7 @@ public final class SelfTest {
         pause(12);
         view(0.5, -59.6, -3.6, 180, 50);
         hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+        step("the radio stick comes off", () -> server(level -> level.destroyBlock(TestBench.SDR, false)), () -> computer().cable(ComputerBlockEntity.USB) == null, 40);
         step("turn it over", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.FLIPPED), 40);
         pause(3);
         picture("66-turning-over");
@@ -1014,6 +1015,10 @@ public final class SelfTest {
         step("open it once more", () -> use(TestBench.LAPTOP, SHUT_TOP), () -> laptopIs(LaptopBlock.OPEN), 40);
 
         // Cables
+        step("the radio stick again", () -> server(level -> {
+            level.setBlockAndUpdate(TestBench.SDR, AtRf.GEAR.get(Gear.NETHERELEC_SDR).get().defaultBlockState());
+            ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).plug(ComputerBlockEntity.USB, TestBench.SDR);
+        }), () -> computer().cable(ComputerBlockEntity.USB) != null, 40);
         plug("a monitor for the laptop", AtRf.DISPLAY_CABLE.get(), AIMED, new Vec3(8, 6, 8), TestBench.LAPTOP, LAPTOP_KEYS, () -> AIMED.equals(computer().cable(ComputerBlockEntity.DISPLAY)));
         emptyHand();
         step("start it on the new battery", () -> use(TestBench.LAPTOP, LAPTOP_BUTTON), () -> text().contains("49152 KB"), 400);

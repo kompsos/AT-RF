@@ -157,7 +157,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         final double[] turns = {sender.sending() ? sender.watts() == 100 ? 0.62 : -0.2 : -0.9, sender.sending() ? -0.7 : -0.9};
         for (int i = 0; i < 2; i++) {
             stack.pushPose();
-            stack.translate(12.8 - i * 3.6, 2.2, 2.95);
+            stack.translate(12 - i * 3.5, 2.1, 2.95);
             stack.mulPose(Axis.ZP.rotation((float) -turns[i]));
             Shapes3d.box(stack.last(), white(buffers), -0.05F, 0, -0.03F, 0.05F, 1.7F, 0, 0x202024, light);
             stack.popPose();

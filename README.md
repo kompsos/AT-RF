@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.11.1.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.12.0.
 
 ## Try it
 
@@ -95,13 +95,14 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Camcorder**: use the Stony Handycart, and what you see goes out live on channel 3 to 13, for sets that aren't far away.
 - **Television on computers**: a Hopperauge WinTV card has an antenna and a video socket, and the SmartStone gets television too. Open Television
   on the desktop, or type `tv` (computers from before 0.9.0 need their system installed again from the disc). The video socket of the card also gives out the computer's own screen, so a transmitter can send that.
-- **Cables** follow floors and walls by themselves. Use a cable in the air to lay it by hand instead: click the points it should pass,
+- **Cables** find their own way along floors and walls and never go through a block. If there is no way, or not enough cable, they say so. Use a cable in the air to lay it by hand instead: click the points it should pass,
   sneak and click to take the last one away.
 - **Working on a computer**: you lean in and your hands turn the screwdriver and move the parts. Others see you type and use the mouse. Switch View Bobbing off to stay upright.
 - **Leaving a computer**: Shift+Esc steps away. Plain Esc goes to the program on its screen.
 - **Battery**: a laptop shows its charge on the taskbar. Click it for details. Computers from before 0.6.2 get this
   when their system is installed again from the disc.
-- **Creative tab**: sorted by brand, with a banner above each.
+- **Creative tab**: sorted by brand, with a banner above each. Buttons on the left show one kind of thing, the logos on the right jump to a brand,
+  and the search field also finds brands and what a thing is for.
 - **Analog Serial Port** and **Serial Cable** (16 blocks): read and power any block from one of the four com ports.
 - **Drivers** for lamps, doors, pistons, levers, buttons and sensors.
 
