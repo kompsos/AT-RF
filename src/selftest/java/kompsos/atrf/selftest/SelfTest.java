@@ -105,6 +105,15 @@ public final class SelfTest {
         step("world is ready", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null
                 && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT), 2400);
         step("every recipe works", () -> server(SelfTest::checkRecipes), () -> "ok".equals(recipes), 60);
+        if ("quick".equals(System.getenv("ATRF_ONLY"))) { // Whether it starts at all: the creative tab, and a computer up to its prompt.
+            shelves();
+            view(0.5, -60, -2.2, 0, 12);
+            emptyHand();
+            step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+            prompt("prompt", () -> {}, "minestone:~#", 1600);
+            picture("q-running");
+            return;
+        }
         if ("laptop".equals(System.getenv("ATRF_ONLY"))) { // To try just this part while working on it.
             aimedMonitors();
             laptop();
@@ -1265,7 +1274,7 @@ public final class SelfTest {
             if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item) && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " can't be made");
             if (Brand.of(item) == null && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " has no brand");
             for (Component line : new ItemStack(item).getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)) {
-                if (line.getString().contains("tooltip.atrf")) wrong.add(item + " says " + line.getString());
+                if (line.getString().contains("tooltip.atrf") || line.getString().contains("item.atrf") || line.getString().contains("block.atrf")) wrong.add(item + " says " + line.getString());
             }
         }
         recipes = wrong.isEmpty() ? "ok" : wrong.toString();
