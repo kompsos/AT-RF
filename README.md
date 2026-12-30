@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.9.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.10.0.
 
 ## Try it
 
@@ -66,12 +66,18 @@ settings in `untested/run`, so it can't harm the stable ones.
   power help. Hills and distance add noise, and two stations on one frequency disturb each other.
 - **Text by radio**: the Tellystone 33 teletype sends what you type as two tones, and prints what the radio hears. Join it to a radio with an
   **Audio Cable** (16 blocks). Paper takes the print.
+- **Microphone**: join a Shurestone 55 to a radio or a television transmitter with an **Audio Cable**. It picks up the sounds of the game around it, such as mobs,
+  footsteps, note blocks, jukeboxes and the speakers of computers, and the radio sends while there is something to hear. Click it to switch it
+  off. It never uses the real microphone of a player. Rain, water and other sounds that only exist in a player's own game are not picked up.
 - **Photos by radio**: the Polarock 600 takes photos on paper. Lay one on a Xerocks Telecopier that is joined to a radio, and it goes out line by
   line as sound. The one at the other end prints it.
 - **Computers by radio**: fit a Quartztronics SkyLink card, or put a Quartztronics TNC-1200 adapter box between a serial port and a radio. `radio` shows
   what it does, `radio say` and `radio listen` are for text, `radio photo` for photos, `radio network on` joins the
   computers' network over the air, and `radio screen` shows it all. A Telecopier joined straight to the card scans and prints.
   Computers from before 0.8.1 get these commands when their system is installed again from the disc.
+- **Files on computers**: `open` shows or plays a file with the program that fits it, and so does a double click in Files. `view` shows PNG, JPEG, GIF
+  and BMP pictures, `zip` and `unzip` pack and unpack, `play` plays `.wav` files, and `radio play` sends one through a radio card. There is no way yet to bring
+  files in from outside the game. Computers from before 0.10.0 need their system installed again from the disc.
 - **USB receiver**: the Netherelec SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
   socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.

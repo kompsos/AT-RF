@@ -27,7 +27,10 @@ files share                  share the folder /srv/files
 files library                see what the computer library shares
 mail to library              write a letter to it, mail shows yours
 
-play lantern                 play a song, for a sound card
+open FILE                    open a picture, sound, zip or text
+view photo.png               show a picture
+unzip things.zip             unpack a zip, zip NEW.zip FILES makes one
+play lantern                 play a song or a .wav file, for a sound card
 caves                        a small world of blocks, for a 3D card
 To draw with a program of your own: /usr/lib/tcc/include/minestone.h
 Also here: nano, vi, lua, micropython, tcc, top, less, awk

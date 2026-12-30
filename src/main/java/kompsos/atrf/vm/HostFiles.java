@@ -16,6 +16,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -30,7 +31,14 @@ public final class HostFiles implements FileSystem {
     /** @param size what the file claims to hold, without reading it */
     private record Entry(Supplier<byte[]> read, Consumer<byte[]> write, java.util.function.IntSupplier size) {}
 
+    /** A folder that is really a disc. The supplier gives null while the drive is empty. */
+    private record Drive(String folder, Supplier<Medium> medium, boolean writable) {}
+
+    /** Where a path is on a disc. */
+    private record Place(Drive drive, Medium medium, String[] path) {}
+
     private final Map<String, Entry> files = new TreeMap<>();
+    private final List<Drive> drives = new ArrayList<>();
 
     public HostFiles text(String path, Supplier<String> read) {
         return add(path, read, null);
@@ -53,6 +61,37 @@ public final class HostFiles implements FileSystem {
         return this;
     }
 
+    /** A folder with what is on a disc. */
+    public HostFiles drive(String folder, Supplier<Medium> medium, boolean writable) {
+        drives.add(new Drive(folder, medium, writable));
+        return this;
+    }
+
+    /** Where a path is on a disc, or null when it isn't on one. */
+    private Place place(Path path) {
+        final String[] parts = path.getParts();
+        for (Drive drive : drives) {
+            final String[] folder = drive.folder.split("/");
+            if (parts.length < folder.length || !Arrays.equals(folder, Arrays.copyOf(parts, folder.length))) continue;
+            return new Place(drive, drive.medium.get(), Arrays.copyOfRange(parts, folder.length, parts.length));
+        }
+        return null;
+    }
+
+    /** The same for something that is about to change. */
+    private Place writable(Path path) throws IOException {
+        final Place place = place(path);
+        if (place == null || place.medium == null || !place.drive.writable) throw new AccessDeniedException(path.toString());
+        return place;
+    }
+
+    /** Cuts off or fills up a file on a disc. Other files have no size to change. */
+    void resize(Path path, long size) throws IOException {
+        if (place(path) == null) return;
+        final Place place = writable(path);
+        place.medium.resize(size, place.path);
+    }
+
     private Entry entry(Path path) throws IOException {
         final Entry entry = files.get(path.toString());
         if (entry == null) throw new NoSuchFileException(path.toString());
@@ -64,24 +103,47 @@ public final class HostFiles implements FileSystem {
         return new FileSystemStats();
     }
 
+    /** How much room there is where a path is. */
+    FileSystemStats room(Path path) {
+        final FileSystemStats stats = new FileSystemStats();
+        stats.blockSize = 512;
+        stats.maxNameLength = Medium.LONGEST_NAME;
+        final Place place = place(path);
+        if (place == null || place.medium == null) return stats;
+        stats.blockCount = place.medium.capacity() / 512;
+        stats.freeBlockCount = stats.availableBlockCount = Math.max(0, place.medium.capacity() - place.medium.used()) / 512;
+        stats.fileCount = Medium.MOST_ENTRIES;
+        stats.freeFileCount = Medium.MOST_ENTRIES - place.medium.entries();
+        return stats;
+    }
+
     @Override
     public long getUniqueId(Path path) {
-        return path.toString().hashCode() & 0xFFFFFFFFL;
+        final String name = path.toString();
+        long id = 7;
+        for (int i = 0; i < name.length(); i++) id = id * 0x100000001B3L ^ name.charAt(i);
+        return id & Long.MAX_VALUE;
     }
 
     @Override
     public boolean exists(Path path) {
+        final Place place = place(path);
+        if (place != null) return place.path.length == 0 || place.medium != null && place.medium.exists(place.path);
         return files.containsKey(path.toString()) || isDirectory(path);
     }
 
     @Override
     public boolean isDirectory(Path path) {
+        final Place place = place(path);
+        if (place != null) return place.path.length == 0 || place.medium != null && place.medium.isFolder(place.path);
         final String name = path.toString();
-        return name.isEmpty() || files.keySet().stream().anyMatch(k -> k.startsWith(name + "/"));
+        return name.isEmpty() || drives.stream().anyMatch(d -> d.folder.startsWith(name + "/")) || files.keySet().stream().anyMatch(k -> k.startsWith(name + "/"));
     }
 
     @Override
     public boolean isWritable(Path path) {
+        final Place place = place(path);
+        if (place != null) return place.medium != null && place.drive.writable;
         final Entry entry = files.get(path.toString());
         return entry != null && entry.write != null;
     }
@@ -99,8 +161,11 @@ public final class HostFiles implements FileSystem {
     @Override
     public BasicFileAttributes getAttributes(Path path) throws IOException {
         final boolean dir = isDirectory(path);
-        final long size = dir ? 0 : entry(path).size.getAsInt();
-        final FileTime now = FileTime.fromMillis(System.currentTimeMillis());
+        final Place place = place(path);
+        if (place != null && !exists(path)) throw new NoSuchFileException(path.toString());
+        final long size = dir ? 0 : place != null ? place.medium.size(place.path) : entry(path).size.getAsInt();
+        final long time = place == null || place.medium == null || place.path.length == 0 ? 0 : place.medium.time(place.path);
+        final FileTime now = FileTime.fromMillis(time > 0 ? time : System.currentTimeMillis());
         return new BasicFileAttributes() {
             public FileTime lastModifiedTime() { return now; }
             public FileTime lastAccessTime() { return now; }
@@ -117,6 +182,14 @@ public final class HostFiles implements FileSystem {
     @Override
     public FileHandle open(Path path, int flags) throws IOException {
         if (isDirectory(path)) return new Directory(list(path));
+        final Place place = place(path);
+        if (place != null) {
+            if ((flags & (FileMode.WRITE | FileMode.TRUNCATE)) != 0) writable(path);
+            if (place.medium == null) throw new NoSuchFileException(path.toString());
+            final Medium.Open file = place.medium.open(place.path);
+            if ((flags & FileMode.TRUNCATE) != 0) file.resize(0);
+            return new OnDisc(place, file);
+        }
         final Entry entry = entry(path);
         if ((flags & FileMode.WRITE) != 0 && entry.write == null) throw new AccessDeniedException(path.toString());
         return new Handle(entry);
@@ -125,6 +198,9 @@ public final class HostFiles implements FileSystem {
     private List<DirectoryEntry> list(Path path) {
         final String base = path.toString().isEmpty() ? "" : path + "/";
         final Map<String, FileType> names = new TreeMap<>();
+        final Place place = place(path);
+        if (place != null && place.medium != null) for (Medium.Entry e : place.medium.list(place.path)) names.put(e.name(), e.folder() ? FileType.DIRECTORY : FileType.FILE);
+        for (Drive drive : drives) if (drive.folder.startsWith(base)) names.put(drive.folder.substring(base.length()).split("/")[0], FileType.DIRECTORY);
         for (String key : files.keySet()) {
             if (!key.startsWith(base)) continue;
             final String rest = key.substring(base.length());
@@ -143,22 +219,57 @@ public final class HostFiles implements FileSystem {
 
     @Override
     public void mkdir(Path path) throws IOException {
-        throw new AccessDeniedException(path.toString());
+        final Place place = writable(path);
+        place.medium.makeFolder(place.path);
     }
 
     @Override
     public FileHandle create(Path path, int flags) throws IOException {
-        throw new AccessDeniedException(path.toString());
+        final Place place = writable(path);
+        return new OnDisc(place, place.medium.create(place.path));
     }
 
     @Override
     public void unlink(Path path) throws IOException {
-        throw new AccessDeniedException(path.toString());
+        final Place place = writable(path);
+        place.medium.remove(place.path);
     }
 
     @Override
     public void rename(Path from, Path to) throws IOException {
-        throw new AccessDeniedException(from.toString());
+        final Place place = writable(from), target = writable(to);
+        if (place.medium != target.medium) throw new AccessDeniedException(from.toString());
+        place.medium.rename(place.path, target.path);
+    }
+
+    /** An open file on a disc. It stops working when the disc is pulled out. */
+    private record OnDisc(Place place, Medium.Open file) implements FileHandle {
+        private void check() throws IOException {
+            if (place.drive.medium.get() != place.medium) throw new IOException("The disc is gone");
+        }
+
+        @Override
+        public int read(long offset, ByteBuffer buffer) throws IOException {
+            check();
+            return file.read(offset, buffer);
+        }
+
+        @Override
+        public int write(long offset, ByteBuffer buffer) throws IOException {
+            check();
+            if (!place.drive.writable) throw new IOException();
+            return file.write(offset, buffer);
+        }
+
+        @Override
+        public List<DirectoryEntry> readdir() throws IOException {
+            throw new IOException();
+        }
+
+        @Override
+        public void close() {
+            file.close();
+        }
     }
 
     private static final class Handle implements FileHandle {

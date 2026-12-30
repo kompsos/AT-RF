@@ -1,16 +1,13 @@
 package kompsos.atrf.block;
 
-import kompsos.atrf.net.SoundPayload;
 import kompsos.atrf.radio.Air;
 import kompsos.atrf.vm.RadioCard;
 import kompsos.atrf.vm.SoundCard;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Random;
 
@@ -38,8 +35,7 @@ public final class SdrBlockEntity extends GearBlockEntity implements RadioCard.T
         final Air.Reception r = Air.WORLD.listen(now, antenna, khz, mode, AntennaBlockEntity::loss, random);
         heard = r.strength();
         if (aloud && volume > 0 && heard > (mode == Air.Mode.FM ? 6 : Air.AUDIBLE)) {
-            PacketDistributor.sendToPlayersNear((ServerLevel) level, null, computer.getX() + 0.5, computer.getY() + 0.5, computer.getZ() + 0.5, REACH,
-                    new SoundPayload(computer, speaker.pack(r.sound(), 0.8 * volume * volume / (RadioBlockEntity.MOST_VOLUME * RadioBlockEntity.MOST_VOLUME))));
+            Microphones.speak(level, computer, REACH, speaker.pack(r.sound(), 0.8 * volume * volume / (RadioBlockEntity.MOST_VOLUME * RadioBlockEntity.MOST_VOLUME)));
         }
         return heard > 0 ? new Air.Burst(r.sound(), r.sender(), r.frames()) : null;
     }

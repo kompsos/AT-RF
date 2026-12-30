@@ -9,6 +9,8 @@
 #include <minestone.h>
 
 #define MOST 2000
+static int by_radio; /* the sound goes to the radio card and not to the speaker */
+static const char *room_file = "/mnt/atrf/sound/free";
 struct step { float at, until; int voice, key, loud; };
 static struct step steps[MOST * 2];
 static float ends[8];
@@ -88,7 +90,7 @@ static int recording(FILE *f, const char *name) {
 	all = size > 0 && size < 40000000 ? malloc(size) : 0;
 	if (!all) { fprintf(stderr, "play: there is no sound in %s\n", name); return 1; }
 	size = fread(all, 1, size, f) / (bits / 8 * channels);
-	fd = open("/mnt/atrf/sound/recorded", 1);
+	fd = open(by_radio ? "/mnt/atrf/radio/sound" : "/mnt/atrf/sound/recorded", 1);
 	while (at < size) {
 		char room[20];
 		FILE *g;
@@ -98,7 +100,7 @@ static int recording(FILE *f, const char *name) {
 		}
 		for (;;) {
 			*room = 0;
-			g = fopen("/mnt/atrf/sound/free", "r");
+			g = fopen(room_file, "r");
 			if (g) { fgets(room, sizeof room, g); fclose(g); }
 			if (atoi(room) >= n) break;
 			nap(100);
@@ -109,7 +111,12 @@ static int recording(FILE *f, const char *name) {
 	return 0;
 }
 
-static void stop(int number) { sound("quiet\n"); exit(0); }
+static void stop(int number) {
+	int fd;
+	if (!by_radio) sound("quiet\n");
+	else if ((fd = open("/mnt/atrf/radio/control", 1)) >= 0) write(fd, "stop\n", 5);
+	exit(0);
+}
 
 int main(int argc, char **argv) {
 	char head[4], path[300];
@@ -120,8 +127,9 @@ int main(int argc, char **argv) {
 		fflush(stdout);
 		return system("ls /usr/share/songs/*.song | sed 's#.*/#  play #; s#.song$##'");
 	}
-	f = fopen("/mnt/atrf/sound/free", "r");
-	if (!f || !fgets(path, sizeof path, f) || *path == 'n') { fputs("play: this computer has no sound card\n", stderr); return 1; }
+	if (argc > 2 && !strcmp(argv[1], "radio")) { by_radio = 1; room_file = "/mnt/atrf/radio/free"; argv++; }
+	f = fopen(room_file, "r");
+	if (!f || !fgets(path, sizeof path, f) || *path == 'n') { fprintf(stderr, "play: this computer has no %s card\n", by_radio ? "radio" : "sound"); return 1; }
 	fclose(f);
 	signal(2, stop); signal(15, stop);
 	if (!strcmp(argv[1], "stop")) { system("killall play 2>/dev/null"); stop(0); }
@@ -130,7 +138,8 @@ int main(int argc, char **argv) {
 	if (!f) { fprintf(stderr, "play: there is no song called %s\n", argv[1]); return 1; }
 	bad = fread(head, 1, 4, f) == 4 && !memcmp(head, "RIFF", 4);
 	fseek(f, 0, 0);
+	if (by_radio && !bad) { fputs("play: only .wav recordings can go by radio\n", stderr); return 1; }
 	bad = bad ? recording(f, argv[1]) : song(f, argv[1]);
-	if (bad) sound("quiet\n");
+	if (bad && !by_radio) sound("quiet\n");
 	return bad;
 }

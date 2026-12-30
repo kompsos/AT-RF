@@ -13,7 +13,7 @@ mv /new/etc/profile.d/01_init_tag_* /new/etc/init.d/S01hostname /new/root/unused
 rm -r /new/root/unused
 (cd /mnt/atrf/overlay && find . -type d) | while read -r d; do mkdir -p "/new/$d"; done
 (cd /mnt/atrf/overlay && find . -type f) | while read -r f; do cat "/mnt/atrf/overlay/$f" > "/new/$f"; done
-chmod 755 /new/usr/bin/package /new/usr/bin/service /new/usr/bin/system /new/usr/lib/atrf/setup /new/usr/bin/desktop /new/etc/init.d/crond /new/usr/bin/driver /new/usr/bin/disk /new/etc/init.d/S96disk2 /new/usr/bin/hardware /new/usr/bin/minestone-help /new/usr/lib/atrf/run /new/usr/lib/atrf/autologin /new/etc/init.d/S95atrf /new/etc/init.d/S92network /new/etc/init.d/sharing /new/usr/bin/network /new/usr/bin/dial /new/usr/bin/radio /new/usr/bin/tv /new/usr/bin/files /new/usr/bin/mail /new/usr/lib/atrf/share-files /new/usr/lib/atrf/share-mail
+chmod 755 /new/usr/bin/package /new/usr/bin/service /new/usr/bin/system /new/usr/lib/atrf/setup /new/usr/bin/desktop /new/etc/init.d/crond /new/usr/bin/driver /new/usr/bin/disk /new/etc/init.d/S96disk2 /new/usr/bin/hardware /new/usr/bin/minestone-help /new/usr/lib/atrf/run /new/usr/lib/atrf/autologin /new/etc/init.d/S95atrf /new/etc/init.d/S92network /new/etc/init.d/sharing /new/usr/bin/network /new/usr/bin/dial /new/usr/bin/radio /new/usr/bin/tv /new/usr/bin/files /new/usr/bin/mail /new/usr/bin/open /new/usr/lib/atrf/share-files /new/usr/lib/atrf/share-mail
 mkdir -p /new/srv/files /new/var/mail
 rm -f /new/etc/hosts
 ln -s /mnt/atrf/net/hosts /new/etc/hosts
@@ -24,6 +24,10 @@ chroot /new /usr/bin/tcc -o /usr/lib/atrf/radio-screen /usr/share/desktop/radio.
 chroot /new /usr/bin/tcc -o /usr/lib/atrf/tv-screen /usr/share/desktop/tv.c
 chroot /new /usr/bin/tcc -o /usr/bin/caves /usr/share/desktop/caves.c
 chroot /new /usr/bin/tcc -o /usr/bin/play /usr/share/songs/play.c
+chroot /new /usr/bin/tcc -o /usr/bin/view /usr/share/desktop/view.c
+rm -f /new/usr/bin/unzip /new/usr/bin/zip
+chroot /new /usr/bin/tcc -o /usr/bin/unzip /usr/share/desktop/zip.c
+ln -s unzip /new/usr/bin/zip
 sync
 umount /old
 umount /new

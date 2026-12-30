@@ -82,6 +82,11 @@ public final class RadioCard extends Nic {
     private volatile long scopeAsked, stationsAsked;
     private volatile String stations = "";
 
+    /** Recorded sound that waits to be sent, as a sound card takes it: a byte per sample with silence at 128. */
+    private final byte[] sound = new byte[Tone.RATE * 2];
+    private int soundFirst, soundCount, soundBefore;
+    private boolean soundRuns;
+
     private volatile boolean data;
     private final Map<RadioCard, Long> heardFrom = new LinkedHashMap<>();
     private final Tone tone = new Tone();
@@ -136,6 +141,40 @@ public final class RadioCard extends Nic {
         return new Picture(rgb);
     }
 
+    synchronized void record(byte[] bytes) {
+        if (!fitted || !on) return;
+        for (byte b : bytes) {
+            if (soundCount == sound.length) return;
+            sound[(soundFirst + soundCount++) % sound.length] = b;
+        }
+    }
+
+    /** How many bytes of sound still fit, or why none do. */
+    synchronized String room() {
+        return !fitted ? "no card" : Integer.toString(sound.length - soundCount);
+    }
+
+    private synchronized void quiet() {
+        soundCount = 0;
+        soundRuns = false;
+    }
+
+    /** The next tick of recorded sound, or null. It starts once enough is there, so that it doesn't stutter. */
+    private synchronized short[] play() {
+        final boolean all = soundCount == soundBefore; // Nothing more came.
+        soundBefore = soundCount;
+        if (soundCount == 0) soundRuns = false;
+        else if (soundCount >= Tone.TICK * 8 || all) soundRuns = true;
+        if (!soundRuns) return null;
+        final short[] out = new short[Tone.TICK];
+        for (int i = 0; i < out.length && soundCount > 0; i++, soundCount--) {
+            out[i] = (short) (((sound[soundFirst] & 255) - 128) * 200);
+            soundFirst = (soundFirst + 1) % sound.length;
+        }
+        soundBefore = soundCount;
+        return out;
+    }
+
     byte[] scope() {
         scopeAsked = System.nanoTime();
         return scope;
@@ -158,6 +197,7 @@ public final class RadioCard extends Nic {
             commands.clear();
             if (typing.busy()) typing.stop();
             photo = null;
+            quiet();
             data = false;
             state = "off";
             return null;
@@ -171,6 +211,7 @@ public final class RadioCard extends Nic {
         if (radio != null && !radio.canSend()) {
             if (typing.busy()) typing.stop();
             photo = null;
+            quiet();
             data = false;
         }
         if (heard != null) hear(now, heard);
@@ -178,7 +219,7 @@ public final class RadioCard extends Nic {
         if (now % 20 == 0) join(new ArrayList<>(heardFrom.keySet()));
 
         final Air.Burst out = speak(now);
-        final String doing = !cable ? "unplugged" : typing.busy() ? "text" : photo != null ? "photo" : out != null ? "data" : scanning.line() >= 0 ? "photo-in" : "idle";
+        final String doing = !cable ? "unplugged" : typing.busy() ? "text" : photo != null ? "photo" : soundRuns ? "sound" : out != null ? "data" : scanning.line() >= 0 ? "photo-in" : "idle";
         final int percent = photo != null ? (int) (photo.done() * 100) : scanning.line() >= 0 ? scanning.line() * 100 / Picture.HEIGHT : 0;
         state = (radio == null ? "0 none 0 " : radio.khz() + " " + radio.mode().name().toLowerCase(Locale.ROOT) + " " + (int) Math.max(0, radio.strength()) + " ")
                 + doing + " " + percent + " " + photos + " " + (data ? "on" : "off") + " " + (radio == null || radio.canSend() ? "sends" : "receives") + " " + (radio == null ? 128 : radio.span());
@@ -210,6 +251,7 @@ public final class RadioCard extends Nic {
             case "stop" -> {
                 typing.stop();
                 photo = null;
+                quiet();
             }
             case "network" -> {
                 data = words.length > 1 && words[1].equals("on");
@@ -250,6 +292,8 @@ public final class RadioCard extends Nic {
             if (sound != null) return new Air.Burst(sound);
             photo = null;
         }
+        final short[] music = play();
+        if (music != null) return new Air.Burst(music);
         if (!data || !cable) return null;
         if (waitFor > 0) {
             waitFor--;

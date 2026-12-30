@@ -1,7 +1,6 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.net.GearPayload;
-import kompsos.atrf.net.SoundPayload;
 import kompsos.atrf.radio.Air;
 import kompsos.atrf.radio.Frame;
 import kompsos.atrf.radio.Tv;
@@ -78,8 +77,7 @@ public final class TelevisionBlockEntity extends GearBlockEntity {
             show = Air.WORLD.watch(now, antenna, Tv.khz(channel), AntennaBlockEntity::loss);
             final Air.Reception sound = volume == 0 ? null : Air.WORLD.listen(now, antenna, Tv.khz(channel) + Tv.SOUND, Air.Mode.FM, AntennaBlockEntity::loss, random);
             if (sound != null && sound.strength() > Air.AUDIBLE) {
-                PacketDistributor.sendToPlayersNear((ServerLevel) level, null, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, REACH,
-                        new SoundPayload(worldPosition, speaker.pack(sound.sound(), 0.8 * volume * volume / (MOST_VOLUME * MOST_VOLUME))));
+                Microphones.speak(level, worldPosition, REACH, speaker.pack(sound.sound(), 0.8 * volume * volume / (MOST_VOLUME * MOST_VOLUME)));
             }
         }
         final boolean other = show.frame() != sent, fades = Math.abs(show.strength() - sentStrength) > 1.5;

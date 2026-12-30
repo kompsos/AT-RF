@@ -457,12 +457,35 @@ static int is_text(const char *path) {
 	for (i = 0; i < n; i++) if (b[i] < 9) return 0;
 	return 1;
 }
+/* Puts a name in quotes for the shell, whatever is in it. */
+static void quoted(char *to, const char *name) {
+	*to++ = '\'';
+	for (; *name; name++) if (*name == '\'') { strcpy(to, "'\\''"); to += 4; } else *to++ = *name;
+	*to++ = '\''; *to = 0;
+}
+/* Starts the program for a picture, a sound or a zip. Returns 0 for any other file. */
+static int opens_with(const char *full) {
+	static const char *KINDS[][2] = {{".png", "view"}, {".jpg", "view"}, {".jpeg", "view"}, {".gif", "view"}, {".bmp", "view"}, {".ppm", "view"}, {".pgm", "view"},
+		{".wav", "play"}, {".song", "play"}, {".zip", "unzip list"}, {".tar", "tar -tvf"}};
+	char name[1700], command[1800];
+	int i, n = strlen(full), k;
+	for (i = 0; i < sizeof KINDS / sizeof *KINDS; i++) {
+		k = strlen(KINDS[i][0]);
+		if (n <= k || strcasecmp(full + n - k, KINDS[i][0])) continue;
+		quoted(name, full);
+		snprintf(command, sizeof command, i < 7 ? "/usr/bin/%s %s || sleep 4" : i < 9 ? "echo 'Playing. Ctrl+C stops.'; %s %s || sleep 4" : "%s %s | less", KINDS[i][1], name);
+		open_terminal(command);
+		return 1;
+	}
+	return 0;
+}
 static void files_enter(struct window *w) {
 	struct files *f = w->data;
 	char full[400];
 	if (f->chosen < 0) return;
 	snprintf(full, sizeof full, "%s/%s", f->path, f->names[f->chosen] + 1);
 	if (f->dirs[f->chosen]) { strcpy(f->path, full); files_load(w); }
+	else if (opens_with(full)) ;
 	else if (is_text(full)) open_editor(full);
 	else if (!access(full, 1)) open_terminal(full);
 	else tell("There is no program here that opens this file.");

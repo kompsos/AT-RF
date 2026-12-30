@@ -17,6 +17,9 @@ public final class Ports {
     /** The TV card, or the USB receiver. */
     public final TvCard tv = new TvCard();
     public volatile boolean networkCable;
+    /** What is in the drives, or null while they are empty, and what each drive is called, or "none" when there isn't one. */
+    public volatile Medium cd, usb, floppy;
+    public volatile String usbName = "none", floppyName = "none";
 
     public static final int COUNT = 4;
 

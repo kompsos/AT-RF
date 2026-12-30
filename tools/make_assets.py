@@ -1315,6 +1315,18 @@ def gear():
         box([2.0, 2.8, 5.8], [2.15, 6.2, 5.95], (190, 194, 200))
     part("stony_handycart", (2.8, 5, 7.6), 1.55, camcorder, 256)
 
+    # Shurestone 55: the ribbed microphone of the fifties, on a table stand. Its lamp is drawn by GearRenderer.
+    a = Atlas("shurestone_55", 128, 4)
+    chrome, gap = (190, 194, 202), (40, 42, 48)
+    a.box([5.5, 0, 5.5], [10.5, 1.5, 10.5], (58, 60, 68), paint={"up": lambda f: f.rect(2, 2, f.w - 2, f.h - 2, (72, 75, 84))})
+    a.box([7.5, 1.5, 7.5], [8.5, 4.6, 8.5], chrome); a.box([7, 4.2, 7], [9, 5.2, 9], (110, 114, 124))
+    grille = lambda f: [f.rect(x, 3, x + 1, f.h - 3, gap) for x in range(2, f.w - 1, 3)]
+    a.box([6, 5.2, 6.4], [10, 11, 9.8], chrome, paint={"north": lambda f: (grille(f), f.rect(0, f.h // 2 - 1, f.w, f.h // 2 + 1, chrome)), "south": grille, "east": grille, "west": grille,
+                                                         "up": lambda f: f.slots(2, 2, f.w - 2, f.h - 2, gap, 3)})
+    a.box([6.6, 11, 6.9], [9.4, 11.5, 9.3], chrome, skip=("down",)); a.box([7.6, 5, 6.1], [8.4, 11.2, 6.4], (222, 225, 232), skip=("south",))
+    socket(a, 8, 0.8, 10.5, jackred)
+    a.save(); placed("shurestone_55", at(1.05, 1))
+
     # The instant camera and what comes out of it
     def camera(box):
         white, black = (232, 230, 222), (38, 39, 44)
@@ -1431,6 +1443,9 @@ def brands():
     d.polygon(P((8, 4), (11, 14), (5, 14)), W); d.polygon(P((8, 8), (9.3, 13), (6.7, 13)), (180, 84, 40)); d.arc(R(4, 1, 12, 8), 200, 340, W, 5)
     d = logo((40, 96, 108))                                                     # Hopperauge: an eye in a hopper
     d.polygon(P((2, 3), (14, 3), (12.5, 8), (10, 10.5), (10, 14), (6, 14), (6, 10.5), (3.5, 8)), (70, 74, 82)); d.ellipse(R(4.5, 3.6, 11.5, 9.4), W); d.ellipse(R(6.4, 4.6, 9.6, 8.4), (40, 150, 170)); d.ellipse(R(7.2, 5.6, 8.8, 7.4), K)
+    d = logo((74, 78, 87), "round")                                             # Shurestone: a ribbed microphone
+    d.rounded_rectangle(R(5, 2.5, 11, 10.5), 12, (222, 225, 232)); d.rectangle(R(7.6, 10.5, 8.4, 13), W); d.rectangle(R(5.5, 12.6, 10.5, 13.6), W)
+    for x in (6, 7.4, 8.8, 10): d.line(P((x, 4), (x, 9)), (50, 53, 60), 2)
     d = logo()                                                                  # Microbloc: four blocks
     for x, y, c in ((2, 2, (126, 190, 80)), (8.5, 2, (150, 110, 72)), (2, 8.5, (142, 146, 152)), (8.5, 8.5, (92, 206, 220))): d.rectangle(R(x, y, x + 5.5, y + 5.5), c)
     d = logo()                                                                  # No brand: a plug
@@ -1483,7 +1498,7 @@ def data():
     write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
-    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter")
+    gear = ("hollowcrafters_s38", "kenwoodland_ts440", "cactuscraft_whip", "cactuscraft_beam", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55")
     for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
@@ -1534,6 +1549,7 @@ def data():
     shaped("stony_studiocam", 1, "IGI", "R3Q", "HHH")
     shaped("stony_trinibrick", 1, "PGP", "3QR", "PIP")
     shaped("harrisite_transmitter", 1, "I3I", "QDR", "IAI")
+    shaped("shurestone_55", 1, "NIN", "NAN", "IRI")
     shaped("stony_handycart", 1, "1I ", "GQ3", "IRI")
     shaped("hopperauge_wintv", 1, "I3Q", "IGR", " O ")
     shaped("polarock_600", 1, "IBI", "GR3", "I4I")

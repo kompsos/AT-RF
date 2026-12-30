@@ -4,7 +4,6 @@ import kompsos.atrf.AtRf;
 import kompsos.atrf.net.MousePayload;
 import kompsos.atrf.net.PicturePayload;
 import kompsos.atrf.net.ScreenPayload;
-import kompsos.atrf.net.SoundPayload;
 import kompsos.atrf.vm.TvCard;
 import kompsos.atrf.vm.SoundCard;
 import kompsos.atrf.radio.Picture;
@@ -422,7 +421,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     private void sendSound() {
         final byte[] sound = machine.sound();
         if (sound == null) return;
-        PacketDistributor.sendToPlayersNear((ServerLevel) level, null, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, HEARING_DISTANCE, new SoundPayload(worldPosition, sound));
+        Microphones.speak(level, worldPosition, HEARING_DISTANCE, sound);
     }
 
     private void sendScreen(Level level, BlockPos pos) {
@@ -628,7 +627,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         final Frame direct = in && tv.wantsVideo() ? videoIn() : null;
         final short[] sound = tv.tick(now, antenna, in, direct, AntennaBlockEntity::loss, noise);
         if (sound != null && hasCard(Part.Role.SOUND)) {
-            PacketDistributor.sendToPlayersNear((ServerLevel) level, null, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, HEARING_DISTANCE, new SoundPayload(worldPosition, tvSpeaker.pack(sound, 0.3)));
+            Microphones.speak(level, worldPosition, HEARING_DISTANCE, tvSpeaker.pack(sound, 0.3));
         }
     }
 

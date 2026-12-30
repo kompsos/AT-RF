@@ -31,6 +31,7 @@ radio listen             show text that comes in
 radio scan               list the signals it hears
 radio pick 7050          tune to the nearest signal
 radio volume 3           of a USB receiver, 0 to 5
+radio play FILE          send a .wav recording, everyone on the frequency hears it
 radio photo save FILE    keep the last photo that came in
 radio photo send FILE    send a photo of 160 x 120 dots
 radio network on         join other computers by radio
@@ -52,6 +53,10 @@ scan) cat $R/stations > /dev/null; echo "Listening for 10 seconds."
 pick) case "$1" in ""|*[!0-9]*) say "use radio pick 7050" ;; esac
 	echo "pick $1" > $R/control; sleep 1; state; echo "$khz kHz $mode, $strength dB" ;;
 volume) case "$1" in [0-5]) echo "volume $1" > $R/control ;; *) say "use radio volume 0 to 5" ;; esac ;;
+play) [ -f "$1" ] || say "use radio play FILE.wav"
+	[ "$can" = sends ] || say "this radio only receives"
+	[ "$doing" = unplugged ] && say "the audio cable to the radio is not plugged in"
+	echo "Sending. Ctrl+C stops."; exec play radio "$1" ;;
 screen) exec /usr/lib/atrf/radio-screen ;;
 photo) case "$1" in
 	save) file=${2:-/root/photo.ppm}
@@ -75,6 +80,6 @@ network) case "$1" in
 	off) echo "network off" > $R/control; ifconfig $(card) down; echo "Off." ;;
 	*) say "use radio network on, or radio network off" ;;
 	esac ;;
-stop) echo stop > $R/control ;;
+stop) killall play 2>/dev/null; echo stop > $R/control ;;
 *) say "type radio to see what it can do" ;;
 esac

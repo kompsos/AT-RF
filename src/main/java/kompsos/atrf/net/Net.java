@@ -4,6 +4,7 @@ import kompsos.atrf.block.CamcorderItem;
 import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.Microphones;
 import kompsos.atrf.block.Photos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,10 +23,12 @@ public final class Net {
 
     public static Consumer<PhotoPayload> onPhoto = p -> {};
 
+    public static Consumer<HearPayload> onHear = p -> {};
+
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("7");
+        final PayloadRegistrar registrar = event.registrar("8");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
             if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
         });
@@ -40,6 +43,8 @@ public final class Net {
             if (context.flow().isClientbound()) gear.hear(p.tag());
             else if (player.canInteractWithBlock(p.pos(), EXTRA_REACH) && !player.isSpectator()) gear.act(player, p.tag());
         });
+        registrar.playToClient(HearPayload.TYPE, HearPayload.CODEC, (p, context) -> onHear.accept(p));
+        registrar.playToServer(HeardPayload.TYPE, HeardPayload.CODEC, (p, context) -> Microphones.take((ServerPlayer) context.player(), p));
         registrar.playToServer(ShotPayload.TYPE, ShotPayload.CODEC, (p, context) -> CameraItem.shot((ServerPlayer) context.player(), p.packed()));
         registrar.playToServer(VideoPayload.TYPE, VideoPayload.CODEC, (p, context) -> CamcorderItem.shot((ServerPlayer) context.player(), p.packed()));
         registrar.playToServer(PhotoRequestPayload.TYPE, PhotoRequestPayload.CODEC, (p, context) -> {

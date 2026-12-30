@@ -8,6 +8,7 @@ import kompsos.atrf.block.AntennaBlockEntity;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
 import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.MicrophoneBlockEntity;
 import kompsos.atrf.block.PhotoFaxBlockEntity;
 import kompsos.atrf.block.RadioBlockEntity;
 import kompsos.atrf.block.SdrBlockEntity;
@@ -52,6 +53,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
             else if (gear instanceof TelevisionBlockEntity tv) television(tv, stack, buffers, light);
             else if (gear instanceof TransmitterBlockEntity sender) transmitter(sender, stack, buffers, light);
             else if (gear instanceof SdrBlockEntity sdr) lamp(stack, buffers, 7.7F, 1.0F, 5, 0.5F, sdr.cable(0) != null, 0x66B8FF, light);
+            else if (gear instanceof MicrophoneBlockEntity microphone) lamp(stack, buffers, 7.7F, 0.6F, 5.5F, 0.6F, microphone.on(), microphone.live() ? 0xFF5040 : 0x6CE86C, light);
             else if (gear instanceof AdapterBlockEntity adapter) {
                 final boolean on = adapter.alive();
                 for (int i = 0; i < 3; i++) lamp(stack, buffers, 5.2F + i * 1.1F, 1.7F, 5, 0.5F, on && (i == 0 || (System.currentTimeMillis() / 130 + i * 3) % 7 < 2), i == 0 ? 0x6CE86C : 0xFFB840, light);

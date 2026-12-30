@@ -41,6 +41,7 @@ public enum Brand {
     STONY("Stony", "It rocks in color", 0x2B3A57, 0xFFFFFF, "stony"),
     HARRISITE("Harrisite", "Pictures for everyone", 0xB45428, 0xFFFFFF, "harrisite"),
     HOPPERAUGE("Hopperauge", "Catches every channel", 0x28606C, 0xFFE27A, "hopperauge"),
+    SHURESTONE("Shurestone", "Hears a pebble drop", 0x4A4E57, 0xE8D9A8, "shurestone"),
     MICROBLOC("Microbloc", "Makers of Minestone", 0x3A7D44, 0xFFFFFF, "minestone"),
     NONE("Cables and tools", "", 0x6B6E76, 0xFFFFFF, "serial", "display", "peripheral", "antenna", "audio", "usb", "video", "screwdriver");
 

@@ -42,6 +42,7 @@ import net.minecraft.network.chat.Component;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
 import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.MicrophoneBlockEntity;
 import kompsos.atrf.block.PhotoFaxBlockEntity;
 import kompsos.atrf.block.RadioBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
@@ -173,6 +174,10 @@ public final class SelfTest {
         }
         if ("radio".equals(System.getenv("ATRF_ONLY"))) {
             radio();
+            return;
+        }
+        if ("microphone".equals(System.getenv("ATRF_ONLY"))) {
+            microphone();
             return;
         }
         if ("sdr".equals(System.getenv("ATRF_ONLY"))) {
@@ -1374,6 +1379,91 @@ public final class SelfTest {
         picture("r7-old-radio");
         step("leave", () -> GAME.screen.onClose(), null, 5);
 
+    }
+
+    /** What the speaker of the second radio played since the last look. */
+    private static final List<short[]> SPOKEN = new ArrayList<>();
+
+    /** The strongest tone in it in Hz, and how loud the whole is. */
+    private static double[] tone() {
+        final List<short[]> all = List.copyOf(SPOKEN);
+        double best = 0, strongest = 0, power = 0;
+        for (int hz = 100; hz < 2000; hz += 5) {
+            double re = 0, im = 0;
+            int at = 0;
+            for (short[] tick : all) for (short sample : tick) {
+                re += sample * Math.cos(2 * Math.PI * hz * at / 22050);
+                im += sample * Math.sin(2 * Math.PI * hz * at++ / 22050);
+            }
+            if (re * re + im * im <= strongest) continue;
+            strongest = re * re + im * im;
+            best = hz;
+        }
+        int count = 1;
+        for (short[] tick : all) for (short sample : tick) {
+            power += (double) sample * sample;
+            count++;
+        }
+        return new double[]{best, Math.sqrt(power / count)};
+    }
+
+    /** Sounds of the game at a microphone go out of one radio and are heard at the other. */
+    private static void microphone() {
+        final BlockPos a = TestBench.RADIO_A, b = TestBench.RADIO_B, at = TestBench.MICROPHONE, box = at.south(2), stone = at.south(1).below();
+        final java.util.function.BooleanSupplier sends = () -> ((RadioBlockEntity) gear(a)).sending(), rests = () -> !((RadioBlockEntity) gear(a)).sending();
+        final java.util.function.Supplier<MicrophoneBlockEntity> microphone = () -> (MicrophoneBlockEntity) gear(at);
+        emptyHand();
+        view(-1.5, -60, -7.5, 180, 25);
+        step("radios on", () -> {
+            act(a, "power", 0);
+            act(b, "power", 0);
+            final var play = kompsos.atrf.net.Net.onSound;
+            kompsos.atrf.net.Net.onSound = p -> {
+                play.accept(p);
+                if (p.pos().equals(b)) SPOKEN.add(kompsos.atrf.vm.SoundCard.unpack(p.packed()));
+            };
+        }, () -> ((RadioBlockEntity) gear(a)).on() && ((RadioBlockEntity) gear(b)).on(), 40);
+        step("microphone on", () -> use(at, new Vec3(8, 8, 6)), () -> microphone.get().on(), 40);
+        step("quiet", () -> {}, null, 60);
+        step("it does not send for nothing", () -> {}, rests, 5);
+        step("a note", () -> {
+            SPOKEN.clear();
+            server(level -> level.playSound(null, at.south(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BIT.value(), net.minecraft.sounds.SoundSource.RECORDS, 1, 1));
+        }, sends, 40);
+        step("live", () -> {}, () -> microphone.get().live(), 5);
+        picture("m1-live");
+        step("the note ends", () -> {}, rests, 100);
+        step("the note arrived", () -> RESULTS.add("note: " + SPOKEN.size() + " ticks, strongest %.0f Hz, loudness %.0f".formatted(tone()[0], tone()[1])), () -> SPOKEN.size() > 5 && tone()[1] > 40, 5);
+        step("a cow", () -> {
+            SPOKEN.clear();
+            server(level -> {
+                final var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+                cow.moveTo(-1.5, -60, -6.5);
+                level.playSound(null, cow, net.minecraft.sounds.SoundEvents.COW_AMBIENT, net.minecraft.sounds.SoundSource.NEUTRAL, 1, 1);
+            });
+        }, sends, 40);
+        step("the cow is quiet", () -> {}, rests, 100);
+        step("the cow was heard", () -> RESULTS.add("cow: loudness %.0f".formatted(tone()[1])), () -> tone()[1] > 15, 5);
+        step("a stone", () -> server(level -> level.setBlockAndUpdate(stone, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState())), null, 30);
+        step("no sound yet", () -> {}, rests, 5);
+        step("break it", () -> server(level -> level.destroyBlock(stone, false)), sends, 40);
+        step("quiet again", () -> {}, rests, 100);
+        step("a jukebox", () -> {
+            SPOKEN.clear();
+            server(level -> {
+                level.setBlockAndUpdate(box, net.minecraft.world.level.block.Blocks.JUKEBOX.defaultBlockState());
+                if (level.getBlockEntity(box) instanceof net.minecraft.world.level.block.entity.JukeboxBlockEntity jukebox) jukebox.setTheItem(new ItemStack(net.minecraft.world.item.Items.MUSIC_DISC_CAT));
+            });
+        }, sends, 100);
+        step("music", () -> {}, null, 200);
+        step("it goes on", () -> RESULTS.add("music: " + SPOKEN.size() + " ticks, loudness %.0f".formatted(tone()[1])), () -> sends.getAsBoolean() && tone()[1] > 40, 60);
+        step("take the jukebox away", () -> server(level -> level.removeBlock(box, false)), rests, 100);
+        step("microphone off", () -> use(at, new Vec3(8, 8, 6)), () -> !microphone.get().on(), 40);
+        step("settle", () -> {}, null, 20);
+        step("a note that it must not hear", () -> server(level -> level.playSound(null, at.south(), net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BIT.value(), net.minecraft.sounds.SoundSource.RECORDS, 1, 1)), null, 15);
+        step("nothing went out", () -> {}, rests, 5);
+        view(-0.6, -59.6, -8.6, 145, 25);
+        picture("m2-close");
     }
 
     /** The laptop hears the first station through its USB receiver. */

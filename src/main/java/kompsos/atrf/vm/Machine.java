@@ -18,6 +18,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -116,11 +117,19 @@ public final class Machine {
                 .text("hardware/modem", () -> name(Part.Role.MODEM))
                 .text("hardware/sound", () -> name(Part.Role.SOUND))
                 .text("hardware/radio", () -> ports.radio.fitted ? ports.radio.kind : "none")
+                .drive("drives/cd", () -> ports.cd, false)
+                .drive("drives/usb", () -> ports.usb, true)
+                .drive("drives/floppy", () -> ports.floppy, true)
+                .text("hardware/cd", () -> drive.loaded != null ? "Minestone install disc" : room(ports.cd))
+                .text("hardware/usb", () -> ports.usb == null ? "empty" : ports.usbName + ", " + room(ports.usb))
+                .text("hardware/floppy", () -> ports.floppyName.equals("none") ? "none" : ports.floppyName + ", " + room(ports.floppy))
                 .text("radio/state", ports.radio::state)
                 .text("radio/address", () -> ports.radio.on() && ports.radio.fitted ? ports.radio.address : "")
                 .add("radio/control", () -> "", ports.radio::command)
                 .stream("radio/text", ports.radio::takeText, ports.radio::type)
                 .stream("radio/photo", ports.radio::photo, ports.radio::load)
+                .stream("radio/sound", () -> new byte[0], ports.radio::record)
+                .text("radio/free", ports.radio::room)
                 .stream("radio/scope", ports.radio::scope, null)
                 .text("radio/stations", ports.radio::stations)
                 .text("hardware/tv", () -> ports.tv.kind.isEmpty() ? "none" : ports.tv.kind)
@@ -173,6 +182,10 @@ public final class Machine {
             });
         }
         return files;
+    }
+
+    private static String room(Medium medium) {
+        return medium == null ? "empty" : String.format(Locale.ROOT, "%.1f of %.1f MB used", medium.used() / 1048576.0, medium.capacity() / 1048576.0);
     }
 
     public Terminal terminal() {
@@ -454,7 +467,7 @@ public final class Machine {
             prepareDisks();
             bootDisk = findBootDisk();
             for (int i = 0; i < spec.disks().size(); i++) report("Disk " + (i + 1), spec.disks().get(i).part().label());
-            report("Disc drive", drive.loaded == null ? "empty" : "Minestone install disc");
+            report("Disc drive", drive.loaded != null ? "Minestone install disc" : ports.cd != null ? "CD" : "empty");
         } else if (t == 74) {
             int used = 0;
             for (int i = 0; i < Ports.COUNT; i++) if (ports.device(i) != null) used++;

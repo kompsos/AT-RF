@@ -261,6 +261,206 @@ class MachineTest {
         machine.close().get();
     }
 
+    /** Linux reads and writes a USB drive, fills it up, and finds it empty when somebody pulls it out. */
+    @Test
+    void usesDrives() throws Exception {
+        machine = new Machine(MachineSpec.factory(dir.resolve("disk.img")), ports);
+        final Medium usb = new Medium(dir.resolve("usb"), 1_474_560, n -> true), cd = new Medium(dir.resolve("cd"), 1_000_000, n -> true);
+        try (Medium.Open file = cd.create("readme.txt")) {
+            file.write(0, java.nio.ByteBuffer.wrap("from the CD".getBytes()));
+        }
+        ports.cd = cd;
+        ports.usb = usb;
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+        run("cat /mnt/atrf/drives/cd/readme.txt; echo", "from the CD");
+        run("echo no > /mnt/atrf/drives/cd/x; echo r$?", "r1");
+        run("cd /mnt/atrf/drives/usb; mkdir -p a/b; echo long text > a/b/f; echo hi > a/b/f; echo n$(cat a/b/f | wc -c)", "n3");
+        run("mv a/b/f 'g h'; rmdir a/b a; echo r$? $(ls)", "r0 g h");
+        run("head -c 1000000 /dev/urandom > big; cp big /tmp/big; cmp big /tmp/big; echo r$?", "r0");
+        run("cp big big2; echo r$?", "r1");
+        run("rm big2; cat /mnt/atrf/hardware/usb", "1.0 of 1.4 MB used");
+        run("tar -cf t.tar -C /etc issue; echo t$(tar -tf t.tar)", "tissue");
+        ports.usb = null;
+        run("cd; echo c$(ls /mnt/atrf/drives/usb | wc -l)", "c0");
+        machine.close().get();
+        usb.close();
+        cd.close();
+    }
+
+    /** Double clicks a photo in the Files window. The pictures of the screen show whether it is the right way round. */
+    @Test
+    void showsPictures() throws Exception {
+        ports.keyboard = ports.mouse = true;
+        final var image = new java.awt.image.BufferedImage(400, 300, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        final var g = image.createGraphics();
+        g.setPaint(new java.awt.GradientPaint(0, 0, new java.awt.Color(60, 120, 230), 0, 300, new java.awt.Color(240, 170, 90)));
+        g.fillRect(0, 0, 400, 300);
+        g.setColor(java.awt.Color.RED);
+        g.fillOval(20, 20, 80, 80);
+        g.setColor(java.awt.Color.WHITE);
+        g.setFont(g.getFont().deriveFont(48F));
+        g.drawString("AT/RF photo", 60, 220);
+        g.dispose();
+        final Medium usb = new Medium(dir.resolve("usb"), 20_000_000, n -> true);
+        for (String kind : List.of("png", "jpg")) {
+            final var out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(image, kind, out);
+            store(usb, "it's " + kind + "." + kind, out.toByteArray());
+        }
+        ports.usb = usb;
+        final MachineSpec factory = MachineSpec.factory(dir.resolve("desktop.img"));
+        machine = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), factory.cpu(), factory.ram(), factory.disks(), Part.MVIDIBLOC_PRISM_2M), ports);
+        machine.switchOn();
+        await(() -> machine.graphics(), "the desktop");
+        machine.type("\033[21~".getBytes());
+        await(() -> !machine.graphics() && machine.terminal().text().contains("minestone:~#"), "the command line");
+        run("cp /mnt/atrf/drives/usb/* /root; ls /root", "it's jpg.jpg");
+        type("view \"it's png.png\"");
+        await(() -> machine.graphics(), "the picture");
+        ticks(200);
+        shot("8-view-png");
+        machine.type(" ".getBytes());
+        await(() -> !machine.graphics(), "the end of view");
+        type("desktop");
+        await(() -> machine.graphics(), "the desktop again");
+        ticks(150);
+        doubleClick(40, 30);
+        ticks(200);
+        shot("9-files");
+        doubleClick(FILES_X, FILES_Y);
+        ticks(500);
+        shot("10-files-view");
+        machine.close().get();
+        usb.close();
+    }
+
+    private static final int FILES_X = 140, FILES_Y = 96;
+
+    /** Pictures and zips as other computers make them, and damaged ones. */
+    @Test
+    void opensFiles() throws Exception {
+        final Medium usb = new Medium(dir.resolve("usb"), 20_000_000, n -> true);
+        final var image = new java.awt.image.BufferedImage(150, 100, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        long sum = 0;
+        for (int y = 0; y < 100; y++) for (int x = 0; x < 150; x++) {
+            final int r = x * 255 / 149, g = y * 255 / 99, b = 128;
+            image.setRGB(x, y, r << 16 | g << 8 | b);
+            sum += r + g + b;
+        }
+        final int bright = (int) (sum / 45_000);
+        for (String kind : List.of("png", "jpg", "bmp", "gif")) {
+            final var out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(image, kind, out);
+            store(usb, "a." + kind, out.toByteArray());
+            if (kind.equals("png")) store(usb, "short.png", java.util.Arrays.copyOf(out.toByteArray(), out.size() / 2));
+        }
+        final var writer = javax.imageio.ImageIO.getImageWritersByFormatName("jpg").next();
+        final var how = writer.getDefaultWriteParam();
+        how.setProgressiveMode(javax.imageio.ImageWriteParam.MODE_DEFAULT);
+        final var progressive = new java.io.ByteArrayOutputStream();
+        try (var out = javax.imageio.ImageIO.createImageOutputStream(progressive)) {
+            writer.setOutput(out);
+            writer.write(null, new javax.imageio.IIOImage(image, null, null), how);
+        }
+        store(usb, "p.jpg", progressive.toByteArray());
+        final var zipped = new java.io.ByteArrayOutputStream();
+        try (var zip = new java.util.zip.ZipOutputStream(zipped)) {
+            for (String name : List.of("in/deep/text.txt", "../../out.txt")) {
+                zip.putNextEntry(new java.util.zip.ZipEntry(name));
+                zip.write("many words ".repeat(5000).getBytes());
+                zip.closeEntry();
+            }
+        }
+        store(usb, "b.zip", zipped.toByteArray());
+        machine = new Machine(MachineSpec.factory(dir.resolve("disk.img")), ports);
+        ports.usb = usb;
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+        run("cd /mnt/atrf/drives/usb; which zip unzip gunzip tar view open | wc -l", "6");
+        for (String name : List.of("a.png", "a.jpg", "p.jpg", "a.bmp", "a.gif")) {
+            // GIF has only a few colors, and JPEG rounds.
+            run("view size " + name + " | awk '{ d = $5 - " + bright + "; print $1 $2 $3, (d * d < 10 ? \"right\" : \"wrong\" d) }'", "150x100, right");
+        }
+        run("view size short.png; echo r$?", "it is damaged");
+        run("open b.zip | grep -c deep", "1");
+        run("open none.txt", "there is no file called none.txt");
+        run("echo x > /root/a.mp3; open /root/a.mp3", "Turn it into a .wav file first");
+        run("mkdir /root/z; unzip b.zip /root/z; echo r$?", "r1");
+        run("cat /root/z/in/deep/text.txt | wc -c; ls /root /", "55000");
+        run("ls /root/out.txt /out.txt 2>&1 | grep -c 'No such'", "2");
+        run("cd /root; zip c.zip z a 2>/dev/null; unzip c.zip d; cmp z/in/deep/text.txt d/z/in/deep/text.txt; echo same$?", "same0");
+        run("cp c.zip /mnt/atrf/drives/usb/c.zip; echo r$?", "r0");
+        try (Medium.Open file = usb.open("c.zip")) {
+            final var bytes = java.nio.ByteBuffer.allocate((int) usb.size("c.zip"));
+            while (bytes.hasRemaining() && file.read(bytes.position(), bytes) > 0) ;
+            try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes.array()))) {
+                assertEquals("z/in/deep/text.txt", zip.getNextEntry().getName());
+                assertEquals(55_000, zip.readAllBytes().length);
+            }
+        }
+        machine.close().get();
+        usb.close();
+    }
+
+    /** A recording from a USB drive goes out through the radio card with the right pitch and length. */
+    @Test
+    void sendsSoundByRadio() throws Exception {
+        final int rate = 44_100, seconds = 4;
+        final var wave = java.nio.ByteBuffer.allocate(rate * seconds * 4);
+        wave.order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < rate * seconds; i++) {
+            final short s = (short) (Math.sin(i * 2 * Math.PI * 440 / rate) * 20_000);
+            wave.putShort(s).putShort(s);
+        }
+        final var out = new java.io.ByteArrayOutputStream();
+        final var format = new javax.sound.sampled.AudioFormat(rate, 16, 2, true, false);
+        javax.sound.sampled.AudioSystem.write(new javax.sound.sampled.AudioInputStream(new java.io.ByteArrayInputStream(wave.array()), format, rate * seconds),
+                javax.sound.sampled.AudioFileFormat.Type.WAVE, out);
+        final Medium usb = new Medium(dir.resolve("usb"), 20_000_000, n -> true);
+        store(usb, "tone.wav", out.toByteArray());
+        ports.usb = usb;
+        ports.radio.fitted = ports.radio.cable = true;
+        ports.radio.kind = "test";
+        machine = new Machine(MachineSpec.factory(dir.resolve("disk.img")), ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+        type("clear; play radio /mnt/atrf/drives/usb/tone.wav; echo done-$((1+1))");
+        int loud = 0, turns = 0, gaps = 0, last = 0, quiet = 0; // The card still plays what it has when the program ends.
+        boolean waiting = false;
+        for (long tick = 0; tick < 1200 && !(quiet > 20 && machine.terminal().text().contains("done-2")); tick++) {
+            machine.tick();
+            Thread.sleep(50);
+            final var burst = ports.radio.tick(tick, null, null);
+            if (burst == null) {
+                waiting = loud > 0;
+                quiet++;
+                continue;
+            }
+            if (waiting) gaps++;
+            waiting = false;
+            quiet = 0;
+            loud++;
+            for (short s : burst.sound()) {
+                if (s > 0 != last > 0) turns++;
+                last = s;
+            }
+        }
+        System.out.println(loud + " ticks, " + turns + " turns, " + gaps + " gaps\n" + machine.terminal().text().strip());
+        assertTrue(Math.abs(loud - seconds * 20) <= 3, "length");
+        assertTrue(Math.abs(turns - 440 * 2 * seconds) < 60, "pitch");
+        assertEquals(0, gaps);
+        machine.close().get();
+        usb.close();
+    }
+
+    private static void store(Medium medium, String name, byte[] bytes) throws java.io.IOException {
+        try (Medium.Open file = medium.create(name)) {
+            final var from = java.nio.ByteBuffer.wrap(bytes);
+            while (from.hasRemaining()) file.write(from.position(), from);
+        }
+    }
+
     /** Plays the songs. What comes out ends up in build/sound to listen to. */
     @Test
     void playsSongs() throws Exception {

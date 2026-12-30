@@ -1,6 +1,5 @@
 package kompsos.atrf.block;
 
-import kompsos.atrf.net.SoundPayload;
 import kompsos.atrf.radio.Air;
 import kompsos.atrf.radio.Tone;
 import kompsos.atrf.vm.RadioCard;
@@ -8,14 +7,12 @@ import kompsos.atrf.vm.SoundCard;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 import java.util.Random;
@@ -183,8 +180,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     private void play(short[] sound, double loud) {
         if (volume == 0) return;
-        PacketDistributor.sendToPlayersNear((ServerLevel) level, null, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, REACH,
-                new SoundPayload(worldPosition, speaker.pack(sound, loud * volume * volume / (MOST_VOLUME * MOST_VOLUME) * 0.8)));
+        Microphones.speak(level, worldPosition, REACH, speaker.pack(sound, loud * volume * volume / (MOST_VOLUME * MOST_VOLUME) * 0.8));
     }
 
     // ---------------------------------------------------------------- the front

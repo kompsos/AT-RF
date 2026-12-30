@@ -77,6 +77,8 @@ public final class AtRfClient {
                 return renderer;
             }
         }, AtRf.PHOTO_ITEM.get()));
+        Net.onHear = MicrophoneSounds::hear;
+        NeoForge.EVENT_BUS.addListener(MicrophoneSounds::onTick);
         Net.onPhoto = PhotoPictures::arrive;
         CameraItem.onShot = PhotoPictures::shoot;
         PhotoItem.onLook = photo -> GAME.setScreen(new PhotoScreen(photo));
@@ -93,6 +95,7 @@ public final class AtRfClient {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
             PhotoPictures.forget();
             TvPictures.forget();
+            MicrophoneSounds.forget();
         });
 
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> {

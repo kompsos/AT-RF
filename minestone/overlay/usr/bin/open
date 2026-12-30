@@ -1,0 +1,15 @@
+#!/bin/sh
+# Opens a file with the program that fits it.
+[ $# = 1 ] || { echo "open FILE    show a picture, play a sound, list a zip or read a text"; exit 0; }
+[ -d "$1" ] && exec ls -l "$1"
+[ -f "$1" ] || { echo "open: there is no file called $1" >&2; exit 1; }
+case $(echo "$1" | tr A-Z a-z) in
+	*.png | *.jpg | *.jpeg | *.gif | *.bmp | *.ppm | *.pgm) exec view "$1" ;;
+	*.wav | *.song) exec play "$1" ;;
+	*.zip | *.jar) exec unzip list "$1" ;;
+	*.tar) exec tar -tvf "$1" ;;
+	*.tar.gz | *.tgz) gunzip -c "$1" | tar -tvf - ;;
+	*.gz) gunzip -c "$1" | less ;;
+	*.mp3 | *.ogg | *.flac | *.m4a) echo "open: Minestone can't play this kind of sound. Turn it into a .wav file first" >&2; exit 1 ;;
+	*) if [ "$(head -c 512 "$1" | tr -d '\000' | wc -c)" = "$(head -c 512 "$1" | wc -c)" ]; then exec less "$1"; else hexdump -C "$1" | less; fi ;;
+esac

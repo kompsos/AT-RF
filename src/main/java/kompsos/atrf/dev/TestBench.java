@@ -8,6 +8,7 @@ import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
 import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.MicrophoneBlockEntity;
 import kompsos.atrf.block.VideoCameraBlockEntity;
 import kompsos.atrf.block.JackBlock;
 import kompsos.atrf.block.Piece;
@@ -72,6 +73,9 @@ public final class TestBench {
     public static final BlockPos TV = new BlockPos(-3, -59, -5), TV_ANTENNA = new BlockPos(-4, -57, -6),
             TV_SENDER = new BlockPos(10, -59, -10), TV_CAMERA = new BlockPos(8, -60, -7), TV_MAST = new BlockPos(12, -57, -11);
 
+    /** A microphone for the first station. It is off, because that radio would send whenever somebody walks by. */
+    public static final BlockPos MICROPHONE = RADIO_A.east(2);
+
     private TestBench() {}
 
     private static BlockState gear(Gear gear) {
@@ -98,6 +102,10 @@ public final class TestBench {
             set.plug(side > 0 ? 1 : 3, radio.west());
             set.plug(side > 0 ? 3 : 1, radio.east());
         }
+        put(level, MICROPHONE.below(), Blocks.SPRUCE_PLANKS.defaultBlockState());
+        put(level, MICROPHONE, gear(Gear.SHURESTONE_55));
+        if (level.getBlockEntity(MICROPHONE) instanceof MicrophoneBlockEntity microphone) microphone.turn(false);
+        if (level.getBlockEntity(RADIO_A) instanceof GearBlockEntity set) set.plug(2, MICROPHONE);
         for (int y = 1; y < 3; y++) put(level, SDR_ANTENNA.below(y), Blocks.COBBLESTONE_WALL.defaultBlockState());
         put(level, SDR_ANTENNA, gear(Gear.CACTUSCRAFT_WHIP));
         put(level, SDR, gear(Gear.NETHERELEC_SDR));
@@ -257,6 +265,7 @@ public final class TestBench {
                 "Install Minestone\n\nClick the drive in the front with the install disc and start the computer. Setup asks for the disk, the type and a name.\n\nThen type package list, service list or system.\n\nClick the drive with an empty hand to eject.",
                 "Radio\n\nBehind the laptop stand two radio stations. Switch both radios on with the button at their top left.\n\nClick a teletype and type. The other one prints it.\n\nThe old radio in the middle hears both. Its left knob is the switch.",
                 "Tuning\n\nRadios hear each other on the same frequency and mode. Click the left or right half of the big knob, or sneak and click for the close-up with all signals nearby.\n\nHigh antennas reach farther, and a beam where it points.",
+                "Microphone\n\nThe microphone beside the teletype is joined to the left radio, and is off. Click it, switch both radios on, and play a note block or a jukebox near it.\n\nThe radio sends while there is something to hear.",
                 "Photos\n\nThe camera is in the barrel. Lay a photo on the fax and it goes out as sound, for about 20 seconds.\n\nThe teletype on the other side prints nonsense while it hears a photo. So did real ones.",
                 "Computers and radio\n\nFit a SkyLink radio card, or join the TNC-1200 to a serial port. Then an audio cable to a radio, and type:\n\nradio\nradio screen\nradio say Hello\nradio network on",
                 "USB receiver\n\nThe small Netherelec box needs no radio, only an antenna, and a USB cable to a computer. The one beside the laptop is plugged in.\n\nradio scan\nlists all that is on the air.\nradio screen\nshows it. Click a signal to hear it.",
