@@ -79,7 +79,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     }
 
     public boolean hasAntenna() {
-        return wired(CableItem.Kind.ANTENNA);
+        return feed() != null;
     }
 
     // ---------------------------------------------------------------- for a computer on the cable
