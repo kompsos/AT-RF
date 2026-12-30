@@ -49,7 +49,7 @@ public final class Microphones {
     }
 
     /** Plays one tick from a speaker of this mod, for players and microphones. */
-    static void speak(Level level, BlockPos at, double reach, byte[] packed) {
+    public static void speak(Level level, BlockPos at, double reach, byte[] packed) {
         PacketDistributor.sendToPlayersNear((ServerLevel) level, null, at.getX() + 0.5, at.getY() + 0.5, at.getZ() + 0.5, reach, new SoundPayload(at, packed));
         short[] sound = null;
         for (MicrophoneBlockEntity microphone : ON.values()) {

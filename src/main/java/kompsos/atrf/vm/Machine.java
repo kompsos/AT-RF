@@ -74,9 +74,15 @@ public final class Machine {
     private final DiscDrive drive = new DiscDrive();
 
     public Machine(MachineSpec spec, Ports ports) {
+        this(spec, ports, files -> {});
+    }
+
+    /** @param more adds the files of other mods */
+    public Machine(MachineSpec spec, Ports ports, java.util.function.Consumer<HostFiles> more) {
         this.spec = spec;
         this.ports = ports;
         this.files = sharedFolder();
+        more.accept(files);
         terminal.setReply(text -> keyboard.add(text.getBytes(StandardCharsets.UTF_8)));
     }
 

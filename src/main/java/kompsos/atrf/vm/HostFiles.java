@@ -155,7 +155,7 @@ public final class HostFiles implements FileSystem {
 
     @Override
     public boolean isExecutable(Path path) {
-        return isDirectory(path);
+        return isDirectory(path) || path.toString().startsWith("programs/");
     }
 
     @Override

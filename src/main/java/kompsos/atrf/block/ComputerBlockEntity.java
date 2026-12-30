@@ -1,6 +1,7 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.api.ComputerAddon;
 import kompsos.atrf.net.MousePayload;
 import kompsos.atrf.net.PicturePayload;
 import kompsos.atrf.net.ScreenPayload;
@@ -379,7 +380,10 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         }
         if (!ready) return false;
         final MachineSpec spec = new MachineSpec(model(), chassis(), power, cpu, ram, disks, video, cards);
-        if (machine == null) machine = new Machine(spec, ports);
+        if (machine == null) {
+            if (addons.isEmpty()) for (ComputerAddon addon : ComputerAddon.ALL) addons.add(addon.create(new Site()));
+            machine = new Machine(spec, ports, files -> addons.forEach(addon -> addon.files(files)));
+        }
         else machine.fit(spec);
         loadDrives();
         refit = false;
@@ -405,6 +409,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         runRadio();
         runTv();
         runPrinter();
+        for (ComputerAddon.Device addon : addons) addon.tick();
         sendSound();
         if (machine.terminal().takeBells() > 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35F, 1.4F);
         if (level.getGameTime() % SCREEN_INTERVAL == 0) sendScreen(level, worldPosition);
@@ -504,6 +509,43 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     }
 
     private boolean startWhenReady;
+    private final List<ComputerAddon.Device> addons = new ArrayList<>();
+
+    /** What other mods see of this computer. */
+    private final class Site implements ComputerAddon.Computer {
+        @Override
+        public ServerLevel level() {
+            return (ServerLevel) level;
+        }
+
+        @Override
+        public BlockPos pos() {
+            return worldPosition;
+        }
+
+        @Override
+        public boolean on() {
+            return isOn();
+        }
+
+        @Override
+        public MachineSpec spec() {
+            return machine.spec();
+        }
+
+        @Override
+        public BlockPos device(int port) {
+            final BlockPos at = cables[port];
+            if (at == null || !level.isLoaded(at)) return null;
+            final BlockState state = level.getBlockState(at);
+            return state.getBlock() instanceof SerialPortBlock ? SerialPortBlock.support(at, state) : null;
+        }
+
+        @Override
+        public int ports() {
+            return Math.min(Ports.COUNT, model().serialPorts());
+        }
+    }
 
     /** Presses the power button. */
     public void pressPower() {

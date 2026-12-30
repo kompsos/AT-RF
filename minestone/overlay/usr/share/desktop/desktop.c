@@ -1104,7 +1104,26 @@ struct item { const char *name; int icon; };
 static const struct item ITEMS[] = {{"Files", I_FOLDER}, {"Editor", I_TEXT}, {"Terminal", I_TERMINAL}, {"Drivers", I_DRIVER}, {"Settings", I_SETTINGS}, {"Caves", I_CAVES}, {"Network", I_NETWORK}, {"Radio", I_RADIO}, {"Television", I_TV}};
 #define ITEM_COUNT 9
 static const char *MENU[] = {"Files", "Editor", "Terminal", "Drivers", "Settings", "Caves", "Network", "Radio", "Television", "", "Command line", "Restart", "Switch off"};
-#define MENU_COUNT 13
+#define MENU_FIXED 13
+/* Programs of other mods, on top of the menu. Each line of the file is a name, a bar and a command. */
+#define MOST_MORE 6
+static char more_name[MOST_MORE][17], more_run[MOST_MORE][80];
+static int more;
+static void look_for_more(void) {
+	char line[120], *bar;
+	FILE *f = fopen("/mnt/atrf/programs/.menu", "r");
+	more = 0;
+	if (!f) return;
+	while (more < MOST_MORE && fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\n")] = 0;
+		if (!(bar = strchr(line, '|'))) continue;
+		*bar = 0;
+		snprintf(more_name[more], sizeof more_name[0], "%s", line);
+		snprintf(more_run[more++], sizeof more_run[0], "%s", bar + 1);
+	}
+	fclose(f);
+}
+#define MENU_COUNT (MENU_FIXED + more)
 #define MENU_W 150
 #define MENU_H (MENU_COUNT * 20 + 6)
 
@@ -1212,7 +1231,9 @@ static void draw_all(void) {
 	if (menu_open) {
 		int y = by - MENU_H;
 		fill(2, y, MENU_W, MENU_H, GRAY); frame(2, y, MENU_W, MENU_H, WHITE, BLACK);
-		for (i = 0; i < MENU_COUNT; i++) {
+		for (i = 0; i < more; i++) text(30, y + 5 + i * 20, NAVY, CLEAR, more_name[i]);
+		y += more * 20;
+		for (i = 0; i < MENU_FIXED; i++) {
 			if (!MENU[i][0]) { fill(6, y + 12 + i * 20, MENU_W - 8, 1, DARK); continue; }
 			if (i < ITEM_COUNT) sprite(ITEMS[i].icon, 8, y + 5 + i * 20, 1);
 			text(30, y + 5 + i * 20, BLACK, CLEAR, MENU[i]);
@@ -1251,11 +1272,11 @@ static void press(int x, int y) {
 	}
 	if (menu_open) {
 		menu_open = 0; redraw = 1;
-		if (inside(x, y, 2, by - MENU_H, MENU_W, MENU_H)) { start_item((y - by + MENU_H - 3) / 20); return; }
+		if (inside(x, y, 2, by - MENU_H, MENU_W, MENU_H)) { i = (y - by + MENU_H - 3) / 20; if (i < more) open_terminal(more_run[i]); else start_item(i - more); return; }
 		if (y >= by && x < 106) return;
 	}
 	if (y >= by) {
-		if (x < 106) { menu_open = 1; redraw = 1; }
+		if (x < 106) { look_for_more(); menu_open = 1; redraw = 1; }
 		else if (battery[0] && x >= screen_w - 54 - BATTERY_W && x < screen_w - 56) tell(battery);
 		else if (w && x >= 110 && (x - 110) / w < count) raise_window(order[(x - 110) / w]);
 		return;

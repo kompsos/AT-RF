@@ -127,7 +127,7 @@ public final class AntennaBlockEntity extends GearBlockEntity {
     }
 
     /** The ground and buildings between two antennas. Low frequencies go around and through them much better. */
-    static double loss(Air.Antenna from, Air.Antenna to, int khz) {
+    public static double loss(Air.Antenna from, Air.Antenna to, int khz) {
         final Level level = (Level) from.world();
         final BlockPos a = BlockPos.containing(from.x(), from.y(), from.z()), b = BlockPos.containing(to.x(), to.y(), to.z());
         final Way way = a.compareTo(b) < 0 ? new Way(a, b) : new Way(b, a);

@@ -3,7 +3,7 @@ case "$(cat /proc/cmdline)" in *atrf.install*) exec /usr/lib/atrf/setup ;; esac
 # The desktop needs a mouse, a keyboard and a graphics card. F10 leaves it for the command line, exit goes back.
 H=/mnt/atrf/hardware
 if [ -x /usr/bin/desktop ] && [ "$(cat /etc/minestone-start 2>/dev/null)" != text ] && [ "$(cat $H/mouse)" != none ] && [ "$(cat $H/keyboard)" != none ] && [ -s /mnt/atrf/gpu/info ]; then
-	export HOME=/root USER=root PATH=/bin:/sbin:/usr/bin:/usr/sbin
+	export HOME=/root USER=root PATH=/bin:/sbin:/usr/bin:/usr/sbin:/mnt/atrf/programs
 	/usr/bin/desktop
 fi
 exec /bin/login -f root
