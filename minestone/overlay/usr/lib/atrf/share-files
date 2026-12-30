@@ -1,0 +1,26 @@
+#!/bin/sh
+# Answers one question of the files command on another computer. Started by inetd.
+no() { echo "$*"; exit 0; }
+cd /srv/files || no "the shared folder is gone"
+read -r what name
+name=${name%$(printf '\r')}
+case "/$name/" in */../*|*/./*) no "that is not in the shared folder" ;; esac
+case "$name" in /*) no "that is not in the shared folder" ;; esac
+case "$what" in
+LIST)
+	echo ok
+	find . -type f | sort | while read -r f; do printf '%8s  %s\n' "$(wc -c < "$f")" "${f#./}"; done ;;
+GET)
+	[ -f "$name" ] || no "there is no file called $name"
+	echo ok; wc -c < "$name"; cat "$name" ;;
+PUT)
+	case "$name" in ""|*/*) no "that name does not work" ;; esac
+	read -r size
+	case "$size" in ""|*[!0-9]*) no "that size does not work" ;; esac
+	free=$(df -k . | awk 'END {print $(NF - 2)}')
+	[ $((size / 1024 + 64)) -lt "$free" ] || no "the disk is full"
+	head -c "$size" > "/tmp/put.$$"
+	[ "$(wc -c < "/tmp/put.$$")" = "$size" ] && mv "/tmp/put.$$" "./$name" && echo ok || { rm -f "/tmp/put.$$"; echo "the connection broke"; } ;;
+*)
+	no "what?" ;;
+esac

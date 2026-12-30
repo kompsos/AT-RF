@@ -143,7 +143,7 @@ int main(void) {
 	struct place where;
 	FILE *f;
 	int x, z, chosen = PLANKS, mx, my, buttons = 0, frames = 0, rate = 0, hit[3], before[3], reach;
-	long last, second, until[256] = {0};
+	long quiet_at = 0, last, second, until[256] = {0};
 	char line_[60];
 
 	if (!screen_open()) { puts("caves: this computer has no graphics card"); return 1; }
@@ -164,6 +164,7 @@ int main(void) {
 		long t = now();
 		float step = (t - last) / 1000.0, ahead, side, nx, nz;
 		if (step > 0.2) step = 0.2;
+		if (quiet_at && t > quiet_at) { note_off(0); quiet_at = 0; }
 		last = t;
 		while (next_event(&e)) {
 			if (e.type == KEY) {
@@ -175,10 +176,10 @@ int main(void) {
 				int press = e.buttons & ~buttons;
 				mx = e.x; my = e.y; buttons = e.buttons;
 				if (press && aim(&eye, mx, my, hit, before)) {
-					if (press & 1) { if (hit[1]) { world[hit[0]][hit[2]][hit[1]] = AIR; changed(hit[0], hit[2]); } }
+					if (press & 1) { if (hit[1]) { world[hit[0]][hit[2]][hit[1]] = AIR; changed(hit[0], hit[2]); wave(0, "noise"); note(0, 52, 60); quiet_at = t + 80; } }
 					else if (before[1] < TALL) {
 						world[before[0]][before[2]][before[1]] = chosen;
-						if (fits(px, py, pz)) changed(before[0], before[2]); else world[before[0]][before[2]][before[1]] = AIR;
+						if (fits(px, py, pz)) { changed(before[0], before[2]); wave(0, "noise"); note(0, 64, 60); quiet_at = t + 50; } else world[before[0]][before[2]][before[1]] = AIR;
 					}
 				}
 			}
@@ -215,6 +216,7 @@ int main(void) {
 end:
 	f = fopen("/root/caves.map", "w");
 	if (f) { fwrite(world, 1, sizeof world, f); fclose(f); }
+	note_off(0);
 	screen_close();
 	return 0;
 }

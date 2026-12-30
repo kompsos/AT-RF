@@ -67,8 +67,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
 
     /** The slot with the graphics card that makes the picture, or null. */
     public Slot videoSlot() {
-        for (Slot slot : slots()) if (slot.kind == Part.Kind.CARD && !part(slot).isEmpty()) return slot;
-        return null;
+        return cardSlot(Part.Role.VIDEO);
     }
 
     @Override
@@ -119,7 +118,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         if (cable < DISPLAY) return new Vec3(4 + cable * 3, 1.5, 16);
         if (cable == KEYBOARD) return new Vec3(13.5, 3.3, 16);
         if (cable == MOUSE) return new Vec3(11.5, 3.3, 16);
-        final Slot card = videoSlot();
+        final Slot card = cardSlot(cable == NETWORK ? Part.Role.NETWORK : cable == PHONE ? Part.Role.MODEM : Part.Role.VIDEO);
         return new Vec3((card == null ? Slot.CARD1 : card).box.getCenter().x, 2.9, 16);
     }
 

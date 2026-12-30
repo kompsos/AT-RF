@@ -261,6 +261,108 @@ class MachineTest {
         machine.close().get();
     }
 
+    /** Plays the songs. What comes out ends up in build/sound to listen to. */
+    @Test
+    void playsSongs() throws Exception {
+        ports.keyboard = true;
+        final MachineSpec factory = MachineSpec.factory(dir.resolve("sound.img"));
+        machine = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), factory.cpu(), factory.ram(), factory.disks(), factory.video(),
+                List.of(Part.CREEPTIVE_NOTEBLASTER)), ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+        run("play", "play lantern");
+        for (String song : List.of("hello", "mineshaft", "lantern")) {
+            type("clear; play " + song + "; echo done-$((1+1))");
+            final var out = new java.io.ByteArrayOutputStream();
+            int loudest = 0, silent = 0;
+            for (int i = 0; i < 1400 && !(machine.terminal().text().contains("done-2") && silent > 20); i++) {
+                machine.tick();
+                Thread.sleep(10);
+                final byte[] packed = machine.sound();
+                silent = packed == null ? silent + 1 : 0;
+                final short[] samples = packed == null ? new short[1102] : SoundCard.unpack(packed);
+                for (short s : samples) {
+                    loudest = Math.max(loudest, Math.abs(s));
+                    out.write(s);
+                    out.write(s >> 8);
+                }
+            }
+            final Path file = Path.of("build/sound/" + song + ".wav");
+            java.nio.file.Files.createDirectories(file.getParent());
+            final byte[] all = out.toByteArray();
+            javax.sound.sampled.AudioSystem.write(new javax.sound.sampled.AudioInputStream(new java.io.ByteArrayInputStream(all),
+                    new javax.sound.sampled.AudioFormat(22050, 16, 1, true, false), all.length / 2), javax.sound.sampled.AudioFileFormat.Type.WAVE, file.toFile());
+            assertTrue(loudest > 4000 && loudest < 32000, song + " is " + loudest + " loud");
+            assertTrue(machine.terminal().text().contains("done-2"), machine.terminal().text());
+        }
+        machine.close().get();
+    }
+
+    /** Two computers on one network cable, and then on the phone. */
+    @Test
+    void computersTalk() throws Exception {
+        final MachineSpec factory = MachineSpec.factory(dir.resolve("one.img"));
+        final Machine[] both = new Machine[2];
+        final Ports[] sides = {ports, new Ports()};
+        for (int i = 0; i < 2; i++) {
+            sides[i].keyboard = true;
+            sides[i].network.address = "10.0.1." + (i + 1);
+            sides[i].modem.address = "10.1.1." + (i + 1);
+            sides[i].modem.number = "555000" + i;
+            sides[i].networkCable = true;
+            sides[i].network.join(List.of(sides[1 - i].network));
+            both[i] = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), Part.OCS_SHARD_DX4_100, factory.ram(),
+                    List.of(new MachineSpec.Disk(Part.SEAGRAVEL_ROCK_40, dir.resolve("net" + i + ".img"), true)), factory.video(),
+                    List.of(Part.COBBLE_ETHERSTONE, Part.GOLEM_COURIER)), sides[i]);
+        }
+        final Thread other = Thread.ofPlatform().daemon().start(() -> {
+            while (!Thread.interrupted()) {
+                for (int i = 0; i < 2; i++) {
+                    if (both[i] != machine) both[i].tick();
+                    sides[i].modem.tick(number -> number.equals("5550000") ? sides[0].modem : number.equals("5550001") ? sides[1].modem : null);
+                }
+                try {
+                    Thread.sleep(10);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+        });
+        for (Machine each : both) each.switchOn();
+        for (int i = 1; i >= 0; i--) {
+            machine = both[i];
+            await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+        }
+        run("network", "minestone-2  10.0.1.2");
+        machine = both[1];
+        run("system name library; files share", "They see it with: files library");
+        run("echo a good book > /srv/files/book; seq 1 20000 > /srv/files/long; echo made", "made");
+        machine = both[0];
+        run("ping -c 2 library", "2 packets received");
+        run("files library", "12  book");
+        run("files library get book && cat book", "a good book");
+        run("time files library get long; tail -n 1 long", "20000");
+        System.out.println(machine.terminal().text());
+        run("echo mine > note; files library put note; files library", "5  note");
+        run("printf 'hello there\\nsecond line\\n' | mail to library Books", "Sent to library.");
+        run("files library get ../../etc/passwd", "not in the shared folder");
+        machine = both[1];
+        run("mail; mail 1", "second line");
+        run("cat /srv/files/note", "mine");
+
+        // The same over the phone, without the network cable.
+        for (Ports side : sides) side.network.join(List.of());
+        machine = both[0];
+        run("dial 555-7777", "nobody answered");
+        run("dial 555-0001", "Connected.");
+        run("network", "library  10.1.1.2");
+        run("time files library get book phone; cat phone", "a good book");
+        System.out.println(machine.terminal().text());
+        run("dial off; sleep 1; dial", "the call ended");
+        other.interrupt();
+        for (Machine each : both) each.close().get();
+    }
+
     /** Walks around in Caves on every kind of card. The pictures end up in build/desktop. */
     @Test
     void solidShapes() throws Exception {

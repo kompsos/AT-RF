@@ -183,6 +183,19 @@ static void draw_shape(int id, const struct place *at, const struct eye *e, floa
 	put('O'); put(id); put_bytes(at->m, sizeof at->m); put_bytes(rest, sizeof rest);
 }
 
+/* ---- Sound ----
+ * Eight voices, 0 to 7. A wave is square, pulse, triangle, saw, bell, bass or noise. Key 60 is the middle C of a piano,
+ * and 12 more is an octave higher. Without a sound card nothing happens.
+ */
+static int sound_file = -2;
+static void sound(const char *line) {
+	if (sound_file == -2) sound_file = open("/mnt/atrf/sound/play", 1);
+	if (sound_file >= 0) write(sound_file, line, strlen(line));
+}
+static void wave(int voice, const char *name) { char s[40]; snprintf(s, sizeof s, "wave %d %s\n", voice, name); sound(s); }
+static void note(int voice, int key, int loud) { char s[40]; sprintf(s, "note %d %d %d\n", voice, key, loud); sound(s); }
+static void note_off(int voice) { char s[20]; sprintf(s, "off %d\n", voice); sound(s); }
+
 /* ---- Mouse and keyboard ---- */
 enum { KEY = 1, MOUSE };
 /* Keys that aren't letters start with the byte 27, as in a terminal: up is "\033[A". */

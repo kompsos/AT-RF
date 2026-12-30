@@ -75,6 +75,9 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         DeskRenderer.model(models.base, stack, buffers, light);
         lights(laptop, partial, state, stack.last(), buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE)), light);
 
+        final Vec3 top = new Vec3(0, 1, 0);
+        Hands.one(laptop, stack, new Vec3(2.5, 2, 11.4), top, 0, Hands.visit(laptop.buttonTicks + partial, 2, 6, 4), 0, buffers, light);
+        Hands.one(laptop, stack, new Vec3(9, half, 2), new Vec3(0, 0, -1), 1, Hands.visit(laptop.flipTicks + partial, 3, LaptopBlockEntity.FLIP_TICKS, 4), 0, buffers, light);
         final float fold = smooth((laptop.screenTicks + partial) / FOLD_TICKS);
         stack.pushPose();
         stack.translate(0, LaptopBlock.BASE, LaptopBlock.HINGE_Z);
@@ -84,13 +87,14 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         DeskRenderer.model(models.screen, stack, buffers, light);
         stack.popPose();
         picture(laptop, partial, stack.last(), buffers);
+        Hands.one(laptop, stack, new Vec3(8, TOP + 1, 0), top, 1, Hands.visit(laptop.screenTicks + partial, 3, FOLD_TICKS, 4), 0, buffers, light);
         stack.popPose();
 
         DeskRenderer.disc(laptop, new Vec3(2.5, 0.9, 8.2), new Vec3(-1, 0, 0), partial, stack, buffers, light);
         if (flipped || turning) bottom(laptop, partial, half, stack, buffers, light);
         stack.popPose();
 
-        for (int i = 0; i < ComputerBlockEntity.CABLES; i++) if (laptop.cable(i) != null) DeskRenderer.cable(laptop, i, facing, partial, stack, buffers);
+        CableShape.draw(laptop, partial, stack, buffers);
     }
 
     private static void lights(LaptopBlockEntity laptop, float partial, BlockState state, PoseStack.Pose pose, VertexConsumer out, int light) {
@@ -100,7 +104,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         // Battery: orange while it charges, green when full, blinking red when nearly empty.
         final boolean low = laptop.batteryLow() && on;
         lamp(pose, out, 10.2F, low ? blink : laptop.onMains() && laptop.percent() >= 0, low ? 0xFF4A32 : laptop.charging() ? 0xFFB52E : 0x9DFF5A, 0x3A3A34, light);
-        final float t = laptop.buttonTicks + partial, pressed = t < 6 ? Mth.sin(t / 6 * Mth.PI) * 0.15F : 0;
+        final float pressed = DeskRenderer.pressed(laptop, partial) * 0.15F;
         Shapes3d.box(pose, out, 1.9F, 1.6F, 11.1F, 3.1F, 2 - pressed, 11.8F, on ? 0x7FBF62 : 0x8B8E96, light);
     }
 
@@ -124,6 +128,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         stack.mulPose(Axis.XP.rotationDegrees(90 * (laptop.lidOpen() ? t : 1 - t)));
         stack.translate(0, -LaptopBlock.HEIGHT, -12.2);
         DeskRenderer.model(MODELS.get(laptop.kind()).cover, stack, buffers, light);
+        Hands.one(laptop, stack, new Vec3(8, LaptopBlock.HEIGHT + 0.1, LaptopBlock.COVER.minZ + 1), new Vec3(0, 1, 0), 0, Hands.visit(laptop.lidTicks + partial, 3, ComputerBlockEntity.LID_TICKS, 4), 0, buffers, light);
         for (int i = 0; i < ComputerBlockEntity.SCREWS; i++) DeskRenderer.screw(laptop, i, LaptopBlock.SCREWS[i], partial, stack, buffers, light);
         stack.popPose();
         stack.popPose();
@@ -154,6 +159,6 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
 
     @Override
     public AABB getRenderBoundingBox(LaptopBlockEntity laptop) {
-        return DeskRenderer.bounds(laptop);
+        return CableShape.bounds(laptop);
     }
 }

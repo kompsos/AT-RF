@@ -1,0 +1,5 @@
+// Plays when the desktop starts.
+tempo 150
+0 bell 60   E5:0.5 G5:0.5 B5 A5:2
+1 bell 35   C4:2 - F4:2
+2 bass 50   C3:2 - F2:2

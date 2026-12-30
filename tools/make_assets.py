@@ -610,6 +610,21 @@ def parts():
     part("ocs_obsidian_3d", (0.4, 2.5, 4.5), 3, card((34, 28, 48), [(0.5, 0.6, 1.5), (2.3, 1.5, 0.6), (3.1, 1.5, 0.6), (2.3, 0.6, 0.6), (3.1, 0.6, 0.6)], (90, 92, 100)))
     part("mvidibloc_rivet", (0.4, 2.5, 4.5), 3, card((30, 96, 52), [(0.4, 0.5, 1.7), (2.3, 1.7, 0.45), (2.9, 1.7, 0.45), (3.5, 1.7, 0.45), (2.3, 0.5, 0.45), (2.9, 0.5, 0.45), (3.5, 0.5, 0.45)], GOLD))
 
+    def modem(color, chips, speaker):
+        """A card with two phone sockets instead of a plug, and the little speaker that sings while it dials."""
+        draw_card = card(color, chips, CREAM)
+
+        def draw(box):
+            draw_card(box)
+            box([0.28, 1.2, 3.2], [0.5, 2, 4], speaker)
+        return draw
+
+    part("cobble_etherstone", (0.4, 2.5, 4.5), 3, card((56, 108, 116), [(0.6, 0.8, 1), (2.1, 1.5, 0.5), (3, 0.6, 0.8)], (196, 200, 206)))
+    part("golem_ironlink", (0.4, 2.5, 4.5), 3, card((146, 98, 62), [(0.6, 0.6, 1.3), (2.4, 1.5, 0.5), (3.2, 1.5, 0.5), (2.6, 0.6, 0.6)], (196, 200, 206)))
+    part("cobble_dialstone", (0.4, 2.5, 4.5), 3, modem((56, 108, 116), [(0.5, 0.7, 0.9), (1.8, 0.7, 0.9)], CHIP))
+    part("golem_courier", (0.4, 2.5, 4.5), 3, modem((146, 98, 62), [(0.5, 0.6, 1.2), (2.1, 1.4, 0.6), (2.1, 0.6, 0.5)], (196, 60, 48)))
+    part("creeptive_noteblaster", (0.4, 2.5, 4.5), 3, card((58, 130, 62), [(0.5, 0.6, 1.1), (1.9, 1.5, 0.5), (1.9, 0.6, 0.6), (2.9, 0.5, 0.4), (3.4, 1.4, 0.6)], (232, 120, 168)))
+
     def supply(box, body=(164, 167, 173), sticker=(240, 226, 150)):
         def fan(put, w, h):
             for y in range(1, h - 1):
@@ -679,6 +694,42 @@ def port():
         "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, 4, 0], "scale": [1, 1, 1]}}})
 
 
+def hub():
+    a = Atlas("cobble_hub", 64)
+
+    def front(put, w, h):
+        for x in range(1, w - 1): put(x, h - 1, (56, 108, 116))
+
+    a.box([1, 0.2, 5], [15, 3, 12], (92, 98, 104), paint={"north": front})
+    a.box([2, 0.5, 11.9], [14, 2.3, 12.1], (34, 36, 40), skip=("up", "down", "north"))
+    for i in range(8): a.box([2.35 + i * 1.5, 0.9, 12.05], [3.15 + i * 1.5, 1.9, 12.3], (196, 200, 206), skip=("north",))
+    a.box([12.2, 1.2, 4.9], [13.6, 1.9, 5], CREAM, skip=("south",))
+    for x in (2, 13):
+        for z in (6, 10): a.box([x, 0, z], [x + 1, 0.2, z + 1], CHIP)
+    a.save()
+    write(ASSETS / "blockstates/cobble_hub.json", {"variants": {f"facing={f}": {"model": "atrf:block/cobble_hub", **({"y": y} if y else {})} for f, y in FACINGS}})
+    write(ASSETS / "models/item/cobble_hub.json", {"parent": "atrf:block/cobble_hub", "display": {
+        "gui": {"rotation": [30, 225, 0], "translation": [0, 3, 0], "scale": [0.75] * 3}}})
+
+
+def jack():
+    a = Atlas("phone_jack", 32)
+
+    def plate(put, w, h):
+        put(0, h // 2, STEEL)
+        put(w - 1, h // 2, STEEL)
+
+    a.box([5.5, 0, 5.5], [10.5, 0.8, 10.5], CREAM, paint={"up": plate})
+    a.box([6.8, 0.8, 6.8], [9.2, 1.5, 9.2], tint(CREAM, -14), skip=("down",))
+    a.box([7.4, 1.5, 7.5], [8.6, 1.52, 8.5], CHIP, skip=("down",))
+    a.save()
+    turn = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "south": {"x": 90, "y": 180},
+            "east": {"x": 90, "y": 90}, "west": {"x": 90, "y": 270}}
+    write(ASSETS / "blockstates/phone_jack.json", {"variants": {f"facing={f}": {"model": "atrf:block/phone_jack", **t} for f, t in turn.items()}})
+    write(ASSETS / "models/item/phone_jack.json", {"parent": "atrf:block/phone_jack", "display": {
+        "gui": {"rotation": [60, 25, 0], "translation": [0, 3, 0], "scale": [2] * 3}}})
+
+
 def sprite(name, rows, pal, parent="item/generated"):
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     for y, r in enumerate(rows):
@@ -711,6 +762,8 @@ def flat():
     sprite("serial_cable", cable, {"s": STEEL, "b": BLUE, **dark})
     sprite("display_cable", cable, {"s": BLUE, "b": (220, 224, 230), **dark})
     sprite("peripheral_cable", cable, {"s": (138, 95, 192), "b": (220, 224, 230), **light})
+    sprite("network_cable", cable, {"s": (215, 227, 238), "b": GOLD, "d": (110, 160, 220), "k": (66, 112, 176)})
+    sprite("phone_cable", cable, {"s": (150, 200, 206), "b": GOLD, **light})
     sprite("screwdriver", ["................",
                            "...........hh...",
                            "..........hrrh..",
@@ -731,10 +784,101 @@ def flat():
     Image.new("RGBA", (4, 4), (255, 255, 255, 255)).save(ASSETS / "textures/white.png")
 
 
+def brands():
+    """The logos, in the order of Brand.java. Shapes on a 16 by 16 grid, drawn four times finer and scaled down to keep edges soft."""
+    from PIL import ImageDraw
+    W, K = (255, 255, 255), (28, 28, 32)
+    logos = []
+
+    def logo(back=None, shape="square"):
+        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        if back and shape == "square": d.rounded_rectangle((4, 4, 59, 59), 8, back)
+        if back and shape == "round": d.ellipse((3, 3, 60, 60), back)
+        logos.append(img)
+        return d
+
+    P = lambda *xy: [(x * 4, y * 4) for x, y in xy]
+    R = lambda a, b, c, e: (a * 4, b * 4, c * 4 - 1, e * 4 - 1)
+    d = logo(W, "round")                                                        # Dellslate: a tilted slab of slate
+    d.polygon(P((4, 9), (9, 4), (13, 7), (8, 12)), (74, 84, 100)); d.polygon(P((4, 9), (8, 12), (8, 13.5), (4, 10.5)), (47, 55, 68)); d.polygon(P((8, 12), (13, 7), (13, 8.5), (8, 13.5)), (58, 68, 84))
+    d = logo()                                                                  # Blockway: a spotted box
+    d.polygon(P((8, 1), (15, 4.5), (8, 8), (1, 4.5)), W); d.polygon(P((1, 4.5), (8, 8), (8, 15), (1, 11.5)), (226, 224, 216)); d.polygon(P((15, 4.5), (8, 8), (8, 15), (15, 11.5)), (200, 198, 190))
+    for s in (((3, 6.5), (5.5, 7.8), (5.5, 10), (3, 9)), ((9.5, 9), (12, 7.5), (12, 10.5), (9.5, 11.5)), ((6, 3.5), (9, 2.6), (10.5, 4), (8, 5.4)), ((4.5, 11.8), (7, 13), (7, 14.4), (4.5, 13.2)), ((13, 9.5), (15, 8.5), (15, 10.8), (13, 11.6))): d.polygon(P(*s), K)
+    d = logo(W)                                                                 # Toshibamboo: bamboo canes
+    for x, top in ((3.5, 4), (7, 2.5), (10.5, 5)):
+        d.rectangle(R(x, top, x + 2, 14), (86, 156, 60))
+        for y in range(int(top) + 2, 14, 3): d.rectangle(R(x - 0.25, y, x + 2.25, y + 0.5), (48, 104, 38))
+    d.polygon(P((9, 5), (12.5, 2), (11, 5.5)), (120, 190, 80)); d.polygon(P((7, 7), (3, 5.5), (6, 8.5)), (120, 190, 80))
+    d = logo((12, 64, 60))                                                      # Compick: a pick that is a C
+    d.arc((14, 12, 54, 52), 60, 300, (150, 240, 226), 9); d.line(P((8, 8), (13.5, 8)), W, 7); d.polygon(P((12.5, 5.8), (15, 8), (12.5, 10.2)), W)
+    d = logo(W, "round")                                                        # Hewlett-Pickaxe
+    d.line(P((4.5, 12.5), (10.5, 5.5)), (120, 80, 44), 7); d.arc((8, 12, 56, 60), 215, 322, (28, 116, 184), 9)
+    d = logo()                                                                  # Sunflower
+    import math
+    for i in range(12):
+        a = i * math.pi / 6; x, y = 32 + 21 * math.cos(a), 32 + 21 * math.sin(a); d.ellipse((x - 8, y - 8, x + 8, y + 8), (255, 206, 48) if i % 2 else (240, 172, 30))
+    d.ellipse((18, 18, 46, 46), (92, 56, 26)); d.ellipse((24, 24, 40, 40), (62, 36, 16))
+    d = logo((178, 118, 54))                                                    # Chestec
+    d.rectangle(R(1, 6.5, 15, 7.6), (74, 44, 18)); d.rectangle(R(6.5, 5.5, 9.5, 10), (206, 208, 214)); d.rectangle(R(7.4, 7.2, 8.6, 8.8), K)
+    d = logo(W)                                                                 # Gigablock: G of blocks
+    for x, y in ((4, 3), (6.7, 3), (9.4, 3), (4, 5.7), (4, 8.4), (4, 11.1), (6.7, 11.1), (9.4, 11.1), (9.4, 8.4)): d.rectangle(R(x, y, x + 2.4, y + 2.4), (31, 73, 176))
+    d = logo()                                                                  # MineStar
+    d.polygon([(32 + (29 if i % 2 == 0 else 12) * math.sin(i * math.pi / 5), 34 - (29 if i % 2 == 0 else 12) * math.cos(i * math.pi / 5)) for i in range(10)], W)
+    d.rectangle(R(6.4, 7, 7.4, 8.2), K); d.rectangle(R(8.8, 7, 9.8, 8.2), K); d.rectangle(R(7.4, 8.6, 8.8, 10.4), K)
+    d = logo()                                                                  # Inblock: a block in a ring
+    d.ellipse((3, 12, 61, 52), outline=W, width=5); d.polygon(P((8, 4), (11.5, 5.8), (8, 7.6), (4.5, 5.8)), (190, 226, 255)); d.polygon(P((4.5, 5.8), (8, 7.6), (8, 12), (4.5, 10.2)), W); d.polygon(P((11.5, 5.8), (8, 7.6), (8, 12), (11.5, 10.2)), (140, 192, 236))
+    d = logo((20, 14, 32))                                                      # OCS: a crying obsidian shard
+    d.polygon(P((8, 2), (12.5, 7), (8, 14), (3.5, 7)), (122, 62, 220)); d.polygon(P((8, 2), (12.5, 7), (8, 8.5)), (190, 140, 255)); d.polygon(P((8, 2), (3.5, 7), (8, 8.5)), (154, 94, 244)); d.polygon(P((8, 14), (12.5, 7), (8, 8.5)), (92, 40, 180))
+    d = logo((22, 40, 12))                                                      # Mvidibloc: an eye
+    d.polygon(P((2, 8), (6, 4), (14, 4), (14, 12), (6, 12)), (150, 220, 60)); d.ellipse((22, 20, 46, 44), (22, 40, 12)); d.ellipse((29, 27, 39, 37), W)
+    d = logo()                                                                  # Kingstone: a crown of stone
+    d.polygon(P((2, 5), (5, 8.5), (8, 3), (11, 8.5), (14, 5), (13, 13), (3, 13)), (212, 214, 218)); d.rectangle(R(3, 11.4, 13, 13), (150, 152, 158))
+    for x, y in ((2, 4.4), (8, 2.6), (14, 4.4)): d.ellipse((x * 4 - 5, y * 4 - 5, x * 4 + 5, y * 4 + 5), (255, 210, 80))
+    d = logo((8, 40, 84), "round")                                              # Minecron: M in orbit
+    d.line(P((4.5, 11.5), (5.5, 5), (8, 9.5), (10.5, 5), (11.5, 11.5)), (217, 240, 255), 7, joint="curve"); d.arc((6, 20, 58, 44), 150, 40, (90, 190, 255), 4)
+    d = logo((12, 78, 60), "round")                                             # Seagravel: waves over gravel
+    for i, c in ((0, (150, 230, 200)), (1, (90, 190, 160))):
+        for k in range(3): d.arc((8 + k * 16, 14 + i * 11, 24 + k * 16, 30 + i * 11), 180, 360, c, 5)
+    for x, y, s in ((5, 11, 2.2), (7.6, 11.6, 2.6), (10.4, 11, 2)): d.ellipse(R(x, y, x + s, y + s * 0.8), (196, 196, 190))
+    d = logo((245, 197, 66), "round")                                           # Western Diggital: a shovel like a sheriff
+    d.line(P((8, 2.5), (8, 8.5)), (92, 60, 28), 7); d.polygon(P((5.4, 8), (10.6, 8), (10.2, 12), (8, 14), (5.8, 12)), (32, 56, 110)); d.rectangle(R(6.2, 2, 9.8, 3.2), (92, 60, 28))
+    d = logo((40, 6, 6), "round")                                               # Redsonic: a spark
+    d.polygon(P((9.5, 2), (4, 9), (7.4, 9), (6.2, 14), (12, 6.6), (8.6, 6.6)), (255, 96, 56))
+    d = logo()                                                                  # Enerminer: a gold nugget with plus and minus
+    d.polygon(P((4, 3), (11, 2), (15, 7), (12, 13), (5, 14), (1, 8)), (240, 180, 41)); d.polygon(P((4, 3), (11, 2), (9, 6), (4.5, 7)), (255, 222, 120)); d.rectangle(R(7, 7.6, 11, 9), K); d.rectangle(R(8.3, 6.3, 9.7, 10.3), K)
+    d = logo((190, 196, 200))                                                   # 3Cobble
+    for box in ((2, 2, 7, 6), (8, 2, 14, 5), (2, 7, 5, 13), (11, 9, 14, 14), (6, 12, 10, 14)): d.rounded_rectangle(R(*box), 5, (128, 134, 140))
+    d.line(P((6, 5), (10.5, 5), (8.4, 8), (10.8, 9.6), (9.6, 11.8), (6, 11.8)), (24, 70, 78), 7, joint="curve")
+    d = logo((228, 214, 196))                                                   # Golem Robotics
+    d.rectangle(R(3, 5.5, 13, 7), (110, 74, 42)); d.rectangle(R(4, 7.2, 6.4, 8.8), (190, 40, 30)); d.rectangle(R(9.6, 7.2, 12, 8.8), (190, 40, 30)); d.rectangle(R(6.8, 7.4, 9.2, 12.4), (186, 150, 116))
+    d = logo((16, 60, 22))                                                      # Creeptive: a creeper that plays
+    for box in ((3.5, 4, 6.5, 7), (9.5, 4, 12.5, 7), (6.5, 7, 9.5, 11), (5, 9, 7, 13), (9, 9, 11, 13)): d.rectangle(R(*box), (126, 230, 120))
+    d = logo((4, 22, 28))                                                       # ViewSculk: a shrieking eye
+    d.ellipse((8, 16, 56, 48), outline=(56, 224, 216), width=5); d.ellipse((24, 24, 40, 40), (56, 224, 216)); d.ellipse((29, 29, 35, 35), W)
+    d = logo()                                                                  # Microbloc: four blocks
+    for x, y, c in ((2, 2, (126, 190, 80)), (8.5, 2, (150, 110, 72)), (2, 8.5, (142, 146, 152)), (8.5, 8.5, (92, 206, 220))): d.rectangle(R(x, y, x + 5.5, y + 5.5), c)
+    d = logo()                                                                  # No brand: a plug
+    d.rounded_rectangle(R(5, 6, 11, 11), 6, W); d.rectangle(R(6, 3, 7.2, 6), (200, 204, 210)); d.rectangle(R(8.8, 3, 10, 6), (200, 204, 210)); d.line(P((8, 11), (8, 15)), W, 6)
+
+    sheet = Image.new("RGBA", (16, 16 * len(logos)), (0, 0, 0, 0))
+    for i, img in enumerate(logos): sheet.paste(img.resize((16, 16), Image.LANCZOS), (0, i * 16))
+    path = ASSETS / "textures/gui/brands.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(path)
+    empty = ASSETS / "textures/item/brand_banner.png"
+    Image.new("RGBA", (16, 16), (0, 0, 0, 0)).save(empty)
+    write(ASSETS / "models/item/brand_banner.json", {"parent": "item/generated", "textures": {"layer0": "atrf:item/brand_banner"}})
+
+
 def data():
     # The desk block drops its pieces by itself, see DeskBlock.getDrops.
     write(DATA / "loot_table/blocks/serial_port.json", {"type": "minecraft:block", "pools": [{
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+
+    for name in ("cobble_hub", "phone_jack"):
+        write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
+            "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
     known = {"I": "#c:ingots/iron", "G": "#c:glass_blocks", "R": "#c:dusts/redstone", "Q": "#c:gems/quartz", "N": "#c:nuggets/iron",
              "O": "#c:ingots/gold", "C": "#c:ingots/copper", "S": "#c:strings", "P": "#minecraft:planks", "B": "minecraft:stone_button",
@@ -757,6 +901,15 @@ def data():
     shaped("serial_cable", 2, "NSN", "CCC", "NSN")
     shaped("display_cable", 2, "NUN", "CCC", "NSN")
     shaped("peripheral_cable", 2, "NWN", "CCC", "NSN")
+    shaped("network_cable", 2, "NLN", "CCC", "NSN")
+    shaped("phone_cable", 2, "NCN", "CSC", "NCN")
+    shaped("cobble_hub", 1, "ILI", "CMC", "TTT")
+    shaped("phone_jack", 2, " W ", "NCN", " R ")
+    shaped("cobble_etherstone", 1, "ITQ", "ILC", " O ")
+    shaped("golem_ironlink", 1, "IIQ", "IDC", " O ")
+    shaped("cobble_dialstone", 1, "ITQ", "ICR", " O ")
+    shaped("golem_courier", 1, "IIQ", "IMR", " O ")
+    shaped("creeptive_noteblaster", 1, "IYQ", "IAR", " O ")
     shaped("screwdriver", 1, "I", "I", "E")
     shaped("inblock_i486dx_33", 1, "OQO", "QRQ", "OQO")
     shaped("inblock_i486dx2_66", 1, "OQO", "QLQ", "ODO")
@@ -804,7 +957,7 @@ def data():
     shaped("seagravel_pebble_40", 1, "II", "XR", "II")
     shaped("western_diggital_burrow_120", 1, "II", "LR", "II")
     shaped("toshibamboo_pa24", 1, "ICI", "RRR", "III")
-    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:compick_prismario", "atrf:serial_port"]})
+    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:compick_prismario", "atrf:serial_port", "atrf:cobble_hub", "atrf:phone_jack"]})
 
 
 def font(bdf):
@@ -826,5 +979,5 @@ def font(bdf):
 cases(); boards(); disc(); monitor(); keyboard(); mouse()
 laptop("toshibamboo_425", (84, 87, 94), (62, 64, 71), (52, 54, 60), (208, 58, 46), (176, 180, 188))
 laptop("compick_prismario", (44, 48, 54), (30, 33, 38), (70, 74, 80), (46, 160, 150), (214, 60, 50))
-desk(); parts(); port(); flat(); data()
+desk(); parts(); port(); hub(); jack(); brands(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])

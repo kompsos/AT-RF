@@ -4,8 +4,10 @@ import kompsos.atrf.AtRf;
 import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.JackBlock;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
+import kompsos.atrf.block.Slot;
 import kompsos.atrf.vm.Part;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,6 +29,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Sets up the bench in the development test world. Does nothing in a normal game. */
@@ -51,6 +54,9 @@ public final class TestBench {
     /** A shut laptop on a table. The lever brings redstone power through the table. */
     public static final BlockPos LAPTOP = new BlockPos(0, -59, -5), LAPTOP_LEVER = new BlockPos(0, -60, -4);
 
+    /** A hub beside the first computer, and two phone jacks. */
+    public static final BlockPos HUB = new BlockPos(1, -59, 0), JACK = new BlockPos(3, -60, -3), SERVER_JACK = new BlockPos(4, -60, 2);
+
     private TestBench() {}
 
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
@@ -73,6 +79,7 @@ public final class TestBench {
         put(level, COMPUTER, desk(Direction.NORTH, Piece.values()));
         if (level.getBlockEntity(COMPUTER) instanceof DeskBlockEntity desk) {
             for (int cable : new int[]{DeskBlockEntity.DISPLAY, DeskBlockEntity.KEYBOARD, DeskBlockEntity.MOUSE}) desk.plug(cable, COMPUTER);
+            cards(desk, Part.COBBLE_ETHERSTONE, Part.CREEPTIVE_NOTEBLASTER);
         }
         put(level, LAMP, Blocks.REDSTONE_LAMP.defaultBlockState());
         put(level, LAMP_PORT, port(Direction.WEST));
@@ -83,6 +90,7 @@ public final class TestBench {
         for (BlockPos at : BlockPos.betweenClosed(4, -60, -4, 5, -60, -3)) put(level, at, Blocks.SPRUCE_PLANKS.defaultBlockState());
         put(level, SPREAD_CASE, desk(Direction.WEST, Piece.CASE));
         put(level, SPREAD_MONITOR, desk(Direction.WEST, Piece.MONITOR));
+        if (level.getBlockEntity(SPREAD_CASE) instanceof DeskBlockEntity desk) cards(desk, Part.COBBLE_DIALSTONE);
         put(level, SPREAD_KEYBOARD, desk(Direction.WEST, Piece.KEYBOARD));
         put(level, SPREAD_MOUSE, desk(Direction.WEST, Piece.MOUSE));
 
@@ -96,33 +104,33 @@ public final class TestBench {
         if (level.getBlockEntity(SERVER) instanceof DeskBlockEntity desk) {
             desk.plug(DeskBlockEntity.DISPLAY, SERVER_MONITOR);
             desk.plug(DeskBlockEntity.KEYBOARD, SERVER);
+            cards(desk, Part.GOLEM_IRONLINK, Part.GOLEM_COURIER);
         }
+        put(level, HUB, AtRf.HUB.get().defaultBlockState());
+        put(level, JACK, AtRf.JACK.get().defaultBlockState().setValue(JackBlock.FACING, Direction.WEST));
+        put(level, SERVER_JACK, AtRf.JACK.get().defaultBlockState().setValue(JackBlock.FACING, Direction.WEST));
 
         put(level, WORKSHOP, desk(Direction.EAST, Piece.CASE));
         put(level, CUSTOM, desk(Direction.EAST, Piece.CASE).setValue(DeskBlock.CHASSIS, Chassis.CHESTEC_PALLET));
         put(level, BARREL, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
         put(level, BARREL2, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.EAST));
-        if (level.getBlockEntity(BARREL) instanceof BarrelBlockEntity barrel) {
-            int slot = 0;
-            for (Part part : AtRf.PARTS.keySet()) {
-                if (part.fit == Part.Fit.LAPTOP || part.fit == Part.Fit.SERVER) continue;
-                final ItemStack stack = AtRf.stack(part);
-                stack.setCount(Math.min(4, stack.getMaxStackSize()));
-                barrel.setItem(slot++, stack);
-            }
+        final List<ItemStack> parts = new ArrayList<>(), others = new ArrayList<>();
+        for (var items : List.of(AtRf.CASES.values(), AtRf.LAPTOP_ITEMS.values(), List.of(AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM))) {
+            for (var item : items) others.add(new ItemStack(item.get()));
         }
-        if (level.getBlockEntity(BARREL2) instanceof BarrelBlockEntity barrel) {
-            int slot = 0;
-            for (var items : List.of(AtRf.CASES.values(), AtRf.LAPTOP_ITEMS.values(), List.of(AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM))) {
-                for (var item : items) barrel.setItem(slot++, new ItemStack(item.get()));
-            }
-            for (Part part : AtRf.PARTS.keySet()) if (part.fit == Part.Fit.LAPTOP || part.fit == Part.Fit.SERVER) barrel.setItem(slot++, AtRf.stack(part));
+        for (Part part : AtRf.PARTS.keySet()) {
+            final ItemStack stack = AtRf.stack(part);
+            stack.setCount(Math.min(4, stack.getMaxStackSize()));
+            (part.fit == Part.Fit.LAPTOP || part.fit == Part.Fit.SERVER ? others : parts).add(stack);
         }
+        while (parts.size() > 27) others.add(parts.removeLast());
+        fill(level, BARREL, parts);
+        fill(level, BARREL2, others);
 
         player.teleportTo(level, 0.5, -60, -2.2, 0, 12);
         player.getInventory().clearContent();
         player.getInventory().add(guide());
-        for (var item : List.of(AtRf.SERIAL_CABLE, AtRf.DISPLAY_CABLE, AtRf.PERIPHERAL_CABLE)) player.getInventory().add(new ItemStack(item.get(), 16));
+        for (var item : List.of(AtRf.SERIAL_CABLE, AtRf.DISPLAY_CABLE, AtRf.PERIPHERAL_CABLE, AtRf.NETWORK_CABLE, AtRf.PHONE_CABLE)) player.getInventory().add(new ItemStack(item.get(), 16));
         player.getInventory().add(new ItemStack(AtRf.SCREWDRIVER.get()));
         player.getInventory().add(new ItemStack(AtRf.SERIAL_PORT_ITEM.get(), 16));
         int slot = 9;
@@ -131,10 +139,26 @@ public final class TestBench {
         }
     }
 
+    private static void fill(ServerLevel level, BlockPos pos, List<ItemStack> items) {
+        if (!(level.getBlockEntity(pos) instanceof BarrelBlockEntity barrel)) return;
+        for (int i = 0; i < Math.min(items.size(), barrel.getContainerSize()); i++) barrel.setItem(i, items.get(i));
+    }
+
     private static BlockState desk(Direction facing, Piece... pieces) {
         BlockState state = AtRf.DESK.get().defaultBlockState().setValue(DeskBlock.FACING, facing);
         for (Piece piece : Piece.values()) state = state.setValue(piece.property, Arrays.asList(pieces).contains(piece));
         return state;
+    }
+
+    /** Fits cards into free slots. */
+    private static void cards(DeskBlockEntity desk, Part... cards) {
+        for (Part card : cards) {
+            for (Slot slot : desk.slots()) {
+                if (slot.kind != Part.Kind.CARD || !desk.part(slot).isEmpty()) continue;
+                desk.setPart(slot, AtRf.stack(card));
+                break;
+            }
+        }
     }
 
     private static BlockState port(Direction facing) {
@@ -155,6 +179,10 @@ public final class TestBench {
                 "Plug in the setup on your left\n\nDisplay cable: click the monitor, then the case.\n\nPeripheral cable: click the keyboard, then the case. The mouse works the same way.\n\nClick a plugged-in piece with the cable to unplug it.",
                 "Open the case\n\n1. Click the lid near each screw with the screwdriver.\n\n2. Click the lid.\n\n3. Click a part with an empty hand to take it out. Click with a part to fit it.\n\nThe computer has to be off, and no monitor on top.",
                 "The desktop\n\nThe computer starts to a desktop. Move the mouse over the monitor and double-click an icon.\n\nF10 goes to the command line, and exit comes back.\n\nFor Caves, fit the Obsidian 3D or the Rivet from the barrel first.",
+                "The network\n\nWith a network cable, click the computer, then the hub beside it. Do the same with the server and the laptop. On the server type:\n\nfiles share\n\nThe others then see its files in the Network window.",
+                "The phone\n\nThe computer on your left and the server have a modem. Join each to a jack with a phone cable. Click a jack for its number. Then type:\n\ndial NUMBER\nnetwork",
+                "Laying cables\n\nA cable finds its own way over floors and walls.\n\nUse it in the air to lay it by hand: click one end, then points on walls and floors, then the other end. Sneak and click takes the last point away.",
+                "Sound\n\nThe first computer has a sound card. Type:\n\nplay\nplay lantern",
                 "The laptop\n\nClick it to open it, then click the power button beside the keyboard. Click the keys or the screen to use it. Click the edge of the screen to shut it.\n\nThe lever on its table brings redstone power, which charges it.",
                 "Inside the laptop\n\n1. Shut it and click it with the screwdriver to turn it over.\n\n2. Loosen both screws of the cover and click the cover.\n\n3. Swap memory and disk by hand. The battery lifts right out.",
                 "Aim a monitor\n\nA monitor looks at you when you place it, in 16 directions like a sign. That also works on top of a computer.",

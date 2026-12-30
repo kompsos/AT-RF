@@ -8,8 +8,18 @@ import java.util.stream.Collectors;
  * What a computer is made of right now. Parts that aren't fitted are null or missing from their list.
  *
  * @param chassis what the case is called, or null when it comes with the board, as in a laptop
+ * @param cards the cards that don't make a picture
  */
-public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, List<Part> ram, List<Disk> disks, Part video) {
+public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, List<Part> ram, List<Disk> disks, Part video, List<Part> cards) {
+    public MachineSpec(Model model, Chassis chassis, Part power, Part cpu, List<Part> ram, List<Disk> disks, Part video) {
+        this(model, chassis, power, cpu, ram, disks, video, List.of());
+    }
+
+    /** The first card with this use, or null. */
+    public Part card(Part.Role role) {
+        for (Part card : cards) if (card.role == role) return card;
+        return null;
+    }
 
     /** A case. The makers of pre-built computers only make them for their own boards and power supplies. */
     public record Chassis(String brand, String name, boolean preBuilt) {}
@@ -67,6 +77,11 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
             return List.of(DELLSLATE_433D, TOSHIBAMBOO_425, COMPICK_PRISMARIO, BLOCKWAY_P5, GIGABLOCK_GA486, MINESTAR_MS5, NETHERSERVER_LC, ULTRA_PETAL);
         }
 
+        /** What is soldered to the board besides the graphics chip. */
+        public List<Part> cards() {
+            return portable ? List.of(Part.COBBLE_ETHERSTONE_SLIM) : List.of();
+        }
+
         /** A new one comes with the server installation instead of a workstation. */
         public boolean server() {
             return this == NETHERSERVER_LC || this == ULTRA_PETAL;
@@ -90,6 +105,7 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
     public int draw() {
         int watts = Part.DELLSLATE_D433.draw() + (cpu == null ? 0 : cpu.draw()) + (video == null ? 0 : video.draw());
         for (Part part : ram) watts += part.draw();
+        for (Part card : cards) watts += card.draw();
         for (Disk disk : disks) watts += disk.part.draw();
         return watts;
     }
@@ -120,7 +136,7 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
     /** The Toshibamboo the way it leaves the factory. */
     public static MachineSpec laptop(Path disk) {
         final Model model = Model.TOSHIBAMBOO_425;
-        return new MachineSpec(model, null, null, model.cpu, List.of(Part.KINGSTONE_SLIM_16), List.of(new Disk(Part.SEAGRAVEL_PEBBLE_40, disk, true)), model.video);
+        return new MachineSpec(model, null, null, model.cpu, List.of(Part.KINGSTONE_SLIM_16), List.of(new Disk(Part.SEAGRAVEL_PEBBLE_40, disk, true)), model.video, model.cards());
     }
 
     /** The Dellslate the way it leaves the factory. */

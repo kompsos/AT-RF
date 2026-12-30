@@ -1,0 +1,17 @@
+#!/bin/sh
+# Gives the network card and the modem their addresses. The names of the other computers are in /etc/hosts.
+[ "$1" = start ] || exit 0
+N=/mnt/atrf
+[ -d $N/net ] || exit 0
+for place in all default; do
+	[ ! -e /proc/sys/net/ipv6/conf/$place/disable_ipv6 ] || echo 1 > /proc/sys/net/ipv6/conf/$place/disable_ipv6
+done
+hostname > $N/net/name
+card=0
+for place in net modem; do
+	address=$(cat $N/$place/address)
+	[ -n "$address" ] || continue
+	ifconfig eth$card "$address" netmask 255.255.0.0 mtu $([ $place = modem ] && echo 576 || echo 1500) up
+	card=$((card + 1))
+done
+exit 0

@@ -1,0 +1,22 @@
+{
+  "parent": "atrf:block/phone_jack",
+  "display": {
+    "gui": {
+      "rotation": [
+        60,
+        25,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        2,
+        2,
+        2
+      ]
+    }
+  }
+}

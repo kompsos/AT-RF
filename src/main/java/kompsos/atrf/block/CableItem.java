@@ -4,42 +4,48 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.vm.MachineSpec;
+import kompsos.atrf.vm.Part;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 
-/** Joins a computer to something else. The player clicks one end, then the other, in any order. */
+/**
+ * Joins a computer to something else. The player clicks one end, then the other, in any order. The cable finds its own
+ * way in between, or goes through the points the player clicks on the way.
+ */
 public final class CableItem extends Item {
-    public enum Kind {
-        SERIAL(16), DISPLAY(8), PERIPHERAL(8);
+    /** What a cable can be plugged into. */
+    enum Thing {
+        COMPUTER, MONITOR, KEYBOARD, MOUSE, SERIAL_PORT, HUB, JACK;
 
-        final int length;
-
-        Kind(int length) {
-            this.length = length;
-        }
-
-        boolean fits(Piece piece) {
-            return switch (this) {
-                case SERIAL -> piece == null || piece == Piece.CASE;
-                case DISPLAY -> piece == Piece.MONITOR || piece == Piece.CASE;
-                case PERIPHERAL -> piece != null && piece != Piece.MONITOR;
+        static Thing of(Piece piece) {
+            return switch (piece) {
+                case CASE -> COMPUTER;
+                case MONITOR -> MONITOR;
+                case KEYBOARD -> KEYBOARD;
+                case MOUSE -> MOUSE;
             };
         }
 
@@ -48,7 +54,34 @@ public final class CableItem extends Item {
         }
     }
 
-    /** One end of a cable. The piece is its number, or -1 for a serial port. */
+    public enum Kind {
+        SERIAL(16, Thing.COMPUTER, Thing.SERIAL_PORT), DISPLAY(8, Thing.COMPUTER, Thing.MONITOR), PERIPHERAL(8, Thing.COMPUTER, Thing.KEYBOARD, Thing.MOUSE),
+        NETWORK(32, Thing.COMPUTER, Thing.HUB), PHONE(16, Thing.COMPUTER, Thing.JACK);
+
+        final int length;
+        final Set<Thing> fits;
+
+        Kind(int length, Thing... fits) {
+            this.length = length;
+            this.fits = Set.of(fits);
+        }
+
+        String key() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        Item item() {
+            return switch (this) {
+                case SERIAL -> AtRf.SERIAL_CABLE.get();
+                case DISPLAY -> AtRf.DISPLAY_CABLE.get();
+                case PERIPHERAL -> AtRf.PERIPHERAL_CABLE.get();
+                case NETWORK -> AtRf.NETWORK_CABLE.get();
+                case PHONE -> AtRf.PHONE_CABLE.get();
+            };
+        }
+    }
+
+    /** One end of a cable. The piece is its number, or -1 for something that isn't a piece. */
     public record End(GlobalPos at, int piece) {
         public static final Codec<End> CODEC = RecordCodecBuilder.create(i -> i.group(
                 GlobalPos.CODEC.fieldOf("at").forGetter(End::at), Codec.intRange(-1, 3).fieldOf("piece").forGetter(End::piece)).apply(i, End::new));
@@ -58,7 +91,22 @@ public final class CableItem extends Item {
         Piece desk() {
             return piece < 0 ? null : Piece.values()[piece];
         }
+
+        /** What is there now, or null. */
+        Thing thing(Level level) {
+            if (!level.isLoaded(at.pos())) return null;
+            final var entity = level.getBlockEntity(at.pos());
+            if (entity instanceof SerialPortBlockEntity) return Thing.SERIAL_PORT;
+            if (entity instanceof HubBlockEntity) return Thing.HUB;
+            if (entity instanceof JackBlockEntity) return Thing.JACK;
+            return piece >= 0 && entity instanceof ComputerBlockEntity desk && desk.has(desk()) ? Thing.of(desk()) : null;
+        }
     }
+
+    /** Where it is kept that a player lays cables by hand. */
+    private static final String BY_HAND = "atrf_cables_by_hand";
+    /** A cable may be this much longer than the straight line, to go around things. */
+    private static final int SPARE = 2;
 
     public final Kind kind;
 
@@ -67,66 +115,148 @@ public final class CableItem extends Item {
         this.kind = kind;
     }
 
+    private static boolean byHand(Player player) {
+        return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getBoolean(BY_HAND);
+    }
+
+    /** Used in the air: changes how cables are laid. While sneaking it lets go of the first end. */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        final ItemStack stack = player.getItemInHand(hand);
+        if (level.isClientSide) return InteractionResultHolder.success(stack);
+        if (player.isSecondaryUseActive() && stack.has(AtRf.CABLE_START)) {
+            forget(stack);
+            say(player, "let_go");
+            return InteractionResultHolder.consume(stack);
+        }
+        final CompoundTag kept = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        kept.putBoolean(BY_HAND, !byHand(player));
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, kept);
+        stack.remove(AtRf.CABLE_ROUTE);
+        say(player, byHand(player) ? "by_hand" : "automatic");
+        return InteractionResultHolder.consume(stack);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         final Level level = context.getLevel();
         final BlockPos pos = context.getClickedPos();
         final Player player = context.getPlayer();
-        final Piece piece;
+        if (level.isClientSide || player == null) return InteractionResult.SUCCESS;
+        final ItemStack stack = context.getItemInHand();
+        Piece piece = null;
         if (level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) {
             if (laptop.getBlockState().getValue(LaptopBlock.FLIPPED)) return say(player, "upside_down");
             piece = Piece.CASE;
         } else if (level.getBlockEntity(pos) instanceof DeskBlockEntity desk) piece = Piece.at(desk, DeskBlock.toModel(desk.getBlockState(), pos, context.getClickLocation()));
-        else if (level.getBlockEntity(pos) instanceof SerialPortBlockEntity) piece = null;
-        else return InteractionResult.PASS;
-        if (level.isClientSide || player == null) return InteractionResult.SUCCESS;
-        if (!kind.fits(piece)) return say(player, "wrong." + kind.key());
-
-        final ItemStack stack = context.getItemInHand();
         final End here = new End(GlobalPos.of(level.dimension(), pos.immutable()), piece == null ? -1 : piece.ordinal());
-        if (isPlugged(level, here)) {
-            if (piece == null) return say(player, "port_used");
-            unplug(level, here); // The cable drops, and the player's own stays in hand.
+        final Thing thing = here.thing(level);
+        final End start = stack.get(AtRf.CABLE_START);
+        final Thing first = start == null || start.at.dimension() != level.dimension() || start.equals(here) ? null : start.thing(level);
+        if (thing == null) return pin(level, player, stack, start, first, context);
+        if (!kind.fits.contains(thing)) return say(player, "wrong." + kind.key());
+
+        if (isPlugged(level, here, thing)) {
+            if (thing == Thing.SERIAL_PORT) return say(player, "port_used");
+            unplug(level, here, thing); // The cable drops, and the player's own stays in hand.
             click(level, pos);
             return say(player, "pulled");
         }
-        final End start = stack.get(AtRf.CABLE_START);
-        if (start == null || start.at.dimension() != level.dimension() || start.equals(here) || !exists(level, start) || isPlugged(level, start)) {
+        if (thing == Thing.COMPUTER) {
+            final String missing = missing((ComputerBlockEntity) level.getBlockEntity(pos));
+            if (missing != null) return say(player, missing);
+        }
+        if (first == null || isPlugged(level, start, first)) {
+            forget(stack);
             stack.set(AtRf.CABLE_START, here);
             click(level, pos);
-            return say(player, "start." + (piece == Piece.CASE ? "computer." + kind.key() : "other"));
+            return say(player, "start." + (thing == Thing.COMPUTER ? "computer." + kind.key() : thing == Thing.HUB ? "hub" : "other"));
         }
-        if ((start.desk() == Piece.CASE) == (piece == Piece.CASE)) return say(player, "same." + (piece == Piece.CASE ? kind.key() : "computer"));
+        if (kind == Kind.NETWORK ? pos.equals(start.at.pos()) : (first == Thing.COMPUTER) == (thing == Thing.COMPUTER)) {
+            return say(player, "same." + (thing == Thing.COMPUTER ? kind.key() : "computer"));
+        }
         if (!start.at.pos().closerThan(pos, kind.length + 0.5)) return say(player, "too_far", kind.length);
+        final CableRoute pins = stack.get(AtRf.CABLE_ROUTE);
+        if (pins != null && pins.length(start.at.pos().getCenter(), pos.getCenter()) > kind.length * SPARE) return say(player, "too_long");
 
-        final End computer = piece == Piece.CASE ? here : start, other = piece == Piece.CASE ? start : here;
-        final ComputerBlockEntity desk = (ComputerBlockEntity) level.getBlockEntity(computer.at.pos());
-        if (desk.model() == MachineSpec.Model.NONE) return say(player, "no_board");
-        if (kind == Kind.DISPLAY && desk.video() == null) return say(player, "no_card");
-        final int port = desk.freePort(kind, other.desk());
-        if (port < 0) return say(player, "full." + (kind == Kind.SERIAL ? "serial" : desk instanceof LaptopBlockEntity ? "laptop" : kind == Kind.PERIPHERAL ? other.desk().property.getName() : kind.key()));
-        desk.plug(port, other.at.pos());
-        stack.remove(AtRf.CABLE_START);
+        // A computer holds its cables. Between two computers or two hubs it doesn't matter which one does.
+        final boolean fromHere = thing == Thing.COMPUTER || first != Thing.COMPUTER;
+        final End from = fromHere ? here : start, to = fromHere ? start : here;
+        final Thing other = fromHere ? first : thing;
+        final CableRoute route = pins == null ? null : fromHere ? pins.reversed() : pins;
+        final CabledBlockEntity holder = (CabledBlockEntity) level.getBlockEntity(from.at.pos());
+        final int port;
+        if (holder instanceof ComputerBlockEntity computer) {
+            port = computer.freePort(kind, to.desk());
+            if (port < 0) return say(player, "full." + (kind == Kind.SERIAL ? "serial" : computer instanceof LaptopBlockEntity ? "laptop" : kind == Kind.PERIPHERAL ? other.key() : kind.key()));
+        } else port = holder.freeNetwork();
+        if (kind == Kind.NETWORK) {
+            if (port < 0 || ((CabledBlockEntity) level.getBlockEntity(to.at.pos())).freeNetwork() < 0) return say(player, "full.hub");
+            if (holder.networkTo(to.at.pos()) >= 0) return say(player, "already");
+        }
+        holder.plug(port, to.at.pos(), route);
+        forget(stack);
         stack.consume(1, player);
         click(level, pos);
-        return port < DeskBlockEntity.DISPLAY ? say(player, "done.serial", port + 1) : say(player, "done");
+        return port < DeskBlockEntity.DISPLAY && kind == Kind.SERIAL ? say(player, "done.serial", port + 1) : say(player, "done");
     }
 
-    private static boolean exists(Level level, End end) {
-        if (!level.isLoaded(end.at.pos())) return false;
+    /** Why a cable has nowhere to go in this computer, or null. */
+    private String missing(ComputerBlockEntity computer) {
+        if (computer.model() == MachineSpec.Model.NONE) return "no_board";
+        return switch (kind) {
+            case DISPLAY -> computer.video() == null ? "no_card" : null;
+            case NETWORK -> computer.hasCard(Part.Role.NETWORK) ? null : "no_network_card";
+            case PHONE -> computer.hasCard(Part.Role.MODEM) ? null : "no_modem";
+            default -> null;
+        };
+    }
+
+    /** Lays the cable along a point of a wall or floor. Sneaking takes the last point away. */
+    private InteractionResult pin(Level level, Player player, ItemStack stack, End start, Thing first, UseOnContext context) {
+        if (first == null) return say(player, "nothing_here");
+        if (!byHand(player)) return say(player, "finds_way");
+        final CableRoute pins = stack.getOrDefault(AtRf.CABLE_ROUTE, new CableRoute(true, List.of()));
+        if (player.isSecondaryUseActive()) {
+            if (pins.pins().isEmpty()) return say(player, "no_pins");
+            stack.set(AtRf.CABLE_ROUTE, pins.withoutLast());
+            click(level, context.getClickedPos());
+            return say(player, "pin_gone", pins.pins().size() - 1);
+        }
+        if (pins.pins().size() >= CableRoute.MOST_PINS) return say(player, "too_long");
+        final Vec3 at = context.getClickLocation().add(Vec3.atLowerCornerOf(context.getClickedFace().getNormal()).scale(CableRoute.LIFT));
+        if (pins.length(start.at.pos().getCenter(), at) > kind.length * SPARE) return say(player, "too_long");
+        stack.set(AtRf.CABLE_ROUTE, pins.with(new CableRoute.Pin(at, Optional.of(context.getClickedFace()))));
+        click(level, context.getClickedPos());
+        return say(player, "pinned", pins.pins().size() + 1);
+    }
+
+    private static void forget(ItemStack stack) {
+        stack.remove(AtRf.CABLE_START);
+        stack.remove(AtRf.CABLE_ROUTE);
+    }
+
+    /** True when this end can't take another cable. Things with several sockets for it never count. */
+    private boolean isPlugged(Level level, End end, Thing thing) {
         final var entity = level.getBlockEntity(end.at.pos());
-        return end.desk() == null ? entity instanceof SerialPortBlockEntity : entity instanceof ComputerBlockEntity desk && desk.has(end.desk());
+        return switch (thing) {
+            case SERIAL_PORT -> ((SerialPortBlockEntity) entity).computer() != null;
+            case JACK -> ((JackBlockEntity) entity).computer() != null;
+            case MONITOR, KEYBOARD, MOUSE -> entity instanceof DeskBlockEntity desk && desk.host(end.desk()) != null;
+            case COMPUTER -> single() >= 0 && ((ComputerBlockEntity) entity).cable(single()) != null;
+            case HUB -> false;
+        };
     }
 
-    /** True when this end can't take another cable. Computers have several ports, so they never count. */
-    private static boolean isPlugged(Level level, End end) {
-        final var entity = level.getBlockEntity(end.at.pos());
-        if (entity instanceof SerialPortBlockEntity port) return port.computer() != null;
-        return end.desk() != null && end.desk() != Piece.CASE && entity instanceof DeskBlockEntity desk && desk.host(end.desk()) != null;
+    /** The socket for this cable when a computer has only one that looks the same for everything. */
+    private int single() {
+        return kind == Kind.NETWORK ? ComputerBlockEntity.NETWORK : kind == Kind.PHONE ? ComputerBlockEntity.PHONE : -1;
     }
 
-    private static void unplug(Level level, End end) {
-        if (level.getBlockEntity(end.at.pos()) instanceof DeskBlockEntity desk) desk.unplugPiece(end.desk());
+    private void unplug(Level level, End end, Thing thing) {
+        if (thing == Thing.JACK) JackBlock.pull(level, end.at.pos());
+        else if (thing == Thing.COMPUTER) ((ComputerBlockEntity) level.getBlockEntity(end.at.pos())).unplug(single());
+        else if (level.getBlockEntity(end.at.pos()) instanceof DeskBlockEntity desk) desk.unplugPiece(end.desk());
     }
 
     private static void click(Level level, BlockPos pos) {
@@ -134,7 +264,6 @@ public final class CableItem extends Item {
     }
 
     private static InteractionResult say(Player player, String key, Object... args) {
-        if (player == null || player.level().isClientSide) return InteractionResult.SUCCESS;
         player.displayClientMessage(Component.translatable("message.atrf.cable." + key, args), true);
         return InteractionResult.CONSUME;
     }
@@ -144,5 +273,6 @@ public final class CableItem extends Item {
         final End start = stack.get(AtRf.CABLE_START);
         lines.add((start == null ? Component.translatable("tooltip.atrf.cable." + kind.key())
                 : Component.translatable("tooltip.atrf.cable.held", start.at.pos().toShortString())).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.atrf.cable.route").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

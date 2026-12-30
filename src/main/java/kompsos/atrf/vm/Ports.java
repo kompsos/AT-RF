@@ -9,6 +9,11 @@ public final class Ports {
     /** What the battery of a laptop is doing, in words. */
     public volatile String battery = "none";
 
+    /** The network cable and the phone cable. */
+    public final Nic network = new Nic();
+    public final Modem modem = new Modem();
+    public volatile boolean networkCable;
+
     public static final int COUNT = 4;
 
     private final AtomicIntegerArray in = new AtomicIntegerArray(COUNT);

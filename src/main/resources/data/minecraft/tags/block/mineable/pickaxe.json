@@ -3,6 +3,8 @@
     "atrf:desk",
     "atrf:toshibamboo_425",
     "atrf:compick_prismario",
-    "atrf:serial_port"
+    "atrf:serial_port",
+    "atrf:cobble_hub",
+    "atrf:phone_jack"
   ]
 }

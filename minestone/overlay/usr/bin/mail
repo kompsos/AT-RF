@@ -1,0 +1,32 @@
+#!/bin/sh
+# Letters between computers. Each user has one mailbox.
+PORT=701
+BOX=/var/mail/root
+fail() { echo "mail: $*" >&2; exit 1; }
+case "$1" in
+"")
+	[ -s $BOX ] || { echo "No mail."; exit 0; }
+	awk '/^From /{n++; from=$2; $1=$2=""; when=$0} /^Subject: /{if (n != last) {printf "%3d  %-20s %s\n", n, from, substr($0, 10); last=n}}' $BOX
+	echo "Read one with: mail 1" ;;
+to)
+	case "$2" in *@*) host=${2#*@} ;; "") fail "use mail to NAME, such as: mail to library" ;; *) host=$2 ;; esac
+	grep -q "	$host\$" /etc/hosts || fail "there is no computer called $host (see: network)"
+	shift 2
+	subject="$*"
+	if [ -z "$subject" ]; then printf 'Subject: '; read -r subject; fi
+	[ -t 0 ] && echo "Write the letter. A line with only a dot sends it."
+	: > "/tmp/mail.$$"
+	while IFS= read -r line && [ "$line" != . ]; do printf '%s\n' "$line" >> "/tmp/mail.$$"; done
+	reply=$( (echo "$(hostname)"; echo "$subject"; cat "/tmp/mail.$$") | nc -w 20 "$host" $PORT)
+	rm -f "/tmp/mail.$$"
+	[ "$reply" = ok ] || fail "$host does not take mail. It has to run: files share"
+	echo "Sent to $host." ;;
+delete)
+	case "$2" in ""|*[!0-9]*) fail "say which letter, such as: mail delete 1" ;; esac
+	awk -v k="$2" '/^From /{n++} n != k' $BOX > "/tmp/mail.$$" && cat "/tmp/mail.$$" > $BOX; rm -f "/tmp/mail.$$"
+	echo "Deleted letter $2." ;;
+*[!0-9]*)
+	fail "use mail, mail 1, mail to NAME or mail delete 1" ;;
+*)
+	awk -v k="$1" '/^From /{n++} n == k {sub(/^>From /, "From "); print; seen=1} END {if (!seen) print "There is no letter " k "."}' $BOX ;;
+esac

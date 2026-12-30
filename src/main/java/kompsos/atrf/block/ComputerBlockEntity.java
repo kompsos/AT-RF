@@ -4,13 +4,16 @@ import kompsos.atrf.AtRf;
 import kompsos.atrf.net.MousePayload;
 import kompsos.atrf.net.PicturePayload;
 import kompsos.atrf.net.ScreenPayload;
+import kompsos.atrf.net.SoundPayload;
 import kompsos.atrf.vm.Gpu;
 import kompsos.atrf.vm.Machine;
 import kompsos.atrf.vm.MachineSpec;
+import kompsos.atrf.vm.Nic;
 import kompsos.atrf.vm.Part;
 import kompsos.atrf.vm.Ports;
 import kompsos.atrf.vm.Terminal;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -18,9 +21,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -33,9 +33,9 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -48,16 +48,15 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** Everything a block with a computer in it has: parts, cables, the running machine and its screen. */
-public abstract class ComputerBlockEntity extends BlockEntity {
+public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** Cable numbers after the four com ports. */
-    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, CABLES = DISPLAY + 3;
-    public static final int LID_TICKS = 10, PART_TICKS = 8, SCREW_TICKS = 14, SCREWS = 2;
+    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, CABLES = DISPLAY + 5;
+    public static final int LID_TICKS = 14, PART_TICKS = 12, SCREW_TICKS = 24, SCREWS = 2;
     /** Players further away than this don't get screen updates. */
     private static final double VIEW_DISTANCE = 48;
-    private static final int SCREEN_INTERVAL = 2, LONG_AGO = 1000;
-
-    /** What each cable of this computer goes to. */
-    final BlockPos[] cables = new BlockPos[CABLES];
+    private static final int SCREEN_INTERVAL = 2, NETWORK_INTERVAL = 10;
+    /** Players further away than this don't hear the sound card. */
+    private static final double HEARING_DISTANCE = 24;
 
     NonNullList<ItemStack> parts;
     final boolean[] screwOut = new boolean[SCREWS];
@@ -72,21 +71,24 @@ public abstract class ComputerBlockEntity extends BlockEntity {
     long lastDiskAccesses, lidMoved = -LONG_AGO;
     private boolean diskBusy;
 
+    /** The player who did something here last, whose hands are drawn doing it. */
+    public int worker = -1;
+
     // Client
     public final ScreenState screen = new ScreenState();
     /** Ticks the picture of the monitor or laptop here has been on, or off when {@link #lit} is false. For animations. */
     public int tubeTicks = LONG_AGO;
     public boolean lit;
     public int buttonTicks = LONG_AGO, lidTicks = LONG_AGO;
-    /** Ticks since each cable was plugged in, each part was moved and each screw was turned. */
-    public final int[] plugTicks = longAgo(CABLES), screwTicks = longAgo(SCREWS);
+    /** Ticks since each part was moved and each screw was turned. */
+    public final int[] screwTicks = longAgo(SCREWS);
     public final int[] partTicks;
     /** Parts that are on their way out. */
     public final ItemStack[] leaving;
     private boolean loaded;
 
     ComputerBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
-        super(type, pos, state);
+        super(type, pos, state, CABLES);
         lit = state.getValue(DeskBlock.LIT);
         partTicks = longAgo(allSlots().size());
         leaving = new ItemStack[allSlots().size()];
@@ -144,10 +146,29 @@ public abstract class ComputerBlockEntity extends BlockEntity {
     /** Where a cable leaves the back, in model units. */
     public abstract Vec3 socket(int cable);
 
-    /** Front and back of the computer in model units, for cables that go around it. */
-    public abstract double front();
+    /** Whether a card for this is fitted or built in. */
+    public final boolean hasCard(Part.Role role) {
+        return cardSlot(role) != null || model().cards().stream().anyMatch(card -> card.role == role);
+    }
 
-    public abstract double back();
+    /** The slot with the card for something, or null. */
+    public final Slot cardSlot(Part.Role role) {
+        for (Slot slot : slots()) if (slot.kind == Part.Kind.CARD && PartItem.of(part(slot)) instanceof Part part && part.role == role) return slot;
+        return null;
+    }
+
+    /** The cable that is plugged into a card, or -1. */
+    final int cableOf(Slot slot) {
+        final Part part = PartItem.of(part(slot));
+        if (part == null || slot.kind != Part.Kind.CARD || cardSlot(part.role) != slot) return -1;
+        final int cable = switch (part.role) {
+            case VIDEO -> DISPLAY;
+            case NETWORK -> NETWORK;
+            case MODEM -> PHONE;
+            default -> -1;
+        };
+        return cable < 0 || cables[cable] == null ? -1 : cable;
+    }
 
     /** Counts the ticks of movements that only one kind of computer has. */
     void animate() {}
@@ -242,6 +263,13 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         return screwOut[0] && screwOut[1];
     }
 
+    /** Tells the players around whose hands are at work. */
+    void by(Player player) {
+        if (worker == player.getId()) return;
+        worker = player.getId();
+        changed();
+    }
+
     public void turnScrew(int screw) {
         screwOut[screw] = !screwOut[screw];
         changed();
@@ -298,6 +326,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
     private boolean assemble(Level level) {
         Part cpu = model().cpu(), video = model().video(), power = null;
         final List<Part> ram = new ArrayList<>();
+        final List<Part> cards = new ArrayList<>(model().cards());
         final List<MachineSpec.Disk> disks = new ArrayList<>();
         boolean ready = true;
         for (Slot slot : slots()) {
@@ -307,7 +336,10 @@ public abstract class ComputerBlockEntity extends BlockEntity {
             switch (slot.kind) {
                 case CPU -> cpu = part;
                 case RAM -> ram.add(part);
-                case CARD -> video = video == null ? part : video;
+                case CARD -> {
+                    if (part.role != Part.Role.VIDEO) cards.add(part);
+                    else if (video == null) video = part;
+                }
                 case DISK -> {
                     final UUID disk = Computers.claim(stack.get(AtRf.DISK), this);
                     if (!disk.equals(stack.set(AtRf.DISK, disk))) setChanged();
@@ -319,7 +351,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
             }
         }
         if (!ready) return false;
-        final MachineSpec spec = new MachineSpec(model(), chassis(), power, cpu, ram, disks, video);
+        final MachineSpec spec = new MachineSpec(model(), chassis(), power, cpu, ram, disks, video, cards);
         if (machine == null) machine = new Machine(spec, ports);
         else machine.fit(spec);
         loadDisc();
@@ -331,7 +363,8 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     /** Runs the computer for one tick. Returns false while it isn't ready. */
     boolean run(BlockState state) {
-        checkCables(level);
+        checkCables();
+        if (level.getGameTime() % NETWORK_INTERVAL == 0) joinNetwork();
         if (refit && (machine == null || !machine.isOn())) {
             final boolean restart = machine == null && (startWhenReady || state.getValue(DeskBlock.ON)); // It was on when the world closed.
             if (!assemble(level)) return false;
@@ -341,6 +374,8 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         if (machine == null) return false;
         machine.tick();
         updatePorts(level);
+        ports.modem.tick(JackBlockEntity::modem);
+        sendSound();
         if (machine.terminal().takeBells() > 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35F, 1.4F);
         if (level.getGameTime() % SCREEN_INTERVAL == 0) sendScreen(level, worldPosition);
         return true;
@@ -348,6 +383,28 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     boolean isOn() {
         return machine != null ? machine.isOn() : getBlockState().getValue(DeskBlock.ON);
+    }
+
+    /** Finds out which computers are on the same wires. */
+    private void joinNetwork() {
+        ports.networkCable = cables[NETWORK] != null;
+        ports.network.join(cables[NETWORK] == null ? List.of() : network());
+        final int here = worldPosition.hashCode() * 0x9E3779B1 ^ level.dimension().location().hashCode();
+        final String place = (here >>> 16 & 0xFF) % 254 + 1 + "." + ((here >>> 24) % 254 + 1);
+        ports.network.address = "10.0." + place;
+        ports.modem.address = "10.1." + place;
+        ports.modem.number = cables[PHONE] != null && level.isLoaded(cables[PHONE]) && level.getBlockEntity(cables[PHONE]) instanceof JackBlockEntity jack ? jack.number() : null;
+    }
+
+    @Override
+    Nic nic() {
+        return ports.network;
+    }
+
+    private void sendSound() {
+        final byte[] sound = machine.sound();
+        if (sound == null) return;
+        PacketDistributor.sendToPlayersNear((ServerLevel) level, null, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, HEARING_DISTANCE, new SoundPayload(worldPosition, sound));
     }
 
     private void sendScreen(Level level, BlockPos pos) {
@@ -428,14 +485,42 @@ public abstract class ComputerBlockEntity extends BlockEntity {
 
     // ---------------------------------------------------------------- cables
 
-    /** What a cable of this computer goes to, or null. */
-    public BlockPos cable(int cable) {
-        return cables[cable];
+    @Override
+    public CableItem.Kind kindOf(int cable) {
+        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : CableItem.Kind.PERIPHERAL;
     }
 
-    /** The piece on the other end of a cable, or null for a serial port. */
+    @Override
+    public CableRoute.Plug plug(int cable) {
+        final Direction facing = getBlockState().getValue(DeskBlock.FACING);
+        final Vec3 socket = socket(cable);
+        return new CableRoute.Plug(DeskBlock.toWorld(facing, socket.x, socket.y, socket.z).add(Vec3.atLowerCornerOf(worldPosition)), Vec3.atLowerCornerOf(facing.getOpposite().getNormal()));
+    }
+
+    @Override
+    CableRoute.Plug otherEnd(int cable, BlockPos at) {
+        final BlockState other = level.getBlockState(at);
+        final Vec3 corner = Vec3.atLowerCornerOf(at);
+        final Piece piece = pieceOn(cable);
+        if (piece == null) {
+            final boolean jack = other.getBlock() instanceof JackBlock;
+            if (!jack && !(other.getBlock() instanceof SerialPortBlock)) return null;
+            final Vec3 way = Vec3.atLowerCornerOf(other.getValue(SerialPortBlock.FACING).getNormal());
+            return new CableRoute.Plug(corner.add(0.5, 0.5, 0.5).add(way.scale((jack ? -6.5 : -5) / 16)), way);
+        }
+        if (!(other.getBlock() instanceof DeskBlock) || !piece.in(other)) return null;
+        final Direction facing = other.getValue(DeskBlock.FACING);
+        final AABB box = piece.box(other);
+        if (piece != Piece.MONITOR) return new CableRoute.Plug(corner.add(DeskBlock.toWorld(facing, box.getCenter().x, 0.5, box.maxZ)), Vec3.atLowerCornerOf(facing.getOpposite().getNormal()));
+        final int turn = level.getBlockEntity(at) instanceof DeskBlockEntity desk ? desk.turn() : 0;
+        final Vec3 plug = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ)), behind = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ + 16));
+        final Vec3 socket = DeskBlock.toWorld(facing, plug.x, plug.y, plug.z);
+        return new CableRoute.Plug(corner.add(socket), DeskBlock.toWorld(facing, behind.x, behind.y, behind.z).subtract(socket));
+    }
+
+    /** The piece on the other end of a cable, or null when that isn't one. */
     public static Piece pieceOn(int cable) {
-        return cable < Ports.COUNT ? null : Piece.values()[Piece.MONITOR.ordinal() + cable - DISPLAY];
+        return cable < DISPLAY || cable > MOUSE ? null : Piece.values()[Piece.MONITOR.ordinal() + cable - DISPLAY];
     }
 
     /** The first free port for a cable, or -1. */
@@ -445,21 +530,30 @@ public abstract class ComputerBlockEntity extends BlockEntity {
             for (int i = 0; i < model().serialPorts(); i++) if (cables[i] == null) return i;
             return -1;
         }
+        if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE) {
+            final int port = kind == CableItem.Kind.PHONE ? PHONE : NETWORK;
+            return cables[port] == null ? port : -1;
+        }
         if (model().portable() && kind == CableItem.Kind.PERIPHERAL && (cables[KEYBOARD] != null || cables[MOUSE] != null)) return -1; // They share one port.
         final int port = DISPLAY + other.ordinal() - Piece.MONITOR.ordinal();
         return cables[port] == null ? port : -1;
     }
 
-    /** Plugs a cable into this computer. */
-    public void plug(int cable, BlockPos other) {
-        cables[cable] = other.immutable();
+    @Override
+    int freeNetwork() {
+        return hasCard(Part.Role.NETWORK) ? super.freeNetwork() : -1;
+    }
+
+    @Override
+    void attach(int cable, BlockPos other) {
+        super.attach(cable, other);
         final Piece piece = pieceOn(cable);
         if (level.getBlockEntity(other) instanceof SerialPortBlockEntity port) port.setComputer(worldPosition);
+        else if (level.getBlockEntity(other) instanceof JackBlockEntity jack) jack.setComputer(worldPosition);
         else if (piece != null && level.getBlockEntity(other) instanceof DeskBlockEntity desk) {
             desk.hosts[piece.ordinal()] = worldPosition;
             desk.changed();
         }
-        changed();
     }
 
     /** Pulls out the cable of a serial port. Returns the index of the com port it was in, or -1. */
@@ -472,49 +566,40 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         return -1;
     }
 
+    @Override
     void unplug(int cable) {
-        final BlockPos at = cables[cable];
-        if (at == null) return;
-        cables[cable] = null;
-        final Piece piece = pieceOn(cable);
+        super.unplug(cable);
         if (cable < Ports.COUNT) {
             ports.setDevice(cable, null);
             ports.setIn(cable, 0);
             ports.setOut(cable, 0);
-        }
-        if (level.isLoaded(at)) {
-            if (level.getBlockEntity(at) instanceof SerialPortBlockEntity port) {
-                port.setComputer(null);
-                SerialPortBlock.drive(level, at, level.getBlockState(at), 0);
-            } else if (piece != null && level.getBlockEntity(at) instanceof DeskBlockEntity desk) {
-                desk.hosts[piece.ordinal()] = null;
-                desk.changed();
-            }
-        }
-        final var item = cable < Ports.COUNT ? AtRf.SERIAL_CABLE : cable == DISPLAY ? AtRf.DISPLAY_CABLE : AtRf.PERIPHERAL_CABLE;
-        Block.popResource(level, worldPosition, new ItemStack(item.get()));
-        changed();
+        } else if (cable == PHONE) {
+            ports.modem.number = null;
+            ports.modem.unplug();
+        } else if (cable == NETWORK) joinNetwork();
     }
 
-    void unplugComputer() {
-        for (int i = 0; i < CABLES; i++) unplug(i);
-    }
-
-    /** Drops cables whose other end is gone. */
-    private void checkCables(Level level) {
-        for (int i = 0; i < CABLES; i++) {
-            final BlockPos at = cables[i];
-            if (at == null || !level.isLoaded(at)) continue;
-            final Piece piece = pieceOn(i);
-            final boolean there = piece == null ? level.getBlockEntity(at) instanceof SerialPortBlockEntity
-                    : level.getBlockEntity(at) instanceof DeskBlockEntity desk && worldPosition.equals(desk.host(piece)) && desk.has(piece);
-            if (!there) unplug(i);
+    @Override
+    void detach(int cable, BlockPos at) {
+        super.detach(cable, at);
+        final Piece piece = pieceOn(cable);
+        if (level.getBlockEntity(at) instanceof SerialPortBlockEntity port) {
+            port.setComputer(null);
+            SerialPortBlock.drive(level, at, level.getBlockState(at), 0);
+        } else if (level.getBlockEntity(at) instanceof JackBlockEntity jack) jack.setComputer(null);
+        else if (piece != null && level.getBlockEntity(at) instanceof DeskBlockEntity desk) {
+            desk.hosts[piece.ordinal()] = null;
+            desk.changed();
         }
     }
 
-    void changed() {
-        setChanged();
-        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    @Override
+    boolean connected(int cable, BlockPos at) {
+        final Piece piece = pieceOn(cable);
+        if (cable == NETWORK) return super.connected(cable, at);
+        if (cable == PHONE) return level.getBlockEntity(at) instanceof JackBlockEntity jack && worldPosition.equals(jack.computer());
+        return piece == null ? level.getBlockEntity(at) instanceof SerialPortBlockEntity
+                : level.getBlockEntity(at) instanceof DeskBlockEntity desk && worldPosition.equals(desk.host(piece)) && desk.has(piece);
     }
 
     CompletableFuture<Void> shutDown() {
@@ -540,11 +625,12 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         desk.notice(state);
         desk.buttonTicks++;
         desk.lidTicks++;
-        for (int[] ticks : new int[][]{desk.plugTicks, desk.partTicks, desk.screwTicks}) for (int i = 0; i < ticks.length; i++) ticks[i]++;
+        for (int[] ticks : new int[][]{desk.partTicks, desk.screwTicks}) for (int i = 0; i < ticks.length; i++) ticks[i]++;
+        desk.moveCables();
         desk.animate();
         final Vec3 at = pos.getCenter();
         for (int i = 0; i < SCREWS; i++) {
-            if (desk.screwTicks[i] < SCREW_TICKS - 2 && desk.screwTicks[i] % 3 == 2) click(level, at, SoundEvents.CHAIN_STEP, 0.5F, 1.9F);
+            if (desk.screwTicks[i] > 3 && desk.screwTicks[i] < SCREW_TICKS - 4 && desk.screwTicks[i] % 4 == 1) click(level, at, SoundEvents.CHAIN_STEP, 0.5F, 1.9F);
         }
         for (int i = 0; i < desk.partTicks.length; i++) {
             final boolean in = desk.leaving[i].isEmpty();
@@ -588,7 +674,6 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         tag.putByte("format", FORMAT);
         tag.putBoolean("lid", lidOpen);
         for (int i = 0; i < SCREWS; i++) tag.putBoolean("screw" + i, screwOut[i]);
-        for (int i = 0; i < CABLES; i++) if (cables[i] != null) tag.putLong("com" + (i + 1), cables[i].asLong());
     }
 
     @Override
@@ -597,11 +682,6 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         final NonNullList<ItemStack> oldParts = parts;
         final boolean oldLid = lidOpen;
         final boolean[] oldScrews = screwOut.clone();
-        for (int i = 0; i < CABLES; i++) {
-            final BlockPos at = position(tag, "com" + (i + 1));
-            if (loaded && at != null && cables[i] == null) plugTicks[i] = 0;
-            cables[i] = at;
-        }
         if (tag.contains("parts")) {
             parts = NonNullList.withSize(allSlots().size(), ItemStack.EMPTY);
             for (Tag entry : tag.getList("parts", Tag.TAG_COMPOUND)) {
@@ -610,6 +690,7 @@ public abstract class ComputerBlockEntity extends BlockEntity {
             }
         }
         if (tag.getByte("format") < FORMAT) upgrade();
+        if (tag.contains("worker")) worker = tag.getInt("worker");
         lidOpen = tag.getBoolean("lid");
         for (int i = 0; i < SCREWS; i++) screwOut[i] = tag.getBoolean("screw" + i);
         final Part video = video();
@@ -618,18 +699,11 @@ public abstract class ComputerBlockEntity extends BlockEntity {
         loaded = true;
     }
 
-    static BlockPos position(CompoundTag tag, String key) {
-        return tag.contains(key) ? BlockPos.of(tag.getLong(key)) : null;
-    }
-
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveCustomOnly(registries);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getUpdatePacket() {
-        return ClientboundBlockEntityDataPacket.create(this);
+        final CompoundTag tag = super.getUpdateTag(registries);
+        tag.putInt("worker", worker);
+        return tag;
     }
 
     @Override

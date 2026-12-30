@@ -1,10 +1,15 @@
 package kompsos.atrf;
 
 import kompsos.atrf.block.CableItem;
+import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.Computers;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.HubBlock;
+import kompsos.atrf.block.HubBlockEntity;
+import kompsos.atrf.block.JackBlock;
+import kompsos.atrf.block.JackBlockEntity;
 import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.block.LaptopItem;
@@ -43,6 +48,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -64,6 +70,11 @@ public final class AtRf {
     public static final DeferredBlock<SerialPortBlock> SERIAL_PORT = BLOCKS.registerBlock("serial_port", SerialPortBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.5F).sound(SoundType.METAL).noOcclusion()
                     .noCollission().pushReaction(PushReaction.DESTROY));
+
+    public static final DeferredBlock<HubBlock> HUB = BLOCKS.registerBlock("cobble_hub", HubBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.8F).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
+    public static final DeferredBlock<JackBlock> JACK = BLOCKS.registerBlock("phone_jack", JackBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.SNOW).strength(0.5F).sound(SoundType.METAL).noOcclusion().noCollission().pushReaction(PushReaction.DESTROY));
 
     public static final Map<LaptopKind, DeferredBlock<LaptopBlock>> LAPTOPS = new EnumMap<>(LaptopKind.class);
     public static final Map<LaptopKind, DeferredItem<LaptopItem>> LAPTOP_ITEMS = new EnumMap<>(LaptopKind.class);
@@ -93,7 +104,13 @@ public final class AtRf {
     public static final DeferredItem<CableItem> SERIAL_CABLE = cable("serial_cable", CableItem.Kind.SERIAL);
     public static final DeferredItem<CableItem> DISPLAY_CABLE = cable("display_cable", CableItem.Kind.DISPLAY);
     public static final DeferredItem<CableItem> PERIPHERAL_CABLE = cable("peripheral_cable", CableItem.Kind.PERIPHERAL);
+    public static final DeferredItem<CableItem> NETWORK_CABLE = cable("network_cable", CableItem.Kind.NETWORK);
+    public static final DeferredItem<CableItem> PHONE_CABLE = cable("phone_cable", CableItem.Kind.PHONE);
+    public static final DeferredItem<BlockItem> HUB_ITEM = ITEMS.registerSimpleBlockItem(HUB);
+    public static final DeferredItem<BlockItem> JACK_ITEM = ITEMS.registerSimpleBlockItem(JACK);
     public static final DeferredItem<Item> SCREWDRIVER = ITEMS.registerSimpleItem("screwdriver", new Item.Properties().stacksTo(1));
+    /** Only stands in the creative tab, see {@link BrandShelf}. */
+    public static final DeferredItem<Item> BRAND_BANNER = ITEMS.registerSimpleItem("brand_banner", BrandShelf.properties());
     public static final Map<Part, DeferredItem<PartItem>> PARTS = new EnumMap<>(Part.class);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DeskBlockEntity>> DESK_ENTITY = BLOCK_ENTITIES.register(
@@ -102,6 +119,11 @@ public final class AtRf {
             "laptop", () -> BlockEntityType.Builder.of(LaptopBlockEntity::new, LAPTOPS.values().stream().map(DeferredBlock::get).toArray(LaptopBlock[]::new)).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SerialPortBlockEntity>> SERIAL_PORT_ENTITY = BLOCK_ENTITIES.register(
             "serial_port", () -> BlockEntityType.Builder.of(SerialPortBlockEntity::new, SERIAL_PORT.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HubBlockEntity>> HUB_ENTITY = BLOCK_ENTITIES.register(
+            "cobble_hub", () -> BlockEntityType.Builder.of(HubBlockEntity::new, HUB.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<JackBlockEntity>> JACK_ENTITY = BLOCK_ENTITIES.register(
+            "phone_jack", () -> BlockEntityType.Builder.of(JackBlockEntity::new, JACK.get()).build(null));
 
     /** Which disk image belongs to a disk. Blank disks get one when they are first used. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> DISK = COMPONENTS.registerComponentType(
@@ -115,9 +137,15 @@ public final class AtRf {
     /** How many ticks a battery still lasts. Missing on a new one, which is full. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CHARGE = COMPONENTS.registerComponentType(
             "charge", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+    /** The place of a placeholder in the creative tab. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SHELF = COMPONENTS.registerComponentType(
+            "shelf", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
     /** Where the first end of a cable is plugged in. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<CableItem.End>> CABLE_START = COMPONENTS.registerComponentType(
             "cable_end", b -> b.persistent(CableItem.End.CODEC).networkSynchronized(CableItem.End.STREAM_CODEC));
+    /** The points a player has pinned a cable to so far. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CableRoute>> CABLE_ROUTE = COMPONENTS.registerComponentType(
+            "cable_route", b -> b.persistent(CableRoute.CODEC).networkSynchronized(CableRoute.STREAM_CODEC));
 
     static {
         for (Part part : Part.values()) if (part.fit != Part.Fit.SOLDERED) PARTS.put(part, ITEMS.registerItem(part.id(), p -> new PartItem(part, p), new Item.Properties().stacksTo(part.kind == Part.Kind.RAM ? 16 : 1)));
@@ -126,14 +154,16 @@ public final class AtRf {
                 .title(Component.translatable("itemGroup.atrf"))
                 .icon(() -> COMPUTER_ITEM.get().getDefaultInstance())
                 .displayItems((parameters, output) -> {
-                    CASES.values().forEach(output::accept);
-                    LAPTOP_ITEMS.values().forEach(output::accept);
+                    final List<ItemStack> all = new ArrayList<>();
+                    CASES.values().forEach(item -> all.add(item.toStack()));
+                    LAPTOP_ITEMS.values().forEach(item -> all.add(item.toStack()));
                     for (var item : List.of(MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
-                            SERIAL_PORT_ITEM, SERIAL_CABLE, SCREWDRIVER)) output.accept(item);
-                    PARTS.values().forEach(output::accept);
+                            SERIAL_PORT_ITEM, SERIAL_CABLE, HUB_ITEM, NETWORK_CABLE, JACK_ITEM, PHONE_CABLE, SCREWDRIVER)) all.add(new ItemStack(item.get()));
+                    PARTS.values().forEach(item -> all.add(item.toStack()));
                     final ItemStack system = stack(Part.SEAGRAVEL_ROCK_40);
                     system.set(WITH_SYSTEM, Unit.INSTANCE);
-                    output.accept(system);
+                    all.add(system);
+                    BrandShelf.fill(output, all);
                 }).build());
     }
 

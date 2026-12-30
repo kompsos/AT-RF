@@ -18,6 +18,13 @@ lamp on | off | toggle | 0 to 15      set a signal
 lever                                 read a signal, 0 to 15
 lever wait                            wait until the signal changes
 
+network                      show the other computers on the network
+dial 555-1234                call another computer with the modem
+files share                  share the folder /srv/files
+files library                see what the computer library shares
+mail to library              write a letter to it, mail shows yours
+
+play lantern                 play a song, for a sound card
 caves                        a small world of blocks, for a 3D card
 To draw with a program of your own: /usr/lib/tcc/include/minestone.h
 Also here: nano, vi, lua, micropython, tcc, top, less, awk

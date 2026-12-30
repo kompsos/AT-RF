@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "ILI",
+    "CMC",
+    "TTT"
+  ],
+  "key": {
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "L": {
+      "tag": "c:gems/lapis"
+    },
+    "M": {
+      "item": "minecraft:comparator"
+    },
+    "T": {
+      "item": "minecraft:stone"
+    }
+  },
+  "result": {
+    "id": "atrf:cobble_hub",
+    "count": 1
+  }
+}

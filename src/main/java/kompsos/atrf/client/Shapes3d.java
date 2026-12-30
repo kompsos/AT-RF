@@ -30,7 +30,7 @@ final class Shapes3d {
         quad(pose, out, p[0], p[1], p[5], p[4], rgb, light);
     }
 
-    /** One straight piece of cable. */
+    /** A straight square bar. */
     static void segment(PoseStack.Pose pose, VertexConsumer out, Vec3 a, Vec3 b, double radius, int rgb, int light) {
         final Vec3 along = b.subtract(a).normalize();
         final Vec3 side = (Math.abs(along.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).cross(along).normalize().scale(radius);
@@ -40,6 +40,13 @@ final class Shapes3d {
             p[i] = ((i & 4) == 0 ? a : b).add(side.scale((i & 1) == 0 ? -1 : 1)).add(up.scale((i & 2) == 0 ? -1 : 1)).toVector3f();
         }
         box(pose, out, p, rgb, light);
+    }
+
+    /** One corner of a round shape, lit as if the surface were smooth there. */
+    static void vertex(PoseStack.Pose pose, VertexConsumer out, Vec3 middle, Vec3 outwards, int rgb, int light) {
+        final Vec3 n = outwards.normalize();
+        out.addVertex(pose, (float) (middle.x + outwards.x), (float) (middle.y + outwards.y), (float) (middle.z + outwards.z)).setColor(0xFF000000 | rgb).setUv(0.5F, 0.5F)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, (float) n.x, (float) n.y, (float) n.z);
     }
 
     private static void quad(PoseStack.Pose pose, VertexConsumer out, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int rgb, int light) {

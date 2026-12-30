@@ -1,0 +1,3 @@
+about="Share files and send mail"
+files="/usr/bin/files /usr/bin/mail /usr/lib/atrf/share-files /usr/lib/atrf/share-mail /etc/init.d/sharing /etc/sharing.conf"
+service=sharing

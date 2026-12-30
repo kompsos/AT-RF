@@ -1,0 +1,31 @@
+#!/bin/sh
+# Calls another computer with the modem.
+M=/mnt/atrf/modem
+[ -n "$(cat $M/address)" ] || { echo "dial: this computer has no modem" >&2; exit 1; }
+number=$(cat $M/number)
+case "$1" in
+"")
+	echo "line    ${number:-not plugged in}"
+	echo "modem   $(cat $M/line)"
+	echo "Call another computer with: dial 555-1234" ;;
+off)
+	echo hangup > $M/line; echo "Hung up." ;;
+*[!0-9-]*)
+	echo "dial: use dial NUMBER, or dial off to hang up" >&2; exit 1 ;;
+*)
+	[ -n "$number" ] || { echo "dial: the modem is not plugged into a phone line" >&2; exit 1; }
+	echo "$1" > $M/line
+	printf 'Calling %s ' "$1"
+	i=0
+	while [ $i -lt 40 ]; do
+		sleep 0.5 2>/dev/null || sleep 1
+		state=$(cat $M/line)
+		case "$state" in
+		calling*|ready|"the call ended") printf . ;;
+		connected*) echo; echo "Connected. See who is there with: network"; exit 0 ;;
+		*) echo; echo "dial: $state" >&2; exit 1 ;;
+		esac
+		i=$((i + 1))
+	done
+	echo; echo "dial: no answer" >&2; exit 1 ;;
+esac

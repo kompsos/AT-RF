@@ -1,0 +1,48 @@
+#!/bin/sh
+# Takes files from other computers and gives files to them. What a computer shares is in its folder /srv/files.
+PORT=700
+fail() { echo "files: $*" >&2; exit 1; }
+usage() {
+	cat <<'T'
+files share                  let other computers use the folder /srv/files here
+files share off              stop that
+files HOST                   list what another computer shares
+files HOST get NAME [TO]     copy a file from it
+files HOST put FILE          copy a file to it
+T
+	exit 1
+}
+ask() { nc -w 20 "$host" $PORT; }
+# The first line of an answer is "ok" or says what is wrong.
+answer() { read -r word || fail "$host does not answer. It has to run: files share"; [ "$word" = ok ] || fail "$host says: $word"; cat; }
+
+[ -n "$1" ] || usage
+if [ "$1" = share ]; then
+	[ "$2" = off ] && exec service off sharing
+	service on sharing > /dev/null || exit 1
+	echo "Other computers can use /srv/files now. They see it with: files $(hostname)"
+	exit 0
+fi
+host=$1
+grep -q "	$host\$" /etc/hosts || case "$host" in *.*.*.*) ;; *) fail "there is no computer called $host (see: network)" ;; esac
+case "$2" in
+""|list)
+	echo LIST | ask | answer ;;
+get)
+	[ -n "$3" ] || usage
+	to=${4:-${3##*/}}
+	[ -d "$to" ] && to=$to/${3##*/}
+	echo "GET $3" | ask > "/tmp/get.$$"
+	head -n 1 "/tmp/get.$$" | grep -q '^ok$' || { why=$(head -n 1 "/tmp/get.$$"); rm -f "/tmp/get.$$"; fail "${why:-$host does not answer. It has to run: files share}"; }
+	size=$(sed -n '2{p;q}' "/tmp/get.$$")
+	tail -n +3 "/tmp/get.$$" > "$to.part"; rm -f "/tmp/get.$$"
+	[ "$(wc -c < "$to.part")" = "$size" ] || { rm -f "$to.part"; fail "the connection broke"; }
+	mv "$to.part" "$to"
+	echo "Copied $3 from $host to $to." ;;
+put)
+	[ -f "$3" ] || fail "there is no file called ${3:-that}"
+	(printf 'PUT %s\n%s\n' "${3##*/}" "$(wc -c < "$3")"; cat "$3") | ask | answer
+	echo "Copied $3 to $host." ;;
+*)
+	usage ;;
+esac

@@ -1,0 +1,10 @@
+// Mineshaft Hop, made for Minestone.
+tempo 168
+0 square 34  D5 F5 D5 A4 | C5 D5:2 - | D5 F5 G5 A5 | F5 D5:2 -
+0 square 34  A5 G5 F5 D5 | F5 G5:2 - | F5 D5 C5 A4 | D5:3 -
+1 pulse 24   - A4 - A4 | - G4 - G4 | - A4 - A4 | - F4 - F4
+1 pulse 24   - A4 - A4 | - G4 - G4 | - F4 - E4 | - D4 F4 A4
+2 bass 60    D3 - D3 - | C3 - C3 - | D3 - D3 - | A2 - A2 -
+2 bass 60    F3 - F3 - | C3 - C3 - | A2 - A2 - | D3 - D2 -
+3 noise 14   C5:0.2 -:0.8 C7:0.2 -:0.8 C5:0.2 -:0.8 C7:0.2 -:0.8 | C5:0.2 -:0.8 C7:0.2 -:0.8 C5:0.2 -:0.8 C7:0.2 -:0.8
+3 noise 14   C5:0.2 -:0.8 C7:0.2 -:0.8 C5:0.2 -:0.8 C7:0.2 -:0.8 | C5:0.2 -:0.8 C7:0.2 -:0.8 C5:0.2 -:0.8 C7:0.2 -:0.8

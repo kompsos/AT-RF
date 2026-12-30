@@ -12,16 +12,20 @@ import java.util.function.Consumer;
 public final class Net {
     private static final double EXTRA_REACH = 8;
 
+    /** Set on the client, because a server has no speakers. */
+    public static Consumer<SoundPayload> onSound = p -> {};
+
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("4");
+        final PayloadRegistrar registrar = event.registrar("5");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
             if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
         });
         registrar.playToClient(PicturePayload.TYPE, PicturePayload.CODEC, (p, context) -> {
             if (context.player().level().getBlockEntity(p.pos()) instanceof ComputerBlockEntity desk) desk.screen.apply(p);
         });
+        registrar.playToClient(SoundPayload.TYPE, SoundPayload.CODEC, (p, context) -> onSound.accept(p));
         registrar.playToServer(MousePayload.TYPE, MousePayload.CODEC, (p, context) -> withComputer(context, p.pos(), d -> d.moveMouse(p)));
         registrar.playToServer(KeysPayload.TYPE, KeysPayload.CODEC, (p, context) -> withComputer(context, p.pos(), d -> d.typeOnKeyboard(p.keys())));
         registrar.playToServer(PowerPayload.TYPE, PowerPayload.CODEC, (p, context) -> withComputer(context, p.pos(), ComputerBlockEntity::pressPower));

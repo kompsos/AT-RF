@@ -13,6 +13,7 @@ name)
 	case "$2" in ""|-*|*-|*[!a-z0-9-]*) fail "use small letters, numbers and -, such as: system name library" ;; esac
 	[ ${#2} -le 20 ] || fail "that name is too long"
 	echo "$2" > /etc/hostname; hostname "$2"
+	echo "$2" > /mnt/atrf/net/name
 	echo "This computer is now called $2." ;;
 type)
 	case "$2" in

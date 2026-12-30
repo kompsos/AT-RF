@@ -7,11 +7,13 @@ import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.dev.TestWorldClient;
+import kompsos.atrf.net.Net;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -37,10 +39,13 @@ public final class AtRfClient {
 
     public AtRfClient(IEventBus bus) {
         DeskBlock.onUse = AtRfClient::use;
+        Net.onSound = ComputerSound::play;
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(AtRf.DESK_ENTITY.get(), DeskRenderer::new));
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(AtRf.LAPTOP_ENTITY.get(), LaptopRenderer::new));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerBlockEntityRenderer(AtRf.HUB_ENTITY.get(), HubRenderer::new));
         bus.addListener((ModelEvent.RegisterAdditional event) ->
                 Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
 
@@ -68,6 +73,10 @@ public final class AtRfClient {
         NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event) -> {
             if (GAME.screen instanceof DeskScreen && !event.getName().equals(VanillaGuiLayers.CHAT)) event.setCanceled(true);
         });
+        Hands.register(NeoForge.EVENT_BUS);
+        BrandBanners.register(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(CableShape::onRender);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ComputerSound.forget());
         NeoForge.EVENT_BUS.addListener(CaseHints::onHighlight);
         NeoForge.EVENT_BUS.addListener(CaseHints::onGui);
         if (TestBench.ENABLED) TestWorldClient.start();

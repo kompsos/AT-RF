@@ -1,0 +1,56 @@
+package kompsos.atrf;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+
+import java.util.List;
+import java.util.Locale;
+
+/** The makers in the order of the creative tab, each with its colors. The logos are in textures/gui/brands.png, one below the other. */
+public enum Brand {
+    DELLSLATE("Dellslate", "Computers that just work", 0x2F5C9E, 0xFFFFFF, "dellslate"),
+    BLOCKWAY("Blockway 2000", "The friendly computer company", 0xF2F0EA, 0x1E1E22, "blockway"),
+    TOSHIBAMBOO("Toshibamboo", "Computers that travel", 0xC42B28, 0xFFFFFF, "toshibamboo"),
+    COMPICK("Compick", "Dig deeper", 0x1D8A80, 0xFFFFFF, "compick"),
+    PICKAXE("Hewlett-Pickaxe", "Servers for serious mining", 0x1C74B8, 0xFFFFFF, "netherserver", "pickaxe"),
+    SUNFLOWER("Sunflower Microsystems", "The network is the garden", 0x5A3F94, 0xFFD23C, "ultra_petal", "sunflower"),
+    CHESTEC("Chestec", "Cases with room for more", 0x8A5A2B, 0xFFE3B0, "chestec"),
+    GIGABLOCK("Gigablock", "Boards to build on", 0x1F49B0, 0xFFFFFF, "gigablock"),
+    MINESTAR("MineStar", "Boards with bite", 0xB01722, 0xFFFFFF, "minestar"),
+    INBLOCK("Inblock", "Processors inside", 0x1168B4, 0xFFFFFF, "inblock"),
+    OCS("OCS", "Obsidian Chip Systems", 0x2B1F42, 0xC79BFF, "ocs"),
+    MVIDIBLOC("Mvidibloc", "Pictures with depth", 0x4C8F1E, 0xFFFFFF, "mvidibloc"),
+    KINGSTONE("Kingstone", "Memory fit for a king", 0x9E1E1E, 0xFFFFFF, "kingstone"),
+    MINECRON("Minecron", "Memory that lasts", 0x1C5EA8, 0xD9F0FF, "minecron"),
+    SEAGRAVEL("Seagravel", "Disks solid as rock", 0x2E8B57, 0xFFFFFF, "seagravel"),
+    WESTERN_DIGGITAL("Western Diggital", "Dig up your data", 0x20386E, 0xF5C542, "western_diggital"),
+    REDSONIC("Redsonic", "Power you can feel", 0x7A1414, 0xFFB9A0, "redsonic"),
+    ENERMINER("Enerminer", "Never runs dry", 0x35373D, 0xF0B429, "enerminer"),
+    COBBLE("3Cobble", "Networks from solid blocks", 0x3E7F88, 0xFFFFFF, "cobble", "network_cable", "phone"),
+    GOLEM("Golem Robotics", "Carries every message", 0xB98A5E, 0x2A1C10, "golem"),
+    CREEPTIVE("Creeptive", "Sound with a hiss", 0x2F9E3A, 0xFFFFFF, "creeptive"),
+    VIEWSCULK("ViewSculk", "See more in the dark", 0x0B3B45, 0x38E0D8, "viewsculk"),
+    MICROBLOC("Microbloc", "Makers of Minestone", 0x3A7D44, 0xFFFFFF, "minestone"),
+    NONE("Cables and tools", "", 0x6B6E76, 0xFFFFFF, "serial", "display", "peripheral", "screwdriver");
+
+    public final String label, slogan;
+    /** The main color of the brand, and that of its name on it. */
+    public final int color, ink;
+    private final List<String> names;
+
+    Brand(String label, String slogan, int color, int ink, String... names) {
+        this.label = label;
+        this.slogan = slogan;
+        this.color = color;
+        this.ink = ink;
+        this.names = List.of(names);
+    }
+
+    /** The maker of an item of this mod, or null. */
+    public static Brand of(Item item) {
+        final var id = BuiltInRegistries.ITEM.getKey(item);
+        if (!id.getNamespace().equals(AtRf.ID)) return null;
+        for (Brand brand : values()) for (String name : brand.names) if (id.getPath().toLowerCase(Locale.ROOT).startsWith(name)) return brand;
+        return null;
+    }
+}

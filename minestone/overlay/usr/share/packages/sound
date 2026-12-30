@@ -1,0 +1,2 @@
+about="Plays songs and recordings"
+files="/usr/bin/play /usr/share/songs/play.c /usr/share/songs/hello.song /usr/share/songs/lantern.song /usr/share/songs/mineshaft.song"

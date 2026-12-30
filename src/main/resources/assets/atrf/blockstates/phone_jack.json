@@ -1,0 +1,30 @@
+{
+  "variants": {
+    "facing=up": {
+      "model": "atrf:block/phone_jack"
+    },
+    "facing=down": {
+      "model": "atrf:block/phone_jack",
+      "x": 180
+    },
+    "facing=north": {
+      "model": "atrf:block/phone_jack",
+      "x": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/phone_jack",
+      "x": 90,
+      "y": 180
+    },
+    "facing=east": {
+      "model": "atrf:block/phone_jack",
+      "x": 90,
+      "y": 90
+    },
+    "facing=west": {
+      "model": "atrf:block/phone_jack",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

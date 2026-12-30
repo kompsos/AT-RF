@@ -192,6 +192,7 @@ public final class LaptopBlock extends BaseEntityBlock {
         final Part part = PartItem.of(stack);
         if (!tool && part == null || player.isSecondaryUseActive()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide) return ItemInteractionResult.SUCCESS;
+        laptop.by(player);
         final Vec3 point = DeskBlock.toModel(state, pos, hit.getLocation());
         if (part != null && part.kind == Part.Kind.DISC && !state.getValue(FLIPPED)) return laptop.useDrive(stack, player);
         if (!state.getValue(FLIPPED)) {
@@ -224,6 +225,7 @@ public final class LaptopBlock extends BaseEntityBlock {
             return done;
         }
         if (level.isClientSide) return done;
+        laptop.by(player);
         switch (aim) {
             case BUTTON -> {
                 laptop.pressPower();

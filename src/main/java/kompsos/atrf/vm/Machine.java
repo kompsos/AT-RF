@@ -15,6 +15,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -57,6 +59,7 @@ public final class Machine {
     private volatile boolean askPowerOff;
     private volatile boolean pulled;
     private volatile long diskAccesses;
+    private final SoundCard sound = new SoundCard();
     private Board board;
     private volatile Gpu gpu;
     private final AtomicReference<Gpu.Frame> frame = new AtomicReference<>();
@@ -81,6 +84,20 @@ public final class Machine {
         this.spec = spec;
     }
 
+    private boolean hasSound() {
+        return spec.card(Part.Role.SOUND) != null;
+    }
+
+    /** What the computer plays in this tick, for {@link SoundCard#unpack}, or null. Call it once per tick. */
+    public byte[] sound() {
+        return power == Power.RUNNING && hasSound() ? sound.tick() : null;
+    }
+
+    private String name(Part.Role role) {
+        final Part card = spec.card(role);
+        return card == null ? "none" : card.label();
+    }
+
     private HostFiles sharedFolder() {
         final HostFiles files = new HostFiles()
                 .text("hardware/computer", () -> spec.name())
@@ -90,6 +107,23 @@ public final class Machine {
                 .text("hardware/memory", () -> spec.ramMb() + " MB: " + spec.ramLabel())
                 .text("hardware/video", () -> spec.video() == null ? "none" : spec.video().label())
                 .text("hardware/power", () -> spec.power() == null ? "built in" : spec.power().label() + ", " + spec.draw() + " W used")
+                .text("hardware/network", () -> name(Part.Role.NETWORK))
+                .text("hardware/modem", () -> name(Part.Role.MODEM))
+                .text("hardware/sound", () -> name(Part.Role.SOUND))
+                .stream("sound/play", () -> new byte[0], bytes -> {
+                    if (hasSound()) sound.command(bytes);
+                })
+                .stream("sound/recorded", () -> new byte[0], bytes -> {
+                    if (hasSound()) sound.record(bytes);
+                })
+                .text("sound/free", () -> hasSound() ? Integer.toString(sound.free()) : "no card")
+                .text("net/address", () -> ports.network.on() ? ports.network.address : "")
+                .text("net/cable", () -> !ports.network.on() ? "no card" : ports.networkCable ? "plugged in" : "not plugged in")
+                .text("net/hosts", () -> Nic.hosts(List.of(ports.network, ports.modem)))
+                .add("net/name", () -> ports.network.name, text -> ports.network.name = ports.modem.name = text.replaceAll("[^A-Za-z0-9-]", ""))
+                .text("modem/address", () -> ports.modem.on() ? ports.modem.address : "")
+                .text("modem/number", () -> ports.modem.number == null ? "" : Modem.pretty(ports.modem.number))
+                .add("modem/line", () -> ports.modem.on() ? ports.modem.describe() : "no modem", ports.modem::command)
                 .text("gpu/info", () -> gpu == null ? "0 0 0 0" : gpu.info())
                 .stream("gpu/draw", () -> new byte[0], bytes -> {
                     if (gpu != null) gpu.draw(bytes);
@@ -255,6 +289,8 @@ public final class Machine {
             board = createBoard();
             power = Power.RUNNING;
         }
+        ports.network.tick();
+        ports.modem.tick();
         if (board != null && !board.run(spec.cpu().hz() / TICKS_PER_SECOND, terminal::write, keyboard)) {
             final boolean again = board.wantsRestart();
             stopBoard();
@@ -279,9 +315,16 @@ public final class Machine {
             media[i] = new CountingDisk(ByteBufferBlockDevice.createFromFile(disk.image().toFile(), disk.part().amount * 1024L * 1024, false));
         }
         gpu = Gpu.of(spec.video());
+        final List<Nic> nics = new ArrayList<>();
+        for (Part.Role role : List.of(Part.Role.NETWORK, Part.Role.MODEM)) {
+            final Nic nic = role == Part.Role.NETWORK ? ports.network : ports.modem;
+            if (spec.card(role) == null) continue;
+            nic.start(spec.card(role).amount);
+            nics.add(nic);
+        }
         try (InputStream firmware = resource("firmware.bin")) {
             return new Board(firmware.readAllBytes(), 8192, spec.cpu().hz(), spec.ramMb(), files,
-                    fromDisc ? spec.disks().size() : bootDisk, fromDisc ? " atrf.install" : spec.model().server() ? " atrf.type=server" : "", gpu, media);
+                    fromDisc ? spec.disks().size() : bootDisk, fromDisc ? " atrf.install" : spec.model().server() ? " atrf.type=server" : "", gpu, nics.toArray(Nic[]::new), media);
         }
     }
 
@@ -374,7 +417,11 @@ public final class Machine {
             terminal.print("\r");
             report("Memory", kb + " KB  " + spec.ramLabel());
         } else if (t == 58) report("Video", spec.video() == null ? "none" : spec.video().label());
-        else if (t == 62) report("Keyboard", ports.keyboard ? "found" : "\u001b[31mnot plugged in");
+        else if (t == 59 && !spec.cards().isEmpty()) {
+            for (Part.Role role : List.of(Part.Role.NETWORK, Part.Role.MODEM, Part.Role.SOUND)) {
+                if (spec.card(role) != null) report(role == Part.Role.NETWORK ? "Network" : role == Part.Role.MODEM ? "Modem" : "Sound", name(role));
+            }
+        } else if (t == 62) report("Keyboard", ports.keyboard ? "found" : "\u001b[31mnot plugged in");
         else if (t == 64) report("Mouse", ports.mouse ? "found" : "none");
         else if (t == 66 && spec.model().portable()) report("Battery", ports.battery);
         else if (t == 68) {
@@ -431,6 +478,9 @@ public final class Machine {
         if (gpu != null && gpu.on()) frame.set(new Gpu.Frame(0, 0, 0, 0, 0, 0, new byte[0]));
         gpu = null;
         discInUse = false;
+        sound.silence();
+        ports.network.stop();
+        ports.modem.stop();
         ports.clearOutputs();
         terminal.clear();
         terminal.takeBells();

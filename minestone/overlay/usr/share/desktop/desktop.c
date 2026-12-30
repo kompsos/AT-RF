@@ -1,4 +1,4 @@
-/* The desktop of Microbloc Minestone: windows, a bar at the bottom, and five programs. */
+/* The desktop of Microbloc Minestone: windows, a bar at the bottom, and six programs. */
 #include <minestone.h>
 
 #define TITLE 20
@@ -27,7 +27,7 @@ static void *message_data;
 
 /* One letter per color: k black, w white, g gray, s shade, d dark, G green, L leaf, n navy, b blue, r red, o orange, y yellow, p purple, B brown, c cyan, P paper */
 static const char *LETTERS = "kwgsdGLnbroypBcP";
-enum { I_FOLDER, I_TEXT, I_PROGRAM, I_TERMINAL, I_SETTINGS, I_DRIVER, I_LOGO, I_CAVES, ICONS };
+enum { I_FOLDER, I_TEXT, I_PROGRAM, I_TERMINAL, I_SETTINGS, I_DRIVER, I_LOGO, I_CAVES, I_NETWORK, ICONS };
 static const char *ART[ICONS][16] = {
 	{"................", "................", ".oooooo.........", "oyyyyyyo........", "oyyyyyyyooooooo.", "oyyyyyyyyyyyyyyo", "oooooooooooooooo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oooooooooooooooo", "................", "................"},
 	{"..ssssssssss....", "..sPPPPPPPsPs...", "..sPPPPPPPsPPs..", "..sPbbbbPPssss..", "..sPPPPPPPPPPs..", "..sPssssssssPs..", "..sPPPPPPPPPPs..", "..sPsssssssPPs..", "..sPPPPPPPPPPs..", "..sPssssssssPs..", "..sPPPPPPPPPPs..", "..sPssssssPPPs..", "..sPPPPPPPPPPs..", "..sPPPPPPPPPPs..", "..ssssssssssss..", "................"},
@@ -37,6 +37,7 @@ static const char *ART[ICONS][16] = {
 	{"................", "......yyyy......", ".....yyyyyy.....", "....yywwyyyy....", "....yywyyyyy....", "....yyyyyyyy....", ".....yyyyyy.....", "......yyyy......", "......ssss......", "......ssss......", ".......ss.......", ".......kk.......", "...kkkkkk.......", "...k............", ".rrrrr..........", ".rrrrr.........."},
 	{"................", "..LLLLLLLLLLLL..", ".LGLGGLLGLGGLGL.", ".LLGLLGLLGLLLGL.", ".BLBBLBBLBBLBBB.", ".BBBBBBBBBBBBBB.", ".BoBBBBBBBoBBBB.", ".BBBBoBBBBBBBBB.", ".BBBBBBBBBBBoBB.", ".BBoBBBBoBBBBBB.", ".BBBBBBBBBBBBBB.", ".BBBBBoBBBBBBoB.", ".BoBBBBBBBoBBBB.", "..BBBBBBBBBBBB..", "................", "................"},
 	{".......LL.......", ".....LLLLLL.....", "...LLLLLLLLLL...", ".LLLLLLLLLLLLLL.", ".GGLLLLLLLLLLss.", ".BBGGLLLLLLssgg.", ".BBBBGGLLssgggg.", ".BBBBBBssgggggg.", ".BBoBBBssggggsg.", ".BBBBBBssgggggg.", ".BBBBoBssgsgggg.", ".BoBBBBssgggggg.", "...BBBBssgggg...", ".....BBssgg.....", ".......s........", "................"},
+	{"................", ".dddddd.........", ".dbbbbd.........", ".dbwbbd.........", ".dbbbbd.........", ".dddddd.........", "..gggg..........", "...yy...........", "...yyyyyyyyy....", "...........y....", ".........dddddd.", ".........dbbbbd.", ".........dbwbbd.", ".........dbbbbd.", ".........dddddd.", "..........gggg.."},
 };
 
 static void load_icons(void) {
@@ -149,6 +150,7 @@ static struct window *open_editor(const char *path);
 static struct window *open_terminal(const char *command);
 static struct window *open_settings(void);
 static struct window *open_drivers(void);
+static struct window *open_network(void);
 
 /* ------------------------------------------------------------------ terminal */
 
@@ -901,13 +903,165 @@ static struct window *open_drivers(void) {
 	return w;
 }
 
+/* ------------------------------------------------------------------ network */
+
+#define HOSTS 14
+#define SHARED 200
+#define NET_LEFT 150
+#define NET_TOP 48
+struct network {
+	int hosts, chosen, n, first, file, sharing, mail;
+	char host[HOSTS][24], address[HOSTS][20], here[90];
+	char names[SHARED][60], said[90];
+	long next;
+};
+static int net_rows(struct window *w) { return (HIGH(w) - NET_TOP - 34) / 18; }
+static void net_hosts(struct window *w) {
+	struct network *d = w->data;
+	char mine[24], number[24], line[120], cable[24], old[HOSTS][24], chosen[24] = "";
+	FILE *f;
+	int sharing = !system("pidof inetd > /dev/null"), mail = !access("/tmp/new-mail", 0);
+	if (d->chosen >= 0) strcpy(chosen, d->host[d->chosen]);
+	memcpy(old, d->host, sizeof old);
+	memset(d->host, 0, sizeof old);
+	read_line("/mnt/atrf/net/address", mine, sizeof mine);
+	read_line("/mnt/atrf/modem/address", number, sizeof number);
+	read_line("/mnt/atrf/net/cable", cable, sizeof cable);
+	d->hosts = 0; d->chosen = -1;
+	f = fopen("/mnt/atrf/net/hosts", "r");
+	while (f && d->hosts < HOSTS && fgets(line, sizeof line, f)) {
+		if (sscanf(line, "%19s %23s", d->address[d->hosts], d->host[d->hosts]) != 2) continue;
+		if (!strcmp(d->address[d->hosts], mine) || !strcmp(d->address[d->hosts], number) || !strcmp(d->host[d->hosts], "localhost")) { d->host[d->hosts][0] = 0; continue; }
+		if (!strcmp(d->host[d->hosts], chosen)) d->chosen = d->hosts;
+		d->hosts++;
+	}
+	if (f) fclose(f);
+	if (!mine[0] && !number[0]) strcpy(line, "This computer has no network card and no modem.");
+	else if (mine[0]) snprintf(line, 90, "This computer: %s, cable %s", mine, cable);
+	else snprintf(line, 90, "This computer: %s on the phone", number);
+	if (chosen[0] && d->chosen < 0) { d->n = 0; d->said[0] = 0; }
+	if (strcmp(line, d->here) || memcmp(old, d->host, sizeof old) || sharing != d->sharing || mail != d->mail) redraw = 1;
+	strcpy(d->here, line); d->sharing = sharing; d->mail = mail;
+}
+static void net_ask(struct window *w) { /* Asks the chosen computer what it shares. */
+	struct network *d = w->data;
+	char line[200];
+	FILE *f;
+	d->n = d->first = 0; d->file = -1; d->said[0] = 0;
+	if (d->chosen < 0) return;
+	snprintf(line, sizeof line, "files %s 2>&1", d->host[d->chosen]);
+	f = popen(line, "r");
+	while (f && fgets(line, sizeof line, f)) {
+		line[strcspn(line, "\n")] = 0;
+		if (!strncmp(line, "files: ", 7)) snprintf(d->said, sizeof d->said, "It shares nothing.");
+		else if (d->n < SHARED && strlen(line) > 10 && strlen(line) < 68) strcpy(d->names[d->n++], line + 10);
+	}
+	if (f) pclose(f);
+	if (!d->n && !d->said[0]) strcpy(d->said, "Its folder is empty.");
+	redraw = 1;
+}
+static void net_draw(struct window *w) {
+	struct network *d = w->data;
+	int x = LEFT(w), y = TOP(w), i, rows = net_rows(w), right = x + NET_LEFT + 10, wide = WIDE(w) - NET_LEFT - 16, by = y + HIGH(w) - 27;
+	fill(x, y, WIDE(w), HIGH(w), GRAY);
+	text_max(x + 8, y + 5, BLACK, CLEAR, d->here, (WIDE(w) - 16) / 8);
+	text(x + 8, y + 27, BLACK, CLEAR, "Computers");
+	text(right, y + 27, BLACK, CLEAR, d->chosen < 0 ? "Click a computer" : "Shared files");
+	fill(x + 6, y + NET_TOP - 2, NET_LEFT - 4, rows * 18 + 4, PAPER); frame(x + 6, y + NET_TOP - 2, NET_LEFT - 4, rows * 18 + 4, DARK, WHITE);
+	fill(right, y + NET_TOP - 2, wide, rows * 18 + 4, PAPER); frame(right, y + NET_TOP - 2, wide, rows * 18 + 4, DARK, WHITE);
+	if (!d->hosts) text(x + 12, y + NET_TOP + 1, SHADE, CLEAR, "nobody else");
+	for (i = 0; i < d->hosts && i < rows; i++) {
+		if (i == d->chosen) fill(x + 8, y + NET_TOP + i * 18, NET_LEFT - 8, 18, NAVY);
+		text_max(x + 12, y + NET_TOP + 1 + i * 18, i == d->chosen ? WHITE : BLACK, CLEAR, d->host[i], (NET_LEFT - 12) / 8);
+	}
+	if (d->said[0]) text_max(right + 6, y + NET_TOP + 1, SHADE, CLEAR, d->said, (wide - 12) / 8);
+	for (i = 0; i < rows && i + d->first < d->n; i++) {
+		int at = i + d->first;
+		if (at == d->file) fill(right + 2, y + NET_TOP + i * 18, wide - 16, 18, NAVY);
+		text_max(right + 6, y + NET_TOP + 1 + i * 18, at == d->file ? WHITE : BLACK, CLEAR, d->names[at], (wide - 24) / 8);
+	}
+	scrollbar(right + wide - 13, y + NET_TOP - 1, rows * 18 + 2, d->first, rows, d->n);
+	button(x + 6, by, 116, d->sharing ? "Stop sharing" : "Share here", 0);
+	button(x + 126, by, 84, d->mail ? "New mail" : "Mail", 0);
+	button(x + WIDE(w) - 206, by, 96, "Send a file", 0);
+	button(x + WIDE(w) - 106, by, 100, "Copy here", 0);
+}
+static void net_get(struct window *w) {
+	struct network *d = w->data;
+	char command[260], *name;
+	int i;
+	if (d->file < 0) { tell("Click a shared file first."); return; }
+	name = strrchr(d->names[d->file], '/'); name = name ? name + 1 : d->names[d->file];
+	if (strchr(d->names[d->file], '\'')) { tell("That name does not work."); return; }
+	snprintf(command, sizeof command, "files %s get '%s' '/root/%s'", d->host[d->chosen], d->names[d->file], name);
+	if (!run_quiet(command)) return;
+	snprintf(command, sizeof command, "%s is in your folder now.", name);
+	for (i = 0; i < count; i++) if (order[i]->draw == files_draw) files_load(order[i]);
+	tell(command);
+}
+static void net_put(struct window *w) { /* Sends what is chosen in the files window that was used last. */
+	struct network *d = w->data;
+	struct files *f = 0;
+	char command[500];
+	int i;
+	if (d->chosen < 0) { tell("Click a computer first."); return; }
+	for (i = 0; i < count; i++) if (order[i]->draw == files_draw) f = order[i]->data;
+	if (!f || f->chosen < 0 || f->dirs[f->chosen] || strchr(f->names[f->chosen], '\'')) { tell("Choose the file in a Files window first."); return; }
+	snprintf(command, sizeof command, "files %s put '%s/%s'", d->host[d->chosen], f->path, f->names[f->chosen]);
+	if (!run_quiet(command)) return;
+	net_ask(w);
+	snprintf(command, sizeof command, "%s is on %s now.", f->names[f->chosen], d->host[d->chosen]);
+	tell(command);
+}
+static void net_mouse(struct window *w, int x, int y, int down, int twice) {
+	struct network *d = w->data;
+	int row = (y - NET_TOP) / 18;
+	if (down != 1) return;
+	redraw = 1;
+	if (y >= HIGH(w) - 27) {
+		if (x < 122) { run_quiet(d->sharing ? "files share off" : "files share"); d->next = 0; }
+		else if (x < 210) { unlink("/tmp/new-mail"); d->next = 0; open_terminal("clear; mail; echo; echo 'mail to NAME writes a letter.'; exec sh -l"); }
+		else if (x >= WIDE(w) - 106) net_get(w);
+		else if (x >= WIDE(w) - 206) net_put(w);
+		return;
+	}
+	if (y < NET_TOP || row >= net_rows(w)) return;
+	if (x < NET_LEFT) { if (row < d->hosts) { d->chosen = row; net_ask(w); } return; }
+	if (row + d->first < d->n) { d->file = row + d->first; if (twice) net_get(w); }
+}
+static void net_wheel(struct window *w, int by) {
+	struct network *d = w->data;
+	int most = d->n - net_rows(w);
+	d->first -= by * 3;
+	if (d->first > most) d->first = most;
+	if (d->first < 0) d->first = 0;
+	redraw = 1;
+}
+static void net_tick(struct window *w) {
+	struct network *d = w->data;
+	if (now() < d->next) return;
+	d->next = now() + 2000;
+	net_hosts(w);
+}
+static struct window *open_network(void) {
+	struct window *w = open_window("Network", I_NETWORK, 460, 330, sizeof(struct network));
+	struct network *d;
+	if (!w) return 0;
+	d = w->data;
+	d->chosen = d->file = -1;
+	net_hosts(w);
+	d->next = now() + 2000;
+	w->draw = net_draw; w->mouse = net_mouse; w->wheel = net_wheel; w->tick = net_tick;
+	return w;
+}
+
 /* ------------------------------------------------------------------ the desktop itself */
 
 struct item { const char *name; int icon; };
-static const struct item ITEMS[] = {{"Files", I_FOLDER}, {"Editor", I_TEXT}, {"Terminal", I_TERMINAL}, {"Drivers", I_DRIVER}, {"Settings", I_SETTINGS}, {"Caves", I_CAVES}};
-#define ITEM_COUNT 6
-static const char *MENU[] = {"Files", "Editor", "Terminal", "Drivers", "Settings", "Caves", "", "Command line", "Restart", "Switch off"};
-#define MENU_COUNT 10
+static const struct item ITEMS[] = {{"Files", I_FOLDER}, {"Editor", I_TEXT}, {"Terminal", I_TERMINAL}, {"Drivers", I_DRIVER}, {"Settings", I_SETTINGS}, {"Caves", I_CAVES}, {"Network", I_NETWORK}};
+#define ITEM_COUNT 7
+static const char *MENU[] = {"Files", "Editor", "Terminal", "Drivers", "Settings", "Caves", "Network", "", "Command line", "Restart", "Switch off"};
+#define MENU_COUNT 11
 #define MENU_W 150
 #define MENU_H (MENU_COUNT * 20 + 6)
 
@@ -930,9 +1084,10 @@ static void start_item(int i) {
 	case 3: open_drivers(); break;
 	case 4: open_settings(); break;
 	case 5: open_terminal("/usr/bin/caves"); break;
-	case 7: running = 0; break;
-	case 8: system("reboot"); tell("The computer restarts now."); break;
-	case 9: system("poweroff"); tell("The computer switches off now."); break;
+	case 6: open_network(); break;
+	case 8: running = 0; break;
+	case 9: system("reboot"); tell("The computer restarts now."); break;
+	case 10: system("poweroff"); tell("The computer switches off now."); break;
 	}
 }
 static void clock_text(char *to) {

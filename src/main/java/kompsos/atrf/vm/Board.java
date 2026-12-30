@@ -9,6 +9,7 @@ import li.cil.sedna.device.rtc.GoldfishRTC;
 import li.cil.sedna.device.rtc.SystemTimeRealTimeCounter;
 import li.cil.sedna.device.serial.UART16550A;
 import li.cil.sedna.device.virtio.VirtIOBlockDevice;
+import li.cil.sedna.device.virtio.VirtIONetworkDevice;
 import li.cil.sedna.riscv.R5Board;
 
 import java.io.Closeable;
@@ -24,10 +25,13 @@ final class Board implements Closeable {
     private final UART16550A console = new UART16550A();
     private final VirtIOBlockDevice[] disks;
     private final byte[] firmware;
+    private final Nic[] nics;
+    private final VirtIONetworkDevice[] cards;
 
-    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, int bootDisk, String arguments, Gpu gpu, BlockDevice... media) throws IOException {
+    Board(byte[] firmware, int firmwareRegion, int hz, int ramMb, HostFiles files, int bootDisk, String arguments, Gpu gpu, Nic[] nics, BlockDevice... media) throws IOException {
         Sedna.initialize();
         this.firmware = firmware;
+        this.nics = nics;
         memory = Memory.create(ramMb * 1024 * 1024);
         final GoldfishRTC clock = new GoldfishRTC(SystemTimeRealTimeCounter.get());
         final var shared = new SharedFolder(board.getMemoryMap(), "atrf", files, gpu, hz);
@@ -48,6 +52,12 @@ final class Board implements Closeable {
             board.addDevice(disks[i]);
         }
         board.addDevice(shared);
+        cards = new VirtIONetworkDevice[nics.length];
+        for (int i = 0; i < nics.length; i++) {
+            cards[i] = new VirtIONetworkDevice(board.getMemoryMap());
+            cards[i].getInterrupt().set(0x4 + i, board.getInterruptController());
+            board.addDevice(cards[i]);
+        }
 
         board.setBootArguments("root=/dev/vd" + (char) ('a' + bootDisk) + " rw" + arguments);
         board.setStandardOutputDevice(console);
@@ -69,9 +79,16 @@ final class Board implements Closeable {
             board.step(STEP);
             cycles -= STEP;
             for (int b; (b = console.read()) >= 0; ) output.accept(b);
+            for (int i = 0; i < nics.length; i++) exchange(nics[i], cards[i]);
             while (!input.isEmpty() && console.canPutByte()) console.putByte(input.take());
         }
         return true;
+    }
+
+    private static void exchange(Nic nic, VirtIONetworkDevice card) {
+        for (byte[] frame; (frame = card.readEthernetFrame()) != null; ) nic.send(frame);
+        final byte[] frame = nic.receive(); // One at a time, so that a slow computer keeps up.
+        if (frame != null) card.writeEthernetFrame(frame);
     }
 
     /** Linux asked for a restart, so the computer goes through its BIOS again. */

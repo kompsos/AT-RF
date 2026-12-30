@@ -7,7 +7,7 @@ if [ "$1" = start ] && [ -f /etc/factory ]; then
 	*atrf.install*) ;;
 	*)
 		rm /etc/factory
-		case "$(cat /proc/cmdline)" in *atrf.type=server*) echo server > /etc/hostname; hostname server; system type server > /dev/null 2>&1 ;; esac ;;
+		case "$(cat /proc/cmdline)" in *atrf.type=server*) echo server > /etc/hostname; hostname server; echo server > /mnt/atrf/net/name; system type server > /dev/null 2>&1 ;; esac ;;
 	esac
 fi
 exit 0

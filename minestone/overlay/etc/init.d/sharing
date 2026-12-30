@@ -1,0 +1,7 @@
+#!/bin/sh
+# Lets other computers use /srv/files and send mail.
+case "$1" in
+start) mkdir -p /srv/files /var/mail; pidof inetd > /dev/null || inetd /etc/sharing.conf ;;
+stop) killall inetd ;;
+restart) $0 stop; $0 start ;;
+esac

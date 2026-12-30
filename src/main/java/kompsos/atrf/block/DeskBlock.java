@@ -229,6 +229,7 @@ public final class DeskBlock extends BaseEntityBlock {
         final Part part = PartItem.of(stack);
         if (player.isSecondaryUseActive() || !tool && part == null || Piece.at(desk, point) != Piece.CASE && !desk.kind().lid().inflate(0.1).contains(point)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide) return done;
+        desk.by(player);
         final Vec3 inCase = desk.kind().toCase(point);
         if (tool) return useScrewdriver(state, player, desk, inCase);
         if (part.kind == Part.Kind.DISC) return desk.useDrive(stack, player);
@@ -290,6 +291,7 @@ public final class DeskBlock extends BaseEntityBlock {
         final Piece piece = lid ? Piece.CASE : Piece.at(desk, point);
         if (piece == null) return InteractionResult.PASS;
         if (piece == Piece.CASE && !closeUp) {
+            if (!level.isClientSide) desk.by(player);
             final boolean top = !desk.lidOpen() && !Piece.MONITOR.in(state) && inCase.y > 3.9 && desk.screwsOut();
             final Slot slot = lid ? null : desk.lidOpen() ? aimedPart(desk, inCase) : Slot.bayAt(desk.slots(), inCase);
             if (!lid && slot == null && desk.kind().disc.inflate(0.3).contains(point)) {
@@ -318,8 +320,8 @@ public final class DeskBlock extends BaseEntityBlock {
             say(player, "switch_off");
             return;
         }
-        if (slot == desk.videoSlot() && desk.cable(DeskBlockEntity.DISPLAY) != null) {
-            say(player, "unplug_display");
+        if (desk.cableOf(slot) >= 0) {
+            say(player, desk.cableOf(slot) == DeskBlockEntity.DISPLAY ? "unplug_display" : "unplug_card");
             return;
         }
         if (slot == Slot.BOARD && desk.holdsBoard() != null) {

@@ -25,6 +25,11 @@ public enum Part {
     MVIDIBLOC_PRISM_2M(Kind.CARD, "Mvidibloc", "Prism 2 MB", 0),
     OCS_OBSIDIAN_3D(Kind.CARD, "OCS", "Obsidian 3D 4 MB", 0),
     MVIDIBLOC_RIVET(Kind.CARD, "Mvidibloc", "Rivet 8 MB", 0),
+    COBBLE_ETHERSTONE(Kind.CARD, Role.NETWORK, "3Cobble", "EtherStone 10", 62_500),
+    GOLEM_IRONLINK(Kind.CARD, Role.NETWORK, "Golem Robotics", "IronLink 100", 625_000),
+    COBBLE_DIALSTONE(Kind.CARD, Role.MODEM, "3Cobble", "Dialstone 14.4 modem", 90),
+    GOLEM_COURIER(Kind.CARD, Role.MODEM, "Golem Robotics", "Courier 33.6 modem", 210),
+    CREEPTIVE_NOTEBLASTER(Kind.CARD, Role.SOUND, "Creeptive", "Noteblaster 16", 0),
     DELLSLATE_145W(Kind.POWER, "Dellslate", "145 W", 145),
     BLOCKWAY_200W(Kind.POWER, "Blockway", "200 W", 200),
     REDSONIC_150W(Kind.POWER, "Redsonic", "Ember 150 W", 150),
@@ -46,9 +51,13 @@ public enum Part {
     COMPICK_CELL_60(Kind.BATTERY, Fit.LAPTOP, "Compick", "Cell 60", 60),
     OCS_SHARD_SL_75(Kind.CPU, Fit.SOLDERED, "OCS", "Shard SL", 75),
     INBLOCK_I486SL_25(Kind.CPU, Fit.SOLDERED, "Inblock", "i486SL", 25),
-    MVIDIBLOC_LCD(Kind.CARD, Fit.SOLDERED, "Mvidibloc", "Pane LCD 512 KB", 0);
+    MVIDIBLOC_LCD(Kind.CARD, Fit.SOLDERED, "Mvidibloc", "Pane LCD 512 KB", 0),
+    COBBLE_ETHERSTONE_SLIM(Kind.CARD, Fit.SOLDERED, Role.NETWORK, "3Cobble", "EtherStone Slim", 62_500);
 
     public enum Kind {CPU, RAM, DISK, CARD, POWER, BATTERY, BOARD, DISC}
+
+    /** What a card is for. Everything that isn't a card has none. */
+    public enum Role {NONE, VIDEO, NETWORK, MODEM, SOUND}
 
     /**
      * Where a part goes. Socket 5 is for Pentablock-class processors and the boards that take them, and those
@@ -58,8 +67,9 @@ public enum Part {
 
     public final Kind kind;
     public final Fit fit;
+    public final Role role;
     public final String brand, model;
-    /** MHz for processors, megabytes for memory and disks, minutes for batteries. */
+    /** MHz for processors, megabytes for memory and disks, minutes for batteries, bytes in a tick for network cards and modems. */
     public final int amount;
 
     Part(Kind kind, String brand, String model, int amount) {
@@ -67,8 +77,17 @@ public enum Part {
     }
 
     Part(Kind kind, Fit fit, String brand, String model, int amount) {
+        this(kind, fit, kind == Kind.CARD ? Role.VIDEO : Role.NONE, brand, model, amount);
+    }
+
+    Part(Kind kind, Role role, String brand, String model, int amount) {
+        this(kind, Fit.DESKTOP, role, brand, model, amount);
+    }
+
+    Part(Kind kind, Fit fit, Role role, String brand, String model, int amount) {
         this.kind = kind;
         this.fit = fit;
+        this.role = role;
         this.brand = brand;
         this.model = model;
         this.amount = amount;
@@ -96,7 +115,8 @@ public enum Part {
                 default -> 5 + amount / 10;
             };
             case RAM -> 3;
-            case DISK, CARD -> 18;
+            case DISK -> 18;
+            case CARD -> role == Role.VIDEO ? 18 : 6;
             case BOARD -> 35;
             default -> 0;
         };

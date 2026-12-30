@@ -11,6 +11,9 @@ description='''
 Real Linux computers from the age of beige boxes, wired to Minecraft over serial cables.
 '''
 
+[[mixins]]
+config="atrf.mixins.json"
+
 [[dependencies.${mod_id}]]
     modId="neoforge"
     type="required"

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Takes one letter from another computer. Started by inetd.
+read -r from; read -r subject
+from=$(echo "$from" | tr -cd 'A-Za-z0-9-')
+[ -n "$from" ] || exit 0
+mkdir -p /var/mail
+{
+	echo "From $from $(date '+%b %e %H:%M')"
+	echo "Subject: $subject"
+	echo
+	head -c 65536 | sed 's/^From />From /'
+	echo
+} > "/tmp/letter.$$"
+cat "/tmp/letter.$$" >> /var/mail/root && echo ok
+rm -f "/tmp/letter.$$"
+touch /tmp/new-mail
