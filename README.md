@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.12.0.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.13.0.
 
 ## Try it
 
