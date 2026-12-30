@@ -192,6 +192,17 @@ public final class SelfTest {
             gears();
             return;
         }
+        if ("screws".equals(System.getenv("ATRF_ONLY"))) { // How both hands move at a tower.
+            step("go to the empty case", () -> subject = TestBench.CUSTOM, null, 1);
+            view(-3.6, -59.9, 2.6, 144, 38);
+            hold(new ItemStack(AtRf.SCREWDRIVER.get()));
+            for (int i = 0; i < 2; i++) {
+                final int screw = i;
+                film("screw-" + i, () -> flat(TestBench.CUSTOM, Chassis.screwInCase(screw)), 22);
+                step("it is out", () -> {}, () -> computer().screwOut(screw), 20);
+            }
+            return;
+        }
         if ("parts".equals(System.getenv("ATRF_ONLY"))) {
             parts();
             return;
