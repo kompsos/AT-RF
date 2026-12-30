@@ -384,6 +384,27 @@ static int jpeg(void) {
 	return 1;
 }
 
+/* ---- For other programs ---- */
+/* The picture as a printer, a photo fax and a radio take it: 160 by 120 dots, with white around it when it has another shape. */
+static int write_ppm(void) {
+	int pw = 160, ph = 120, x, y;
+	if ((long)w * 120 > (long)h * 160) ph = (long)h * 160 / w; else pw = (long)w * 120 / h;
+	if (pw < 1) pw = 1;
+	if (ph < 1) ph = 1;
+	fputs("P6\n160 120\n255\n", stdout);
+	for (y = 0; y < 120; y++) for (x = 0; x < 160; x++) {
+		int px = x - (160 - pw) / 2, py = y - (120 - ph) / 2, k;
+		long x0, x1, y0, y1, i, j, sum[3] = {0, 0, 0}, n = 0;
+		if (px < 0 || py < 0 || px >= pw || py >= ph) { fputs("\377\377\377", stdout); continue; }
+		x0 = (long)px * w / pw; x1 = (long)(px + 1) * w / pw; y0 = (long)py * h / ph; y1 = (long)(py + 1) * h / ph;
+		if (x1 <= x0) x1 = x0 + 1;
+		if (y1 <= y0) y1 = y0 + 1;
+		for (j = y0; j < y1; j++) for (i = x0; i < x1; i++, n++) for (k = 0; k < 3; k++) sum[k] += dots[(j * w + i) * 3 + k];
+		for (k = 0; k < 3; k++) putchar(sum[k] / n);
+	}
+	return fflush(stdout) ? 1 : 0;
+}
+
 /* ---- On the screen ---- */
 static void draw(void) {
 	static const unsigned char MIX[] = {0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
@@ -414,9 +435,9 @@ int main(int argc, char **argv) {
 	FILE *f;
 	struct stat s;
 	struct event e;
-	int good, only = argc > 2 && !strcmp(argv[1], "size");
+	int good, only = argc > 2 && !strcmp(argv[1], "size"), ppm_out = argc > 2 && !strcmp(argv[1], "ppm");
 	const char *name = argv[argc - 1];
-	if (argc < 2) { puts("view FILE         show a picture: .png .jpg .gif .bmp .ppm\nview size FILE    only tell how large it is\nAny key goes back."); return 0; }
+	if (argc < 2) { puts("view FILE         show a picture: .png .jpg .gif .bmp .ppm\nview size FILE    only tell how large it is\nview ppm FILE > NEW.ppm    make a small picture for the printer or the radio\nAny key goes back."); return 0; }
 	f = fopen(name, "r");
 	if (!f || stat(name, &s) || S_ISDIR(s.st_mode)) { fprintf(stderr, "view: there is no file called %s\n", name); return 1; }
 	file = grab(s.st_size + 1);
@@ -432,6 +453,7 @@ int main(int argc, char **argv) {
 	else { good = 0; wrong = "it isn't a picture this program knows"; }
 	if (!good) { fprintf(stderr, "view: can't show %s, %s\n", name, wrong); return 1; }
 	if (only) { long i, sum = 0; for (i = 0; i < (long)w * h * 3; i++) sum += dots[i]; printf("%d x %d, brightness %ld\n", w, h, sum / ((long)w * h * 3)); return 0; }
+	if (ppm_out) return write_ppm();
 	if (!screen_open()) { fputs("view: this computer has no graphics card\n", stderr); return 1; }
 	draw();
 	for (;;) {

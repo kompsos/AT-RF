@@ -92,7 +92,10 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
 
     /** Decibels in equal steps around a frequency. The span is in kHz. */
     final byte[] scope(int khz, int span, java.util.Random random) {
-        final int steps = RadioBlockEntity.SCOPE;
+        return scope(khz, span, RadioBlockEntity.SCOPE, random);
+    }
+
+    final byte[] scope(int khz, int span, int steps, java.util.Random random) {
         final double step = (double) span / steps;
         final double[] power = new double[steps];
         for (int i = 0; i < steps; i++) power[i] = Math.pow(10, random.nextGaussian() * 0.15);

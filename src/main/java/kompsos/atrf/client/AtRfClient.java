@@ -1,11 +1,13 @@
 package kompsos.atrf.client;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.AnalyzerBlockEntity;
 import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.PageItem;
 import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.PhotoItem;
 import kompsos.atrf.block.Piece;
@@ -87,9 +89,11 @@ public final class AtRfClient {
         Net.onMedium = DiscScreen::hear;
         Net.onUpload = DiscScreen::hear;
         PhotoItem.onLook = photo -> GAME.setScreen(new PhotoScreen(photo));
+        PageItem.onRead = text -> GAME.setScreen(new PageScreen(text));
         GearBlock.onOpen = gear -> {
             if (gear instanceof RadioBlockEntity radio) GAME.setScreen(new RadioScreen(radio));
             else if (gear instanceof TeletypeBlockEntity teletype) GAME.setScreen(new TeletypeScreen(teletype));
+            else if (gear instanceof AnalyzerBlockEntity analyzer) GAME.setScreen(new AnalyzerScreen(analyzer));
             else if (gear instanceof TelevisionBlockEntity tv) GAME.setScreen(new TelevisionScreen(tv));
         };
         Eye.wanted = Filming::wanted;

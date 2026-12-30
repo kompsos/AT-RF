@@ -16,6 +16,7 @@ public final class Ports {
     public final RadioCard radio = new RadioCard();
     /** The TV card, or the USB receiver. */
     public final TvCard tv = new TvCard();
+    public final Printer printer = new Printer();
     public volatile boolean networkCable;
     /** What is in the drives, or null while they are empty, and what each drive is called, or "none" when there isn't one. */
     public volatile Medium cd, usb, floppy;

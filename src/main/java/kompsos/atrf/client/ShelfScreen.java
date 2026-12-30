@@ -42,7 +42,7 @@ final class ShelfScreen {
     /** The kinds of things. Some things are in more than one. */
     enum Aisle {
         ALL(AtRf.LOGO::get, stack -> true),
-        COMPUTERS(AtRf.COMPUTER_ITEM::get, stack -> stack.getItem() instanceof PieceItem || stack.getItem() instanceof LaptopItem || cable(stack, CableItem.Kind.DISPLAY, CableItem.Kind.PERIPHERAL)),
+        COMPUTERS(AtRf.COMPUTER_ITEM::get, stack -> stack.getItem() instanceof PieceItem || stack.getItem() instanceof LaptopItem || gear(stack, Gear.EPSTONE_LX300) || cable(stack, CableItem.Kind.DISPLAY, CableItem.Kind.PERIPHERAL)),
         PARTS(() -> AtRf.PARTS.get(Part.INBLOCK_I486DX_33).get(), stack -> stack.is(AtRf.SCREWDRIVER) || PartItem.of(stack) instanceof Part part && switch (part.kind) {
             case DISC, USB, FLOPPY -> false;
             default -> true;
@@ -55,7 +55,7 @@ final class ShelfScreen {
                 || cable(stack, CableItem.Kind.NETWORK, CableItem.Kind.PHONE, CableItem.Kind.SERIAL)),
         RADIO(() -> AtRf.GEAR_ITEMS.get(Gear.HOLLOWCRAFTERS_S38).get(), stack -> card(stack, Part.Role.RADIO) || cable(stack, CableItem.Kind.ANTENNA, CableItem.Kind.AUDIO, CableItem.Kind.USB)
                 || antenna(stack) || gear(stack, Gear.HOLLOWCRAFTERS_S38, Gear.KENWOODLAND_TS440, Gear.MIDLANTERN_CB, Gear.ICOAL_MOBILE, Gear.REDSTONE_SHACK_SCANNER, Gear.AMETHYTRON_AMPLIFIER, Gear.AMETHYTRON_TUNER, Gear.AMETHYTRON_SWITCH,
-                        Gear.VIBROBLOCK_PADDLE, Gear.REDSTONE_SHACK_SPEAKER, Gear.TELLYSTONE_33, Gear.XEROCKS_TELECOPIER, Gear.QUARTZTRONICS_TNC, Gear.NETHERELEC_SDR, Gear.SHURESTONE_55)),
+                        Gear.VIBROBLOCK_PADDLE, Gear.REDSTONE_SHACK_SPEAKER, Gear.TELLYSTONE_33, Gear.XEROCKS_TELECOPIER, Gear.QUARTZTRONICS_TNC, Gear.NETHERELEC_SDR, Gear.PICKAXE_8591, Gear.SHURESTONE_55)),
         PICTURES(() -> AtRf.GEAR_ITEMS.get(Gear.STONY_TRINIBRICK).get(), stack -> stack.is(AtRf.CAMERA) || stack.is(AtRf.CAMCORDER) || card(stack, Part.Role.TV) || cable(stack, CableItem.Kind.VIDEO, CableItem.Kind.ANTENNA)
                 || antenna(stack) || gear(stack, Gear.STONY_STUDIOCAM, Gear.STONY_TRINIBRICK, Gear.HARRISITE_TRANSMITTER, Gear.XEROCKS_TELECOPIER)),
         CABLES(AtRf.NETWORK_CABLE::get, stack -> stack.getItem() instanceof CableItem || stack.is(AtRf.SCREWDRIVER));

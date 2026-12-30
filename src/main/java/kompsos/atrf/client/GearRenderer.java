@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.AdapterBlockEntity;
 import kompsos.atrf.block.Aerial;
+import kompsos.atrf.block.AnalyzerBlockEntity;
 import kompsos.atrf.block.AntennaBlockEntity;
 import kompsos.atrf.block.FloppyDriveBlockEntity;
 import kompsos.atrf.block.Gear;
@@ -13,6 +14,7 @@ import kompsos.atrf.block.FeedBlockEntity;
 import kompsos.atrf.block.GearBlockEntity;
 import kompsos.atrf.block.MicrophoneBlockEntity;
 import kompsos.atrf.block.PhotoFaxBlockEntity;
+import kompsos.atrf.block.PrinterBlockEntity;
 import kompsos.atrf.block.RadioBlockEntity;
 import kompsos.atrf.block.Rig;
 import kompsos.atrf.block.SdrBlockEntity;
@@ -20,6 +22,7 @@ import kompsos.atrf.block.TeletypeBlockEntity;
 import kompsos.atrf.block.TelevisionBlockEntity;
 import kompsos.atrf.block.TransmitterBlockEntity;
 import kompsos.atrf.block.VideoCameraBlockEntity;
+import kompsos.atrf.vm.Printer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -62,6 +65,8 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
             else if (gear instanceof PhotoFaxBlockEntity fax) fax(fax, partial, stack, buffers, light);
             else if (gear instanceof TelevisionBlockEntity tv) television(tv, stack, buffers, light);
             else if (gear instanceof TransmitterBlockEntity sender) transmitter(sender, stack, buffers, light);
+            else if (gear instanceof PrinterBlockEntity printer) printer(printer, partial, stack, buffers, light);
+            else if (gear instanceof AnalyzerBlockEntity analyzer) analyzer(analyzer, stack, buffers, light);
             else if (gear instanceof SdrBlockEntity sdr) lamp(stack, buffers, 7.7F, 1.0F, 5, 0.5F, sdr.cable(0) != null, 0x66B8FF, light);
             else if (gear instanceof MicrophoneBlockEntity microphone) lamp(stack, buffers, 7.7F, 0.6F, 5.5F, 0.6F, microphone.on(), microphone.live() ? 0xFF5040 : 0x6CE86C, light);
             else if (gear instanceof FloppyDriveBlockEntity drive) {
@@ -300,6 +305,70 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         if (fax.done() < 0) Shapes3d.box(stack.last(), white(buffers), 4, 2.8F, 2 - bar * 5, 12, 2.86F, 2.1F, PAPER, light);
         else if (!fax.print().isEmpty()) sheet(stack, buffers, fax.print(), 12, 2.86F, 2.1F, -8, 0, 0, 0, -0.9F, -5.9F, light);
         lamp(stack, buffers, 13, 4.98F, 2.9F, 0.4F, fax.done() != 0, fax.done() < 0 ? 0xFFB840 : 0x6CE86C, light);
+    }
+
+    /** The paper comes up out of the case, and what is on it with it. */
+    private static void printer(PrinterBlockEntity printer, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
+        final boolean cable = printer.cable(0) != null;
+        lamp(stack, buffers, 4.1F, 4.35F, 3, 0.5F, cable, 0x6CE86C, light);
+        lamp(stack, buffers, 3.1F, 4.35F, 3, 0.5F, printer.paper() == 0, 0xFF5040, light);
+        final float head = 11.6F - printer.head(partial) * 8.4F;
+        Shapes3d.box(stack.last(), white(buffers), head, 6.6F, 6, head + 1.2F, 7.25F, 7.3F, 0x9AA0A8, light);
+        Shapes3d.box(stack.last(), white(buffers), head + 0.2F, 7.25F, 6.2F, head + 1, 7.35F, 7.1F, 0x2A2B30, light);
+        final int done = printer.pages();
+        if (done > 0) upright(printer.last(), 6.95F, 8.6F, Math.min(done, 24) * 0.04F, stack, buffers, light);
+        if (!printer.page().isEmpty()) upright(printer.page(), 0.1F + printer.progress(partial) * 6.85F, 8.2F, 0.03F, stack, buffers, light);
+        if (printer.paper() > 0) Shapes3d.box(stack.last(), white(buffers), 3.6F, 5.7F, 9.8F, 12.4F, 8.4F, 9.85F + printer.paper() * 0.022F, 0xE4E1D4, light); // The paper that waits
+    }
+
+    /** A page that stands in the slot, with its lower end at a height. */
+    private static void upright(ItemStack page, float y, float z, float thick, PoseStack stack, MultiBufferSource buffers, int light) {
+        final float high = 6.8F;
+        final String text = page.get(AtRf.PAGE);
+        if (text == null) {
+            Shapes3d.box(stack.last(), white(buffers), 3.6F, y, z, 12.4F, y + high, z + thick, PAPER, light);
+            final ResourceLocation picture = PhotoPictures.of(page.get(AtRf.PHOTO));
+            if (picture != null) PhotoPictures.quad(stack.last(), buffers, picture, 12, y + high - 0.4F, z - 0.02F, -8, 0, 0, 0, -6, 0, light);
+            return;
+        }
+        Shapes3d.box(stack.last(), white(buffers), 3.6F, y, z, 12.4F, y + high, z + thick, PAPER, light);
+        // From this far away, words are only dark bars.
+        final float cell = 8F / Printer.COLUMNS, row = 6.2F / Printer.LINES;
+        int line = 0;
+        for (String words : (Iterable<String>) text.lines().limit(Printer.LINES)::iterator) {
+            final float at = y + high - 0.3F - line++ * row;
+            if (at < 7) continue; // Still inside the case
+            for (int from = 0, n = Math.min(words.length(), Printer.COLUMNS); from < n; from++) {
+                if (words.charAt(from) == ' ') continue;
+                int to = from + 1;
+                while (to < n && (words.charAt(to) != ' ' || to + 1 < n && words.charAt(to + 1) != ' ' && (to - from) % 13 != 0)) to++;
+                Shapes3d.box(stack.last(), white(buffers), 12 - to * cell, at - row * 0.55F, z - 0.02F, 12 - from * cell, at, z, 0x55555E, light);
+                from = to;
+            }
+        }
+    }
+
+    private static void analyzer(AnalyzerBlockEntity analyzer, PoseStack stack, MultiBufferSource buffers, int light) {
+        mark(stack, buffers, 16 - 12.5, 6.6, 1.5, 0.7, analyzer.khz() / Math.max(1, analyzer.span() / 10), 0.35, 0x3A3A34, light);
+        lamp(stack, buffers, 16 - 13.9F, 1.6F, 2, 0.5F, analyzer.on(), 0x6CE86C, light);
+        if (!analyzer.on()) return;
+        final PoseStack.Pose pose = stack.last();
+        final float left = 14, wide = 8, floor = 2.5F, high = 5.5F;
+        for (int i = 0; i <= 4; i++) {
+            Shapes3d.box(pose, white(buffers), left - wide, floor + i * high / 4, 1.98F, left, floor + 0.04F + i * high / 4, 1.99F, 0x1E4A3C, Shapes3d.GLOW);
+            Shapes3d.box(pose, white(buffers), left - i * wide / 4 - 0.02F, floor, 1.98F, left - i * wide / 4 + 0.02F, floor + high, 1.99F, 0x1E4A3C, Shapes3d.GLOW);
+        }
+        final byte[] levels = analyzer.levels;
+        final int columns = 64, each = AnalyzerBlockEntity.STEPS / columns;
+        if (levels.length != AnalyzerBlockEntity.STEPS) return;
+        float before = -1;
+        for (int i = 0; i < columns; i++) {
+            int most = 0;
+            for (int k = 0; k < each; k++) most = Math.max(most, levels[i * each + k]);
+            final float y = floor + most * high / 95, last = before < 0 ? y : before, x = left - i * wide / columns;
+            Shapes3d.box(pose, white(buffers), x - wide / columns, Math.min(y, last), 1.95F, x, Math.max(y, last) + 0.09F, 1.97F, 0x7CFF9A, Shapes3d.GLOW);
+            before = y;
+        }
     }
 
     /** A photo that lies somewhere: its white border, and on it the picture. */

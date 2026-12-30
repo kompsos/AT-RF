@@ -1,0 +1,31 @@
+#!/bin/sh
+# Rules that run all the time. Each line of /etc/automation is what comes after "when".
+RULES=/etc/automation
+MOST=12
+fail() { echo "automation: $*" >&2; exit 1; }
+touch $RULES
+
+case "$1" in
+""|list)
+	[ -s $RULES ] || { echo "There are no rules. Try: automation add chest above 80 lamp on"; exit 0; }
+	n=0
+	while read -r line; do n=$((n + 1)); echo "$n  when $line"; done < $RULES
+	[ -L /etc/init.d/S80automation ] && echo "They run, and start with the computer." || echo "They don't run. Start them with: service on automation" ;;
+add)
+	shift
+	[ $# -ge 4 ] || fail "say it like this: automation add chest above 80 lamp on"
+	case "$2" in above|below|is) ;; *) fail "the second word is above, below or is" ;; esac
+	case "$3" in *[!0-9]*) fail "$3 is not a number" ;; esac
+	command -v "$1" > /dev/null || fail "there is no command called $1 (see: driver list)"
+	[ $(wc -l < $RULES) -lt $MOST ] || fail "$MOST rules are the most"
+	echo "$*" >> $RULES
+	service on automation > /dev/null
+	echo "Added: when $*" ;;
+remove)
+	case "$2" in ""|*[!0-9]*) fail "say which number, see: automation list" ;; esac
+	[ "$2" -ge 1 ] && [ "$2" -le $(wc -l < $RULES) ] || fail "there is no rule $2"
+	sed -i "$2d" $RULES
+	[ -L /etc/init.d/S80automation ] && service on automation > /dev/null
+	echo "Removed rule $2." ;;
+*) fail "use list, add or remove" ;;
+esac

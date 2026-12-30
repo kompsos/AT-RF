@@ -73,6 +73,9 @@ public final class TestBench {
     public static final BlockPos TV = new BlockPos(-3, -59, -5), TV_ANTENNA = new BlockPos(-4, -57, -6),
             TV_SENDER = new BlockPos(10, -59, -10), TV_CAMERA = new BlockPos(8, -60, -7), TV_MAST = new BlockPos(12, -57, -11);
 
+    /** A printer beside the first computer, and a spectrum analyzer beside the television. */
+    public static final BlockPos PRINTER = COMPUTER.west(), ANALYZER = TV.east(), ANALYZER_ANTENNA = new BlockPos(-2, -58, -6);
+
     /** A microphone for the first station. It is off, because that radio would send whenever somebody walks by. */
     public static final BlockPos MICROPHONE = RADIO_A.east(2);
 
@@ -113,6 +116,13 @@ public final class TestBench {
         put(level, SDR, gear(Gear.NETHERELEC_SDR));
         if (level.getBlockEntity(SDR) instanceof GearBlockEntity sdr) sdr.plug(1, SDR_ANTENNA);
         if (level.getBlockEntity(LAPTOP) instanceof ComputerBlockEntity laptop) laptop.plug(ComputerBlockEntity.USB, SDR);
+        put(level, ANALYZER.below(), Blocks.SPRUCE_PLANKS.defaultBlockState());
+        for (int y = 1; y < 3; y++) put(level, ANALYZER_ANTENNA.below(y), Blocks.COBBLESTONE_WALL.defaultBlockState());
+        put(level, ANALYZER_ANTENNA, gear(Gear.CACTUSCRAFT_WHIP));
+        put(level, ANALYZER, gear(Gear.PICKAXE_8591));
+        if (level.getBlockEntity(ANALYZER) instanceof GearBlockEntity analyzer) analyzer.plug(0, ANALYZER_ANTENNA);
+        put(level, PRINTER, gear(Gear.EPSTONE_LX300).setValue(GearBlock.FACING, Direction.NORTH));
+        if (level.getBlockEntity(COMPUTER) instanceof DeskBlockEntity desk) desk.plug(3, PRINTER); // com4, so that the guide can use com1 and com2
         for (BlockPos at : BlockPos.betweenClosed(8, -61, -12, 13, -61, -7)) put(level, at, Blocks.POLISHED_ANDESITE.defaultBlockState());
         for (BlockPos table : List.of(TV.below(), TV_SENDER.below())) put(level, table, Blocks.SPRUCE_PLANKS.defaultBlockState());
         for (int y = 1; y < 4; y++) for (BlockPos mast : List.of(TV_ANTENNA, TV_MAST)) put(level, mast.below(y), Blocks.COBBLESTONE_WALL.defaultBlockState());
@@ -217,7 +227,7 @@ public final class TestBench {
         player.getInventory().add(new ItemStack(AtRf.SCREWDRIVER.get()));
         player.getInventory().add(new ItemStack(AtRf.SERIAL_PORT_ITEM.get(), 16));
         int slot = 9;
-        for (var item : List.of(Items.LEVER, Items.REDSTONE_LAMP, Items.IRON_DOOR, Items.PISTON, Items.OAK_BUTTON, Items.DAYLIGHT_DETECTOR)) {
+        for (var item : List.of(Items.LEVER, Items.REDSTONE_LAMP, Items.IRON_DOOR, Items.PISTON, Items.OAK_BUTTON, Items.DAYLIGHT_DETECTOR, Items.PAPER)) {
             player.getInventory().setItem(slot++, new ItemStack(item, 16));
         }
     }
@@ -279,6 +289,8 @@ public final class TestBench {
                 "Microphone\n\nThe microphone beside the teletype is joined to the left radio, and is off. Click it, switch both radios on, and play a note block or a jukebox near it.\n\nThe radio sends while there is something to hear.",
                 "Photos\n\nThe camera is in the barrel. Lay a photo on the fax and it goes out as sound, for about 20 seconds.\n\nThe teletype on the other side prints nonsense while it hears a photo. So did real ones.",
                 "Computers and radio\n\nFit a SkyLink radio card, or join the TNC-1200 to a serial port. Then an audio cable to a radio, and type:\n\nradio\nradio screen\nradio say Hello\nradio network on",
+                "Printer\n\nThe Epstone beside the first computer is plugged into com4. Click it with paper. Then type:\n\nminestone-help | print -\nprint photo.png\n\nClick it with an empty hand to take a page.",
+                "Spectrum analyzer\n\nThe Pickaxe 8591 beside the television only needs an antenna. The knob moves along the air, the two keys below it zoom, and the blue one is the switch.\n\nClick its screen for the close-up. Hold keeps the strongest there was.",
                 "Your own files\n\nThe barrel behind the laptop has a USB drive, a CD, a floppy disc and its drive. Use a disc in the air to put files from your real computer on it.\n\nThen click the front of the computer with it. The files are in /drives, or behind Drives in Files.",
                 "USB receiver\n\nThe small Netherelec box needs no radio, only an antenna, and a USB cable to a computer. The one beside the laptop is plugged in.\n\nradio scan\nlists all that is on the air.\nradio screen\nshows it. Click a signal to hear it.",
                 "Television\n\nThe station is behind the spare setup. Switch the transmitter on at its left, then the television beside the laptop.\n\nClick the camera to aim it where you look, sneak and click to zoom. The buttons on the right of the television change channel and volume.",

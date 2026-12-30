@@ -1,20 +1,40 @@
 #!/bin/sh
 # run DRIVER PORT COMMAND [word]: what a command such as "lamp" does.
-drv=$1 port=$2 cmd=$3 word=$4 on_word=on off_word=off
+drv=$1 port=$2 cmd=$3 word=$4 on_word=on off_word=off show=
 . /etc/drivers/$drv || exit 1
 dir=/ports/$port
 if [ "$(cat $dir/device)" = empty ]; then echo "$cmd: nothing is plugged into $port" >&2; exit 1; fi
 
+print() { # A chest gives 0 only when it is empty, and 15 only when it is full.
+	if [ "$show" != percent ]; then echo $1
+	elif [ $1 -le 1 ]; then echo $1
+	else echo $((($1 - 1) * 100 / 14)); fi
+}
+
 if [ $kind = in ]; then
 	case "$word" in
-	"") cat $dir/in ;;
+	"") print $(cat $dir/in) ;;
 	wait)
 		old=$(cat $dir/in)
 		while new=$(cat $dir/in); [ "$new" = "$old" ]; do sleep 0.1; done
-		echo "$new" ;;
+		print "$new" ;;
 	*) echo "Use: $cmd, or $cmd wait" >&2; exit 1 ;;
 	esac
 	exit
+fi
+
+if [ $kind = pulse ]; then
+	case "$word" in
+	""|on) word=1 ;;
+	[1-9]|[1-5][0-9]|6[0-4]) ;;
+	*) echo "Use: $cmd, or $cmd and how many times, up to 64" >&2; exit 1 ;;
+	esac
+	while :; do
+		echo 15 > $dir/out; sleep 0.2; echo 0 > $dir/out
+		word=$((word - 1))
+		[ $word -gt 0 ] || exit 0
+		sleep 0.3
+	done
 fi
 
 case "$word" in

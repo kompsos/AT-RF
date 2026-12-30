@@ -3,7 +3,8 @@
 #
 # A driver is a small text file. To write your own, make a file in /etc/drivers with:
 #   name="What it is"
-#   kind=out            out sets a signal, in reads one
+#   kind=out            out sets a signal, pulse gives a short one, in reads one
+#   show=percent        optional, for a chest that is read
 #   on_word=open        optional extra word for "on"
 #   off_word=close      optional extra word for "off"
 LIBRARY=/usr/share/drivers
@@ -39,8 +40,8 @@ available)
 	for f in $LIBRARY/*; do
 		. $f
 		[ -f $INSTALLED/${f##*/} ] && mark="installed" || mark=""
-		[ $kind = out ] && what="sets a signal" || what="reads a signal"
-		printf '%-8s %-16s %-15s %s\n' "${f##*/}" "$name" "$what" "$mark"
+		[ $kind = in ] && what="reads a signal" || what="sets a signal"
+		printf '%-9s %-16s %-15s %s\n' "${f##*/}" "$name" "$what" "$mark"
 	done ;;
 install)
 	[ -n "$2" ] || fail "say which driver, such as: driver install lamp"

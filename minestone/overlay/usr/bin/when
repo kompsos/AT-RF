@@ -1,0 +1,32 @@
+#!/bin/sh
+# Runs a command each time a sensor passes a number.
+use() { cat >&2 <<'T'
+when SENSOR above NUMBER COMMAND     such as: when chest above 80 lamp on
+when SENSOR below NUMBER COMMAND     when daylight below 5 'lamp on; bell'
+when SENSOR is NUMBER COMMAND        when lever is 15 print report.txt
+The sensor is the command of a driver. Ctrl+C stops it. To keep a rule for good, see: automation
+T
+exit 1; }
+[ $# -ge 4 ] || use
+sensor=$1 how=$2 limit=$3
+shift 3
+case "$how" in above|below|is) ;; *) use ;; esac
+case "$limit" in ""|*[!0-9]*) use ;; esac
+command -v "$sensor" > /dev/null || { echo "when: there is no command called $sensor (see: driver list)" >&2; exit 1; }
+
+before=no
+while :; do
+	value=$("$sensor" 2>/dev/null)
+	case "$value" in
+	""|*[!0-9]*) sleep 3; continue ;; # Nothing is plugged in right now.
+	esac
+	now=no
+	case "$how" in
+	above) [ "$value" -gt "$limit" ] && now=yes ;;
+	below) [ "$value" -lt "$limit" ] && now=yes ;;
+	is) [ "$value" -eq "$limit" ] && now=yes ;;
+	esac
+	[ $now = yes ] && [ $before = no ] && sh -c "$*"
+	before=$now
+	sleep 0.5
+done

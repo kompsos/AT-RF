@@ -7,6 +7,7 @@ import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
 import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.PageItem;
 import kompsos.atrf.block.PhotoItem;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -34,6 +35,7 @@ import kompsos.atrf.block.SerialPortBlockEntity;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.net.Net;
 import kompsos.atrf.vm.Part;
+import kompsos.atrf.vm.Printer;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -142,6 +144,7 @@ public final class AtRf {
     public static final DeferredItem<CableItem> VIDEO_CABLE = cable("video_cable", CableItem.Kind.VIDEO);
     public static final DeferredItem<CamcorderItem> CAMCORDER = ITEMS.registerItem("stony_handycart", CamcorderItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<CameraItem> CAMERA = ITEMS.registerItem("polarock_600", CameraItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredItem<PageItem> PAGE_ITEM = ITEMS.registerItem("page", PageItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<PhotoItem> PHOTO_ITEM = ITEMS.registerItem("photo", PhotoItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<BlockItem> HUB_ITEM = ITEMS.registerSimpleBlockItem(HUB);
     public static final DeferredItem<BlockItem> JACK_ITEM = ITEMS.registerSimpleBlockItem(JACK);
@@ -185,6 +188,9 @@ public final class AtRf {
     /** The picture on a photo. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> PHOTO = COMPONENTS.registerComponentType(
             "photo", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
+    /** The text on a printed page. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> PAGE = COMPONENTS.registerComponentType(
+            "page", b -> b.persistent(com.mojang.serialization.Codec.string(0, Printer.MOST_TEXT)).networkSynchronized(ByteBufCodecs.stringUtf8(Printer.MOST_TEXT)));
     /** Which files are on a CD, a USB drive or a floppy disc. See {@link kompsos.atrf.block.Media}. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> MEDIUM = COMPONENTS.registerComponentType(
             "medium", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));

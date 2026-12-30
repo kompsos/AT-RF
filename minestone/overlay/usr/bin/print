@@ -1,0 +1,48 @@
+#!/bin/sh
+# Prints texts and pictures on the printer at a serial port.
+P=/mnt/atrf/printer
+fail() { echo "print: $*" >&2; exit 1; }
+[ -f $P/state ] || fail "this computer does not know printers"
+read -r state paper waiting answer < $P/state
+
+send() { # send FILE text|photo NAME
+	echo clear > $P/control
+	cat "$1" > $P/data
+	echo $2 > $P/control
+	read -r state paper waiting answer < $P/state
+	case "$answer" in
+	long) fail "$3 is too long, 40 pages are the most" ;;
+	full) fail "too many pages are waiting already" ;;
+	bad) fail "$3 is damaged" ;;
+	esac
+	[ "$paper" = 0 ] && echo "Printing $3. The printer is out of paper: click it with some." || echo "Printing $3."
+}
+
+case "$1" in
+"")
+	echo "print FILE     print a text or a picture"
+	echo "print -        print what comes in, such as: ls | print -"
+	echo "print stop     give up everything that waits"
+	case "$state" in
+	none) echo "No printer is plugged into a serial port." ;;
+	*) echo "The printer is $state, with $paper sheets of paper and $waiting pages waiting." ;;
+	esac
+	exit ;;
+stop) echo stop > $P/control; echo "Stopped."; exit ;;
+esac
+[ "$state" = none ] && fail "no printer is plugged into a serial port"
+T=/tmp/print.$$
+trap 'rm -f $T' EXIT
+for f in "$@"; do
+	if [ "$f" = - ]; then cat > $T; send $T text "it"; continue; fi
+	[ -d "$f" ] && fail "$f is a folder"
+	[ -f "$f" ] || fail "there is no file called $f"
+	case $(echo "$f" | tr A-Z a-z) in
+	*.png|*.jpg|*.jpeg|*.gif|*.bmp|*.ppm|*.pgm)
+		view ppm "$f" > $T || exit 1
+		send $T photo "$f" ;;
+	*)
+		[ "$(head -c 512 "$f" | tr -d '\000' | wc -c)" = "$(head -c 512 "$f" | wc -c)" ] || fail "$f is neither a text nor a picture"
+		send "$f" text "$f" ;;
+	esac
+done

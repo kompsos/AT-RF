@@ -10,7 +10,8 @@
 - **Microbloc Minestone**, the operating system, is a real Linux with a command line and a desktop. It opens pictures, sounds, texts and zip files, and you can write programs of your own in C, Lua or MicroPython.
 - **3D graphics cards** draw simple 3D worlds. The small block game *Caves* is included.
 - **Networks** by cable, phone line with a modem, or radio. They only reach computers in the same world, never the internet.
-- **Redstone**: a serial port reads and powers any block, with drivers for lamps, doors, pistons and sensors.
+- **Redstone**: a serial port reads and powers any block, with drivers for 24 kinds of things such as lamps, doors, rails, bells, chests and sensors. Rules such as `when chest above 80 lamp on` run by themselves.
+- **Printer**: put paper in and print texts and pictures. Pages can be read, given away or hung in an item frame.
 
 ![The inside of two computers](PICTURES/inside.png)
 
@@ -18,7 +19,7 @@
 
 - Transceivers, an old tube receiver, a CB radio, a 2 meter radio and a scanner, from 100 kHz to 148 MHz in AM and FM.
 - **Antennas**: 16 kinds, such as whips, dipoles, beams, loops and dishes. Each is made for its own frequencies. Height, power, distance and hills all count.
-- **See the signals**: the screen of a radio or a computer shows everything on the air around you.
+- **See the signals**: the screen of a radio or a computer shows everything on the air around you, and a **spectrum analyzer** shows how strong each signal is from 100 kHz to 1800 MHz.
 - **Text** with a teletype, **photos** with a camera and a photo fax, **Morse code** with a paddle, and **sound** with a microphone that hears the game around it.
 - Amplifiers, antenna tuners and switches to go in between.
 - A **USB receiver** and radio cards join computers to the radio.

@@ -62,6 +62,7 @@ public enum Brand {
     SANDSTONE("Sandstone", "Holds more than it looks", 0xC9A85C, 0x3A2A12, "sandstone"),
     MAXSHELL("Maxshell", "Survives any explosion", 0x16181C, 0xE8B23A, "maxshell"),
     IOMEGALITH("Iomegalith", "Big blocks of data", 0x2C6E8E, 0xFFFFFF, "iomegalith"),
+    EPSTONE("Epstone", "Every dot in its place", 0x1D3F8C, 0xFFFFFF, "epstone", "page"),
     MICROBLOC("Microbloc", "Makers of Minestone", 0x3A7D44, 0xFFFFFF, "minestone"),
     NONE("Cables and tools", "", 0x6B6E76, 0xFFFFFF, "serial", "display", "peripheral", "antenna", "audio", "usb", "video", "screwdriver");
 

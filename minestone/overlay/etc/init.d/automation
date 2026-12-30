@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs the rules in /etc/automation. Write them with: automation add
+PIDS=/var/run/automation
+stop() {
+	[ -f $PIDS ] && while read -r pid; do kill "$pid" 2>/dev/null; done < $PIDS
+	rm -f $PIDS
+}
+case "$1" in
+start)
+	stop
+	[ -f /etc/automation ] && while read -r sensor how limit command; do
+		[ -n "$command" ] || continue
+		when "$sensor" "$how" "$limit" "$command" < /dev/null > /dev/null 2>&1 &
+		echo $! >> $PIDS
+	done < /etc/automation ;;
+stop) stop ;;
+esac
+exit 0

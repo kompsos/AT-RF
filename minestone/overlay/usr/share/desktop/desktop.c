@@ -597,8 +597,8 @@ static void edit_draw(struct window *w) {
 	int x = LEFT(w), y = TOP(w), i, at = 0, cols = edit_cols(w), rows = edit_rows(w), lines = 0, k;
 	char out[256];
 	fill(x, y, WIDE(w), HIGH(w), GRAY);
-	button(x + 4, y + 3, 56, "Save", 0);
-	text_max(x + 70, y + 6, SHADE, CLEAR, e->path, cols - 10);
+	button(x + 4, y + 3, 56, "Save", 0); button(x + 64, y + 3, 56, "Print", 0);
+	text_max(x + 130, y + 6, SHADE, CLEAR, e->path, cols - 17);
 	fill(x + 2, y + 28, WIDE(w) - 4, HIGH(w) - 30, PAPER);
 	frame(x + 2, y + 28, WIDE(w) - 4, HIGH(w) - 30, DARK, WHITE);
 	for (i = 0; i < e->n; i++) if (e->t[i] == '\n') lines++;
@@ -640,6 +640,19 @@ static void edit_save(struct window *w) {
 	fclose(f);
 	edit_title(w);
 	redraw = 1;
+}
+static void edit_print(struct editor *e) { /* What is in the window, also when it isn't saved */
+	char line[80] = "";
+	FILE *f = popen("print - > /tmp/printed 2>&1", "w");
+	if (!f) return;
+	fwrite(e->t, 1, e->n, f);
+	pclose(f);
+	f = fopen("/tmp/printed", "r");
+	if (!f) return;
+	if (!fgets(line, sizeof line, f)) line[0] = 0;
+	fclose(f);
+	if (strchr(line, '\n')) *strchr(line, '\n') = 0;
+	tell(line);
 }
 static void edit_insert(struct editor *e, const char *k, int n) {
 	if (e->n + n + 1 > e->room) { e->room = (e->n + n) * 2 + 256; e->t = realloc(e->t, e->room); }
@@ -688,6 +701,7 @@ static void edit_mouse(struct window *w, int x, int y, int down, int twice) {
 	struct editor *e = w->data;
 	int row, col = 0, at = 0, want;
 	if (down == 1 && inside(x, y, 4, 3, 56, 22)) { edit_save(w); return; }
+	if (down == 1 && inside(x, y, 64, 3, 56, 22)) { edit_print(e); return; }
 	if (down < 0 || y < 31) return;
 	if (x >= WIDE(w) - 18) {
 		int lines = 1, i;
@@ -809,7 +823,8 @@ static struct window *open_settings(void) {
 
 /* ------------------------------------------------------------------ drivers */
 
-#define DRIVERS 12
+#define DRIVERS 30
+#define DRV_COLUMN ((WIDE(w) - 12) / 3) /* Three beside each other */
 struct drivers {
 	int ports, n, chosen;                       /* chosen: a port */
 	char device[4][12], driver[4][24], command[4][24], kind[4], signal[4][8];
@@ -866,6 +881,7 @@ static void drv_draw(struct window *w) {
 		if (d->device[i][0]) text(x + 60, py + 5, ink, CLEAR, d->command[i]);
 		else text(x + 220, py + 5, ink, CLEAR, d->command[i]);
 		if (d->kind[i] == 'o') { button(x + WIDE(w) - 150, py + 2, 40, "On", 0); button(x + WIDE(w) - 106, py + 2, 40, "Off", 0); }
+		if (d->kind[i] == 'p') button(x + WIDE(w) - 150, py + 2, 84, "Once", 0);
 		sprintf(line, "%2s", d->signal[i]);
 		text(x + WIDE(w) - 56, py + 5, ink, CLEAR, line);
 		fill(x + WIDE(w) - 32, py + 6, 16, 14, atoi(d->signal[i]) ? RED : DARK);
@@ -874,10 +890,10 @@ static void drv_draw(struct window *w) {
 	sprintf(line, d->n ? "Use com%d for:" : "There are no drivers on this disk.", d->chosen + 1);
 	text(x + 8, y, BLACK, CLEAR, line);
 	for (i = 0; i < d->n; i++) {
-		int bx = x + 6 + i % 2 * (WIDE(w) / 2 - 4), by = y + 20 + i / 2 * 26;
-		button(bx, by, WIDE(w) / 2 - 10, d->what[i], 0);
+		int bx = x + 6 + i % 3 * DRV_COLUMN, by = y + 20 + i / 3 * 26;
+		button(bx, by, DRV_COLUMN - 4, d->what[i], 0);
 	}
-	button(x + 6, y + 24 + (d->n + 1) / 2 * 26, WIDE(w) / 2 - 10, "Take the driver off", 0);
+	button(x + 6, y + 24 + (d->n + 2) / 3 * 26, DRV_COLUMN + 16, "Take the driver off", 0);
 }
 static void drv_mouse(struct window *w, int x, int y, int down, int twice) {
 	struct drivers *d = w->data;
@@ -894,15 +910,16 @@ static void drv_mouse(struct window *w, int x, int y, int down, int twice) {
 			if (f) { fputs(x < WIDE(w) - 108 ? "15" : "0", f); fclose(f); }
 			drv_ports(d);
 		}
+		if (d->kind[port] == 'p' && x >= WIDE(w) - 150 && x < WIDE(w) - 66) { snprintf(command, sizeof command, "%s &", d->command[port]); run_quiet(command); }
 		return;
 	}
 	y -= 34 + d->ports * 30;
-	i = y / 26 * 2 + (x > WIDE(w) / 2);
-	if (y < 0) return;
+	if (y < 0 || x < 6) return;
+	i = y / 26 * 3 + ((x - 6) / DRV_COLUMN > 2 ? 2 : (x - 6) / DRV_COLUMN);
 	if (i < d->n) {
 		sprintf(command, "driver install %s && driver attach %s com%d", d->names[i], d->names[i], d->chosen + 1);
 		run_quiet(command);
-	} else if (y >= (d->n + 1) / 2 * 26 && x < WIDE(w) / 2) { sprintf(command, "driver detach com%d", d->chosen + 1); run_quiet(command); }
+	} else if (y >= (d->n + 2) / 3 * 26 && x < DRV_COLUMN + 22) { sprintf(command, "driver detach com%d", d->chosen + 1); run_quiet(command); }
 	drv_ports(d);
 }
 static void drv_tick(struct window *w) {
@@ -912,7 +929,7 @@ static void drv_tick(struct window *w) {
 	if (drv_ports(d)) redraw = 1;
 }
 static struct window *open_drivers(void) {
-	struct window *w = open_window("Drivers", I_DRIVER, 400, 330, sizeof(struct drivers));
+	struct window *w = open_window("Drivers", I_DRIVER, 480, 430, sizeof(struct drivers));
 	struct drivers *d;
 	struct dirent *e;
 	char path[300], kind;

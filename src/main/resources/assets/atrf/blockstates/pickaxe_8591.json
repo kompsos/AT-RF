@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/pickaxe_8591"
+    },
+    "facing=east": {
+      "model": "atrf:block/pickaxe_8591",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/pickaxe_8591",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/pickaxe_8591",
+      "y": 270
+    }
+  }
+}

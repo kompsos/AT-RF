@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/epstone_lx300"
+    },
+    "facing=east": {
+      "model": "atrf:block/epstone_lx300",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/epstone_lx300",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/epstone_lx300",
+      "y": 270
+    }
+  }
+}

@@ -1236,6 +1236,23 @@ def flat():
                            "..g.............",
                            "................"],
            {"h": (124, 36, 28), "r": (184, 58, 46), "l": (220, 100, 84), "s": (214, 218, 224), "g": (140, 144, 151)}, "item/handheld")
+    sprite("page", ["................",
+                    "..eeeeeeeeeee...",
+                    "..hwwwwwwwwwhe..",
+                    "..ewkkkwkkwwee..",
+                    "..hwwwwwwwwwhe..",
+                    "..egggggggggee..",
+                    "..hgkkgkkkkghe..",
+                    "..egggggggggee..",
+                    "..hwwwwwwwwwhe..",
+                    "..ewkkkkwkkwee..",
+                    "..hwwwwwwwwwhe..",
+                    "..egggggggggee..",
+                    "..hgkkkgkggghe..",
+                    "..egggggggggee..",
+                    "...eeeeeeeeeee..",
+                    "................"],
+           {"e": (196, 198, 190), "h": (120, 124, 122), "w": (244, 242, 230), "g": (208, 232, 208), "k": (84, 82, 100)})
     Image.new("RGBA", (4, 4), (255, 255, 255, 255)).save(ASSETS / "textures/white.png")
 
 
@@ -1731,6 +1748,41 @@ def gear():
         for z in (3.6, 10.6): a.box([x, 0, z], [x + 0.8, 0.2, z + 0.8], CHIP, skip=("up",))
     a.save(); placed("iomegalith_slab", at(1.3, 4))
 
+    # Hewlett-Pickaxe 8591: a spectrum analyzer. The trace, its lamp and the mark on the knob are drawn by GearRenderer.
+    a = Atlas("pickaxe_8591", 256, 4)
+    body, panel, key = (206, 200, 182), (178, 172, 154), (232, 228, 214)
+
+    def front(f):
+        f.sunk(2, 2, 38, 30, (58, 60, 62)); f.rect(4, 4, 36, 28, (10, 22, 20))
+        for x in (42, 48): f.raised(x, 18, x + 4, 22, key)
+        f.pixels(42, 18, ("..", "ww"), {"w": (60, 62, 66)}); f.pixels(48, 18, (".w", "ww"), {"w": (60, 62, 66)})
+        f.raised(42, 26, 48, 30, (112, 160, 206)); f.rect(4, 32, 20, 34, (28, 116, 184))
+    a.box([1, 0.3, 2], [15, 9, 14], body, paint={"north": front, "south": lambda f: f.slots(28, 6, f.w - 6, f.h - 8, panel, 3),
+                                                 "east": lambda f: f.slots(8, 8, f.w - 8, 20, panel, 3), "west": lambda f: f.slots(8, 8, f.w - 8, 20, panel, 3), "up": lambda f: f.sunk(6, 6, f.w - 6, f.h - 6, tint(body, -8))})
+    knob(a, 12.5, 6.6, 1.1, 2, (70, 72, 78), (120, 122, 128), 0.42)
+    for x in (0.6, 14.6): a.box([x, 1.5, 2.6], [x + 0.8, 7.8, 3.6], (70, 72, 78))
+    socket(a, 4, 3, 14, brass)
+    for x in (1.6, 12.8):
+        for z in (2.8, 11.6): a.box([x, 0, z], [x + 1.6, 0.3, z + 1.6], CHIP, skip=("up",))
+    a.save(); placed("pickaxe_8591", at(0.8, 1.5))
+
+    # Epstone LX-300: a dot matrix printer. The head, the paper and the lamps are drawn by GearRenderer.
+    a = Atlas("epstone_lx300", 256, 4)
+    body, dark = (222, 218, 202), (38, 39, 44)
+
+    def panel_(f):
+        f.sunk(38, 2, 50, 8, (92, 96, 104)); f.raised(6, 10, 12, 14, (150, 154, 162)); f.raised(14, 10, 20, 14, (150, 154, 162)); f.rect(4, 20, 16, 22, (29, 63, 140))
+    a.box([1, 0.2, 3], [15, 5.6, 13], body, paint={"north": panel_, "east": lambda f: f.slots(8, 8, f.w - 8, 16, tint(body, -34), 3), "west": lambda f: f.slots(8, 8, f.w - 8, 16, tint(body, -34), 3),
+                                                   "up": lambda f: f.rect(6, 8, f.w - 6, f.h - 8, dark)}, skip=())
+    a.box([1, 5.6, 3], [15, 7, 5.6], body, skip=("down",)); a.box([1, 5.6, 11.4], [15, 7, 13], body, skip=("down",))
+    a.box([1, 5.6, 5.6], [2.6, 7, 11.4], body, skip=("down", "north", "south")); a.box([13.4, 5.6, 5.6], [15, 7, 11.4], body, skip=("down", "north", "south"))
+    a.box([2.6, 6.1, 6.5], [13.4, 6.4, 6.8], STEEL); a.box([2.6, 5.7, 7.5], [13.4, 6.8, 8.1], (30, 31, 35))
+    a.box([15, 5.6, 7.3], [15.6, 6.9, 8.6], (70, 72, 78), skip=("west",))
+    a.box([3.8, 1.4, 13], [6.2, 2.6, 13.35], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, BLUE)})
+    for x in (1.6, 12.8):
+        for z in (3.8, 10.8): a.box([x, 0, z], [x + 1.6, 0.2, z + 1.4], CHIP, skip=("up",))
+    a.save(); placed("epstone_lx300", at(0.8, 2))
+
     # The instant camera and what comes out of it
     def camera(box):
         white, black = (232, 230, 222), (38, 39, 44)
@@ -1912,6 +1964,10 @@ def brands():
     d.ellipse(R(5, 5.4, 11, 11.4), (240, 214, 140)); d.ellipse(R(6.6, 7, 9.4, 9.8), (22, 24, 28))
     d = logo((44, 110, 142))                                                    # Iomegalith: a standing stone on a slab
     d.polygon(P((6, 2.5), (10, 3.2), (10.6, 11), (5.4, 11)), (222, 230, 236)); d.polygon(P((8.4, 2.9), (10, 3.2), (10.6, 11), (8.6, 11)), (164, 180, 192)); d.rectangle(R(2.6, 11, 13.4, 13.6), W)
+    d = logo((29, 63, 140))                                                     # Epstone: a sheet of dots out of a stone
+    d.rectangle(R(4.6, 2, 11.4, 10), W); d.rectangle(R(2.4, 9.4, 13.6, 13.6), (150, 158, 172)); d.rectangle(R(2.4, 9.4, 13.6, 10.6), (196, 202, 212))
+    for y in (3.4, 5.2, 7):
+        for x in (5.8, 7.4, 9): d.ellipse(R(x, y, x + 1.1, y + 1.1), (29, 63, 140))
     d = logo()                                                                  # Microbloc: four blocks
     for x, y, c in ((2, 2, (126, 190, 80)), (8.5, 2, (150, 110, 72)), (2, 8.5, (142, 146, 152)), (8.5, 8.5, (92, 206, 220))): d.rectangle(R(x, y, x + 5.5, y + 5.5), c)
     d = logo()                                                                  # No brand: a plug
@@ -1965,7 +2021,7 @@ def data():
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
     gear = ("hollowcrafters_s38", "kenwoodland_ts440", "midlantern_cb", "icoal_mobile", "redstone_shack_scanner", "amethytron_amplifier", "amethytron_tuner", "amethytron_switch", "vibroblock_paddle", "redstone_shack_speaker", "cactuscraft_whip", "cactuscraft_beam", *(f"cactuscraft_{n}" for n in ("dipole", "folded_dipole", "inverted_v", "loop", "ground_plane", "j_pole", "discone", "turnstile")),
-            *(f"skyhopper_{n}" for n in ("log_periodic", "quad", "helix", "dish")), "redstone_shack_telescope", "redstone_shack_rabbit_ears", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab")
+            *(f"skyhopper_{n}" for n in ("log_periodic", "quad", "helix", "dish")), "redstone_shack_telescope", "redstone_shack_rabbit_ears", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab", "pickaxe_8591", "epstone_lx300")
     for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
@@ -2021,6 +2077,8 @@ def data():
     shaped("redstone_shack_rabbit_ears", 1, "1 1", " E ", "PPP")
     shaped("tellystone_33", 1, "I4I", "BMB", "TRT")
     shaped("xerocks_telecopier", 1, "GGG", "3M3", "TRT")
+    shaped("pickaxe_8591", 1, "INI", "GMA", "IQI")
+    shaped("epstone_lx300", 1, "INI", "RMR", "IUI")
     shaped("quartztronics_tnc", 1, "INI", "RAR", "TTT")
     shaped("netherelec_sdr", 1, "INI", "QAR", "INI")
     shaped("usb_cable", 2, "NIN", "CCC", "NSN")

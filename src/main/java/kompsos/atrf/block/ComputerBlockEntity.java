@@ -404,6 +404,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         ports.modem.tick(JackBlockEntity::modem);
         runRadio();
         runTv();
+        runPrinter();
         sendSound();
         if (machine.terminal().takeBells() > 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35F, 1.4F);
         if (level.getGameTime() % SCREEN_INTERVAL == 0) sendScreen(level, worldPosition);
@@ -429,6 +430,14 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     @Override
     Nic nic() {
         return ports.network;
+    }
+
+    /** The first printer on a serial cable gets everything. */
+    private void runPrinter() {
+        PrinterBlockEntity printer = null;
+        for (int i = 0; i < Ports.COUNT && printer == null; i++) if (cables[i] != null && level.isLoaded(cables[i]) && level.getBlockEntity(cables[i]) instanceof PrinterBlockEntity box) printer = box;
+        if (printer == null) ports.printer.fitted = ports.printer.busy = false;
+        else printer.serve(ports.printer);
     }
 
     private void sendSound() {

@@ -5,6 +5,7 @@ import kompsos.atrf.Brand;
 import kompsos.atrf.BrandShelf;
 import kompsos.atrf.net.KeysPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
+import kompsos.atrf.block.AnalyzerBlockEntity;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.CabledBlockEntity;
@@ -19,10 +20,12 @@ import kompsos.atrf.block.LaptopKind;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.Slot;
+import kompsos.atrf.client.AnalyzerScreen;
 import kompsos.atrf.client.ComputerScreen;
 import kompsos.atrf.client.ComputerSound;
 import kompsos.atrf.client.DeskScreen;
 import kompsos.atrf.client.KeyboardScreen;
+import kompsos.atrf.client.PageScreen;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.dev.TestWorldClient;
 import kompsos.atrf.vm.Part;
@@ -44,6 +47,7 @@ import kompsos.atrf.block.GearBlock;
 import kompsos.atrf.block.GearBlockEntity;
 import kompsos.atrf.block.MicrophoneBlockEntity;
 import kompsos.atrf.block.PhotoFaxBlockEntity;
+import kompsos.atrf.block.PrinterBlockEntity;
 import kompsos.atrf.block.RadioBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
 import kompsos.atrf.block.TelevisionBlockEntity;
@@ -123,7 +127,30 @@ public final class SelfTest {
             emptyHand();
             step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
             prompt("prompt", () -> {}, "minestone:~#", 1600);
+            // What came with 0.14.0 is drawn once, and its screens are opened once.
+            step("paper and power", () -> server(level -> {
+                if (level.getBlockEntity(TestBench.PRINTER) instanceof GearBlockEntity printer) {
+                    final CompoundTag tag = printer.saveWithoutMetadata(level.registryAccess());
+                    tag.putInt("paper", 20);
+                    printer.loadWithComponents(tag, level.registryAccess());
+                }
+                if (level.getBlockEntity(TestBench.ANALYZER) instanceof AnalyzerBlockEntity analyzer) {
+                    final CompoundTag tag = new CompoundTag();
+                    tag.putString("do", "power");
+                    analyzer.act(null, tag);
+                }
+            }), null, 5);
+            command("driver available | print -");
+            step("the page is done", () -> {}, () -> GAME.level.getBlockEntity(TestBench.PRINTER) instanceof PrinterBlockEntity printer && printer.pages() == 1, 400);
             picture("q-running");
+            step("read the page", () -> GAME.setScreen(new PageScreen(((PrinterBlockEntity) GAME.level.getBlockEntity(TestBench.PRINTER)).last().get(AtRf.PAGE))), null, 5);
+            picture("q-page");
+            view(-1.5, -60, -2.8, 180, 10);
+            step("the analyzer", () -> GAME.setScreen(null), () -> GAME.level.getBlockEntity(TestBench.ANALYZER) instanceof AnalyzerBlockEntity analyzer && analyzer.scopes > 3, 100);
+            picture("q-analyzer");
+            step("its screen", () -> GAME.setScreen(new AnalyzerScreen((AnalyzerBlockEntity) GAME.level.getBlockEntity(TestBench.ANALYZER))), null, 40);
+            picture("q-analyzer-screen");
+            step("away", () -> GAME.setScreen(null), null, 2);
             return;
         }
         if ("laptop".equals(System.getenv("ATRF_ONLY"))) { // To try just this part while working on it.
@@ -1642,7 +1669,7 @@ public final class SelfTest {
             made.add(recipe.assemble(input, level.registryAccess()).getItem());
         }
         for (Item item : BuiltInRegistries.ITEM) {
-            if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item) && item != AtRf.PHOTO_ITEM.get() && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " can't be made");
+            if (BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && !made.contains(item) && item != AtRf.PHOTO_ITEM.get() && item != AtRf.PAGE_ITEM.get() && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " can't be made");
             if (Brand.of(item) == null && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(AtRf.ID) && item != AtRf.BRAND_BANNER.get() && item != AtRf.LOGO.get()) wrong.add(item + " has no brand");
             for (Component line : new ItemStack(item).getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL)) {
                 if (line.getString().contains("tooltip.atrf") || line.getString().contains("item.atrf") || line.getString().contains("block.atrf")) wrong.add(item + " says " + line.getString());

@@ -17,6 +17,9 @@ lamp on                      then use the block by name
 lamp on | off | toggle | 0 to 15      set a signal
 lever                                 read a signal, 0 to 15
 lever wait                            wait until the signal changes
+bell | bell 3                         a short signal, or a few
+when chest above 80 lamp on           do something when a sensor passes a number
+automation add chest above 80 bell    the same, also after a restart
 
 network                      show the other computers on the network
 dial 555-1234                call another computer with the modem
@@ -34,6 +37,7 @@ unzip things.zip             unpack a zip, zip NEW.zip FILES makes one
 play lantern                 play a song or a .wav file, for a sound card
 towav song.mp3               turn an MP3, OGG or FLAC file into a .wav file
 caves                        a small world of blocks, for a 3D card
+print FILE                   print a text or a picture, ls | print - prints a list
 To draw with a program of your own: /usr/lib/tcc/include/minestone.h
 Also here: nano, vi, lua, micropython, tcc, top, less, awk
 Type poweroff to switch the computer off.

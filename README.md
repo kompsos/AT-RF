@@ -88,6 +88,11 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Files on computers**: `open` shows or plays a file with the program that fits it, and so does a double click in Files. `view` shows PNG, JPEG, GIF
   and BMP pictures, `zip` and `unzip` pack and unpack, `play` plays `.wav` files, and `radio play` sends one through a radio card. Computers from
   before 0.10.0 need their system installed again from the disc.
+- **Printer**: join an Epstone LX-300 to a serial port with a **Serial Cable** and click it with paper. `print FILE` prints a text or a picture,
+  `ls | print -` prints what a command says, and the editor of the desktop has a Print button. Click the printer to take the pages. Use one in the
+  air to read it, or put it in an item frame.
+- **Spectrum analyzer**: a Hewlett-Pickaxe 8591 with an antenna shows every signal from 100 kHz to 1800 MHz and how strong it is. Its knob moves along
+  the frequencies and the keys below it zoom. Click its screen for the close-up, with markers, a history and the strongest signals.
 - **Your own files**: use a Sandstone Cruiser USB drive (64 MB), a Verbatlith CD-RW (650 MB) or a Maxshell floppy disc (1.4 MB) in the air, and pick files
   from your real computer or drop them on the window. A USB drive goes into the socket in the front of a PC or the side of a laptop, a CD into the disc
   drive, and a floppy disc into the Iomegalith Slab, an external drive with a **USB Cable**. The computer finds them in `/drives`, and with the
@@ -114,7 +119,9 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Creative tab**: sorted by brand, with a banner above each. Buttons on the left show one kind of thing, the logos on the right jump to a brand,
   and the search field also finds brands and what a thing is for.
 - **Analog Serial Port** and **Serial Cable** (16 blocks): read and power any block from one of the four com ports.
-- **Drivers** for lamps, doors, pistons, levers, buttons and sensors.
+- **Drivers** for 24 kinds of redstone things, such as lamps, doors, rails, bells, dispensers, chests, daylight sensors and sculk sensors. `driver available` lists them.
+- **Automation**: `when chest above 80 lamp on` does something each time a sensor passes a number, and `automation add` keeps such a rule running, also
+  after a restart. Printing, drivers and automation need the system of 0.14.0, so install it again from the disc on older computers.
 
 A pre-built computer takes memory, disks and cards from any brand, but only its own maker's motherboard and power
 supply. A computer that is picked up keeps its parts, and its item looks the way it was left: a shut laptop stays shut.

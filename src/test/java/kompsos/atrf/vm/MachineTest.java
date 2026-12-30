@@ -340,6 +340,62 @@ class MachineTest {
         usb.close();
     }
 
+    /** Prints a list and a picture, and runs rules that wait for a sensor. */
+    @Test
+    void printsAndAutomates() throws Exception {
+        ports.setDevice(0, "minecraft:redstone_lamp");
+        ports.setDevice(1, "minecraft:chest");
+        ports.setDevice(2, "minecraft:bell");
+        final var image = new java.awt.image.BufferedImage(400, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        final var g = image.createGraphics();
+        g.setColor(java.awt.Color.RED);
+        g.fillRect(0, 0, 400, 200);
+        g.dispose();
+        final var out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", out);
+        final Medium usb = new Medium(dir.resolve("usb"), 20_000_000, n -> true);
+        store(usb, "red.PNG", out.toByteArray());
+        ports.usb = usb;
+        machine = new Machine(MachineSpec.factory(dir.resolve("disk.img")), ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+        run("print /etc/issue", "no printer is plugged");
+        ports.printer.fitted = true;
+        ports.printer.paper = 5;
+        run("driver available | print -", "Printing it.");
+        final String page = ports.printer.next().text();
+        assertTrue(page.contains("sculk") && page.contains("Copper bulb"), page);
+        run("print /drives/usb/red.PNG", "Printing /drives/usb/red.PNG.");
+        final var picture = ports.printer.next().picture();
+        assertTrue((picture.get(80, 60) & 0xFF00FF) == 0xE8002C, "red in the middle: " + Integer.toHexString(picture.get(80, 60)));
+        assertEquals(0xE8E4DC, picture.get(80, 5), "white above");
+        run("print /drives/usb /nothing", "is a folder");
+        run("print", "5 sheets");
+
+        run("for d in lamp chest bell; do driver install $d; done; driver attach lamp com1; driver attach chest com2; driver attach bell com3", "Use it with: bell");
+        ports.setIn(1, 15);
+        run("echo full-$(chest)", "full-100");
+        ports.setIn(1, 1);
+        run("echo little-$(chest)", "little-1");
+        type("bell");
+        await(() -> ports.out(2) == 15, "the bell starts");
+        await(() -> ports.out(2) == 0, "the bell ends");
+        run("automation add chest above 80 lamp on", "Added");
+        run("automation add chest below 20 lamp off", "Added");
+        run("automation add chest around 20 lamp off", "above, below or is");
+        run("automation", "2  when chest below 20 lamp off");
+        ports.setIn(1, 15);
+        await(() -> ports.out(0) == 15, "the rule for a full chest");
+        ticks(100); // The other rule has to see it full too.
+        ports.setIn(1, 0);
+        await(() -> ports.out(0) == 0, "the rule for an empty chest");
+        run("automation remove 1; automation", "1  when chest below 20 lamp off");
+        run("service list", "automation  starts with the computer");
+        run("service off automation; ps | grep -c '[w]hen chest'", "0");
+        machine.close().get();
+        usb.close();
+    }
+
     /** The converter of the system gives the same sound for every kind of file, and as much of it as there is. */
     @Test
     void turnsSoundIntoWav() throws Exception {

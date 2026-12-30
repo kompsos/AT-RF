@@ -217,7 +217,7 @@ final class RadioScreen extends Screen {
     }
 
     /** From black through blue and yellow to white, with blue and red swapped as pictures want it. */
-    private static int heat(int level) {
+    static int heat(int level) {
         final double t = level / 60.0;
         final int r = (int) (255 * Math.clamp(t * 2.4 - 0.6, 0, 1)), g = (int) (255 * Math.clamp(t * 1.8 - 0.4, 0, 1)), b = (int) (255 * Math.clamp(t < 0.5 ? t * 2 + 0.1 : 2.2 - t * 2.4 + Math.max(0, t - 0.8) * 5, 0, 1));
         return 0xFF000000 | b << 16 | g << 8 | r;
