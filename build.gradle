@@ -47,6 +47,11 @@ neoForge {
             server()
             programArgument '--nogui'
         }
+        // Loads the mod the way a dedicated server does, then quits.
+        serverCheck {
+            type = 'gameTestServer'
+            gameDirectory = project.file('run-selftest/server')
+        }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO
         }

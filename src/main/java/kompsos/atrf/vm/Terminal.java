@@ -430,6 +430,11 @@ public final class Terminal {
         return snapshot((1 << ROWS) - 1);
     }
 
+    /** The cursor and keyboard mode without any rows. */
+    public synchronized Update none() {
+        return snapshot(0);
+    }
+
     private Update snapshot(int rows) {
         final int n = Integer.bitCount(rows);
         final char[] c = new char[n * COLS];

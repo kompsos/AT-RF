@@ -1,0 +1,19 @@
+{
+  "itemGroup.atrf": "AT/RF",
+  "block.atrf.dellslate_433d": "Dellslate System 433D",
+  "block.atrf.serial_port": "Analog Serial Port",
+  "item.atrf.serial_cable": "Serial Cable",
+  "tooltip.atrf.serial_port": "Goes on the side of any block. Sends and reads redstone signals.",
+  "tooltip.atrf.serial_cable": "Click a serial port, then a computer.",
+  "tooltip.atrf.serial_cable.held": "One end is plugged in at %s",
+  "tooltip.atrf.disk": "Has a used disk inside",
+  "message.atrf.cable.start": "Now click the other end",
+  "message.atrf.cable.done": "Plugged into com%s",
+  "message.atrf.cable.unplugged": "Unplugged from com%s",
+  "message.atrf.cable.too_far": "The cable is too short. It reaches %s blocks",
+  "message.atrf.cable.same": "The other end goes into a %s",
+  "message.atrf.cable.port_used": "This port already has a cable. Sneak and click it with an empty hand to unplug it",
+  "message.atrf.cable.computer_full": "All four serial ports of this computer are in use",
+  "screen.atrf.keys": "Esc: step away    Shift+Esc: Esc key    Ctrl+Shift+V: paste",
+  "screen.atrf.off": "The computer is off. Click the power button."
+}

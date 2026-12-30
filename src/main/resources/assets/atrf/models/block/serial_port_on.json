@@ -1,0 +1,200 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "all": "atrf:block/serial_port_on",
+    "particle": "atrf:block/serial_port_on"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        0,
+        4
+      ],
+      "to": [
+        12,
+        2,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            4.0,
+            1.0
+          ],
+          "texture": "#all"
+        },
+        "south": {
+          "uv": [
+            4.0,
+            0.0,
+            8.0,
+            1.0
+          ],
+          "texture": "#all"
+        },
+        "east": {
+          "uv": [
+            8.0,
+            0.0,
+            12.0,
+            1.0
+          ],
+          "texture": "#all"
+        },
+        "west": {
+          "uv": [
+            12.0,
+            0.0,
+            16.0,
+            1.0
+          ],
+          "texture": "#all"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            1.0,
+            4.0,
+            5.0
+          ],
+          "texture": "#all"
+        },
+        "down": {
+          "uv": [
+            4.0,
+            1.0,
+            8.0,
+            5.0
+          ],
+          "texture": "#all"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        2,
+        6.5
+      ],
+      "to": [
+        10.5,
+        3,
+        9.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            8.0,
+            1.0,
+            10.5,
+            1.5
+          ],
+          "texture": "#all"
+        },
+        "south": {
+          "uv": [
+            10.5,
+            1.0,
+            13.0,
+            1.5
+          ],
+          "texture": "#all"
+        },
+        "east": {
+          "uv": [
+            13.0,
+            1.0,
+            14.5,
+            1.5
+          ],
+          "texture": "#all"
+        },
+        "west": {
+          "uv": [
+            14.5,
+            1.0,
+            16.0,
+            1.5
+          ],
+          "texture": "#all"
+        },
+        "up": {
+          "uv": [
+            0.0,
+            5.0,
+            2.5,
+            6.5
+          ],
+          "texture": "#all"
+        }
+      }
+    },
+    {
+      "from": [
+        7.5,
+        2,
+        10.4
+      ],
+      "to": [
+        8.5,
+        2.4,
+        11.4
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2.5,
+            5.0,
+            3.0,
+            5.5
+          ],
+          "texture": "#all"
+        },
+        "south": {
+          "uv": [
+            3.0,
+            5.0,
+            3.5,
+            5.5
+          ],
+          "texture": "#all"
+        },
+        "east": {
+          "uv": [
+            3.5,
+            5.0,
+            4.0,
+            5.5
+          ],
+          "texture": "#all"
+        },
+        "west": {
+          "uv": [
+            4.0,
+            5.0,
+            4.5,
+            5.5
+          ],
+          "texture": "#all"
+        },
+        "up": {
+          "uv": [
+            4.5,
+            5.0,
+            5.0,
+            5.5
+          ],
+          "texture": "#all"
+        }
+      },
+      "neoforge_data": {
+        "block_light": 15,
+        "sky_light": 15
+      },
+      "shade": false
+    }
+  ]
+}

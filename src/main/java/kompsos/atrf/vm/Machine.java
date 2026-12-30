@@ -93,6 +93,11 @@ public final class Machine {
         return power;
     }
 
+    /** True from the moment the power button is pressed until the machine is really off. */
+    public boolean isOn() {
+        return switchedOn || power != Power.OFF;
+    }
+
     /** Goes up whenever the disk is used. Drives the disk light. */
     public long diskAccesses() {
         return diskAccesses;
@@ -128,12 +133,12 @@ public final class Machine {
 
     private void slice() throws IOException {
         if (switchedOn) {
-            switchedOn = false;
             askPowerOff = false;
             postTick = 0;
             keyboard.clear();
             terminal.clear();
             power = Power.STARTING;
+            switchedOn = false;
         }
         if (askPowerOff && (board == null || !board.requestPowerOff())) {
             cutPower();
@@ -207,6 +212,7 @@ public final class Machine {
         askPowerOff = switchedOn = false;
         ports.clearOutputs();
         terminal.clear();
+        terminal.takeBells();
         power = Power.OFF;
     }
 
