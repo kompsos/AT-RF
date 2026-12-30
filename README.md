@@ -122,6 +122,8 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Drivers** for 24 kinds of redstone things, such as lamps, doors, rails, bells, dispensers, chests, daylight sensors and sculk sensors. `driver available` lists them.
 - **Automation**: `when chest above 80 lamp on` does something each time a sensor passes a number, and `automation add` keeps such a rule running, also
   after a restart. Printing, drivers and automation need the system of 0.14.0, so install it again from the disc on older computers.
+- **Add-ons**: other mods can give computers files and programs, see `kompsos.atrf.api.ComputerAddon`. Their programs are in the start menu on computers
+  whose system was installed with 0.15.0 or newer. On older ones, install it again from the disc, or start them from `/mnt/atrf/programs`.
 
 A pre-built computer takes memory, disks and cards from any brand, but only its own maker's motherboard and power
 supply. A computer that is picked up keeps its parts, and its item looks the way it was left: a shut laptop stays shut.
