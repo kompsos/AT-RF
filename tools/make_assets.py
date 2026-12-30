@@ -605,8 +605,14 @@ def monitor():
         "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
 
 
+KEY_ROWS = [0]
+
+
 def keys(row, color, marks=None):
     """Paints one row of keys as somebody in front of them sees it. The row is a list of widths in dots, below zero for a gap."""
+    KEY_ROWS[0] += 1
+    odd = KEY_ROWS[0] % 2  # So that light and dark keys don't make stripes across the rows
+
     def paint(f):
         f = f.turned()
 
@@ -616,7 +622,7 @@ def keys(row, color, marks=None):
                 c = marks.get(i, color) if marks else color
                 end = g.w if i == len(row) - 1 else round((x * 2 + abs(w)) / 2)
                 for k in range(x, end):
-                    for y in range(g.h): g.dot(k, y, tint(c, (8 if y == 0 and g.h > 1 else 0) - (44 if i % 2 else 0)) if w > 0 else tint(color, -110))
+                    for y in range(g.h): g.dot(k, y, tint(c, (8 if y == 0 and g.h > 1 else 0) - (sum(c) // 20 if i % 2 == odd else 0)) if w > 0 else tint(color, -110))
                 x = end
         f.small(draw)
     return paint
@@ -670,8 +676,8 @@ def laptop(name, GREY, KEY, NUB, LOGO, ENTER):
         f = f.turned()
         f.sunk(2, 7, f.w - 2, 27, tint(GREY, -44))                       # The keys lie in here.
         f.rect(4, 3, 24, 4, line); f.rect(4, 5, 24, 6, line)             # Speaker
-        f.sunk(21, 31, 35, 40, tint(GREY, -12))                          # Where the thumbs rest
-        for x in (21, 28): f.raised(x + 1, 28, x + 7, 31, tint(GREY, 34))
+        f.rect(20, 32, 36, 40, tint(GREY, -26))                          # Where the thumbs rest
+        f.pixels(20, 28, ("lllbllld",), {"l": tint(GREY, 46), "b": tint(GREY, -40), "d": tint(GREY, 30)}); f.pixels(20, 30, ("dddbdddd",), {"d": tint(GREY, 20), "b": tint(GREY, -40)})
 
     def back(f):  # com1 on the left, seen from behind
         for x, c, w in ((6, BLUE, 8), (16, BLUE, 8), (25, (90, 92, 100), 10)): plug(f, x, 1, c, w)
