@@ -1,0 +1,111 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.152'
+    id 'idea'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url = 'https://fnuecke.github.io/maven' } }
+        filter { includeModule('li.cil.sedna', 'sedna-buildroot') }
+    }
+}
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        // Plain development client.
+        client {
+            client()
+        }
+        // Opens straight into the prepared AT/RF test world. Used by "Play AT-RF.bat".
+        testWorld {
+            client()
+            systemProperty 'atrf.testworld', 'true'
+        }
+        // Same world, but drives itself, takes screenshots and quits. Used to check a version.
+        selfTest {
+            client()
+            gameDirectory = project.file('run-selftest')
+            systemProperty 'atrf.testworld', 'true'
+            systemProperty 'atrf.selftest', 'true'
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+    }
+
+    addModdingDependenciesTo(sourceSets.test)
+}
+
+dependencies {
+    // The RISC-V emulator. Shipped inside the mod jar.
+    ["li.cil.sedna:sedna:${sedna_version}", "li.cil.ceres:ceres:${ceres_version}"].each { dep ->
+        implementation(dep) { transitive = false }
+        jarJar(dep) { transitive = false }
+        additionalRuntimeClasspath(dep) { transitive = false }
+    }
+
+    // The stock Linux image. Only needed to build Microbloc Minestone, never shipped as is.
+    testImplementation("li.cil.sedna:sedna-buildroot:${sedna_buildroot_version}") { transitive = false }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed'; showStandardStreams = true; exceptionFormat = 'full' }
+}
+
+// Builds the Microbloc Minestone disk image from the stock Linux image and minestone/overlay.
+tasks.register('buildMinestone', JavaExec) {
+    group = 'atrf'
+    description = 'Rebuilds src/main/resources/minestone/disk.img.gz'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'kompsos.atrf.vm.MinestoneBuilder'
+    args file('minestone/overlay').absolutePath, file('src/main/resources/minestone').absolutePath
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var props = [
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties props
+    expand props
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+idea { module { downloadSources = true } }

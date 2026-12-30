@@ -1,0 +1,3 @@
+stty rows 25 cols 80 2>/dev/null
+export PS1='\u@\h:\w\$ '
+alias ll='ls -l'

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Lets Linux show the made-up name of the processor.
+[ "$1" = start ] && [ -f /mnt/atrf/hardware/cpuinfo ] && mount --bind /mnt/atrf/hardware/cpuinfo /proc/cpuinfo
+exit 0

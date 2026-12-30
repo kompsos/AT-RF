@@ -1,0 +1,3 @@
+name="Piston"
+kind=out
+on_word=extend; off_word=retract

@@ -1,0 +1,43 @@
+package kompsos.atrf.vm;
+
+import java.util.concurrent.atomic.AtomicIntegerArray;
+
+/** The four serial ports on the back of a computer. Shared between the machine and the game thread. */
+public final class Ports {
+    public static final int COUNT = 4;
+
+    private final AtomicIntegerArray in = new AtomicIntegerArray(COUNT);
+    private final AtomicIntegerArray out = new AtomicIntegerArray(COUNT);
+    private final String[] devices = new String[COUNT];
+
+    /** Signal the connected block gives off, 0 to 15. */
+    public int in(int port) {
+        return in.get(port);
+    }
+
+    public void setIn(int port, int signal) {
+        in.set(port, signal);
+    }
+
+    /** Signal the computer sends to the connected block, 0 to 15. */
+    public int out(int port) {
+        return out.get(port);
+    }
+
+    public void setOut(int port, int signal) {
+        out.set(port, Math.clamp(signal, 0, 15));
+    }
+
+    public void clearOutputs() {
+        for (int i = 0; i < COUNT; i++) out.set(i, 0);
+    }
+
+    /** Name of the block on the other end of the cable, or null when nothing is plugged in. */
+    public synchronized String device(int port) {
+        return devices[port];
+    }
+
+    public synchronized void setDevice(int port, String name) {
+        devices[port] = name;
+    }
+}

@@ -1,0 +1,3 @@
+name="Door"
+kind=out
+on_word=open; off_word=close

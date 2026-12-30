@@ -1,0 +1,28 @@
+#!/bin/sh
+# run DRIVER PORT COMMAND [word]: what a command such as "lamp" does.
+drv=$1 port=$2 cmd=$3 word=$4 on_word=on off_word=off
+. /etc/drivers/$drv || exit 1
+dir=/ports/$port
+if [ "$(cat $dir/device)" = empty ]; then echo "$cmd: nothing is plugged into $port" >&2; exit 1; fi
+
+if [ $kind = in ]; then
+	case "$word" in
+	"") cat $dir/in ;;
+	wait)
+		old=$(cat $dir/in)
+		while new=$(cat $dir/in); [ "$new" = "$old" ]; do sleep 0.1; done
+		echo "$new" ;;
+	*) echo "Use: $cmd, or $cmd wait" >&2; exit 1 ;;
+	esac
+	exit
+fi
+
+case "$word" in
+"") cat $dir/out; exit ;;
+on|$on_word) level=15 ;;
+off|$off_word) level=0 ;;
+toggle) [ "$(cat $dir/out)" = 0 ] && level=15 || level=0 ;;
+[0-9]|1[0-5]) level=$word ;;
+*) echo "Use: $cmd $on_word, $off_word, toggle or a number from 0 to 15" >&2; exit 1 ;;
+esac
+echo $level > $dir/out

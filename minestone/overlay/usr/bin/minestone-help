@@ -1,0 +1,16 @@
+#!/bin/sh
+cat <<'T'
+hardware                     list the parts in this computer
+driver list                  show the serial ports and what is on them
+driver available             show the drivers on this disk
+driver install lamp          install a driver
+driver attach lamp com1      use it on serial port 1
+lamp on                      then use the block by name
+
+lamp on | off | toggle | 0 to 15      set a signal
+lever                                 read a signal, 0 to 15
+lever wait                            wait until the signal changes
+
+Also here: nano, vi, lua, micropython, tcc, top, less, awk
+Type poweroff to switch the computer off.
+T
