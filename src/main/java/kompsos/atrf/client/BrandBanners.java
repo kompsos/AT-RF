@@ -31,8 +31,10 @@ final class BrandBanners {
             if (event.getScreen() instanceof CreativeModeInventoryScreen screen && pointsAtOne(screen)) event.setCanceled(true);
         });
         bus.addListener((ScreenEvent.KeyPressed.Pre event) -> {
-            if (event.getScreen() instanceof CreativeModeInventoryScreen screen && pointsAtOne(screen) && !Minecraft.getInstance().options.keyInventory.matches(event.getKeyCode(), event.getScanCode())
-                    && event.getKeyCode() != org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) event.setCanceled(true);
+            if (!(event.getScreen() instanceof CreativeModeInventoryScreen screen) || !pointsAtOne(screen)) return;
+            final var options = Minecraft.getInstance().options; // Everything else goes to the search field.
+            if (options.keySwapOffhand.matches(event.getKeyCode(), event.getScanCode()) && !ShelfScreen.open()) event.setCanceled(true);
+            for (var key : options.keyHotbarSlots) if (key.matches(event.getKeyCode(), event.getScanCode())) event.setCanceled(true);
         });
     }
 
@@ -69,8 +71,7 @@ final class BrandBanners {
                 g.fill(at, y + row, Math.min(at + 3, x + WIDTH), y + row + 1, shade(color, 0.85F - i * 0.03F));
             }
         }
-        RenderSystem.enableBlend();
-        g.blit(LOGOS, x + 1, y + 1, 0, brand.ordinal() * LOGO, LOGO, LOGO, LOGO, LOGO * Brand.values().length);
+        logo(g, brand, x + 1, y + 1, LOGO);
         final int left = x + LOGO + 5, wide = font.width(brand.label);
         g.drawString(font, brand.label, left + 1, y + 5, shade(color, 0.6F), false);
         g.drawString(font, brand.label, left, y + 5, ink, false);
@@ -83,6 +84,11 @@ final class BrandBanners {
         g.pose().scale(small, small, 1);
         g.drawString(font, brand.slogan, 0, 0, ink, false);
         g.pose().popPose();
+    }
+
+    static void logo(GuiGraphics g, Brand brand, int x, int y, int size) {
+        RenderSystem.enableBlend();
+        g.blit(LOGOS, x, y, size, size, 0, brand.ordinal() * LOGO, LOGO, LOGO, LOGO, LOGO * Brand.values().length);
     }
 
     private static int shade(int color, float by) {

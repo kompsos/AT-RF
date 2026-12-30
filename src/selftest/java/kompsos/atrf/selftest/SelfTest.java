@@ -200,6 +200,10 @@ public final class SelfTest {
             radioCards();
             return;
         }
+        if ("shelves".equals(System.getenv("ATRF_ONLY"))) {
+            shelves();
+            return;
+        }
         if ("cables".equals(System.getenv("ATRF_ONLY"))) { // Only how they look and where they go. Nothing is started.
             plugSerial("lamp", TestBench.LAMP_PORT, 0);
             plugSerial("lever", TestBench.LEVER_PORT, 1);
@@ -479,15 +483,15 @@ public final class SelfTest {
         view(-3.4, -60, -3.5, 90, 45);
         hold(new ItemStack(AtRf.SCREWDRIVER.get()));
         pause(20);
-        film("a-left-screw", () -> use(shop, Chassis.screwInCase(0)), 30);
-        film("b-right-screw", () -> use(shop, Chassis.screwInCase(1)), 30);
+        film("a-left-screw", () -> flat(shop, Chassis.screwInCase(0)), 30);
+        film("b-right-screw", () -> flat(shop, Chassis.screwInCase(1)), 30);
         emptyHand();
         film("c-lid", () -> use(shop, CASE_TOP), 22);
-        film("d-memory-out", () -> use(shop, top(Slot.RAM1)), 22);
-        film("e-memory-in", () -> use(shop, top(Slot.RAM1)), 22);
+        film("d-memory-out", () -> flat(shop, top(Slot.RAM1)), 22);
+        film("e-memory-in", () -> flat(shop, top(Slot.RAM1)), 22);
         emptyHand();
-        film("f-disk-out", () -> use(shop, top(Slot.DISK1)), 22);
-        film("g-disk-in", () -> use(shop, top(Slot.DISK1)), 22);
+        film("f-disk-out", () -> flat(shop, top(Slot.DISK1)), 22);
+        film("g-disk-in", () -> flat(shop, top(Slot.DISK1)), 22);
         emptyHand();
         film("h-lid-shut", () -> use(shop, new Vec3(8, 10, 15.6)), 22);
         step("go to the laptop", () -> subject = laptop, null, 1);
@@ -546,16 +550,16 @@ public final class SelfTest {
         step("the lid stays shut with its screws in", () -> use(TestBench.WORKSHOP, CASE_TOP), null, 5);
         step("shut", () -> {}, () -> !computer().lidOpen() && GAME.screen == null, 5);
         hold(new ItemStack(AtRf.SCREWDRIVER.get()));
-        step("loosen the left screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> computer().screwOut(0), 40);
+        step("loosen the left screw", () -> flat(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> computer().screwOut(0), 40);
         pause(6);
         picture("30-screwdriver");
         pause(20);
-        step("tighten it again", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> !computer().screwOut(0), 40);
+        step("tighten it again", () -> flat(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> !computer().screwOut(0), 40);
         step("look from outside", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK), null, 5);
         picture("30b-from-outside");
         step("look with the own eyes", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), null, 24);
-        step("loosen it once more", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> computer().screwOut(0), 40);
-        step("loosen the right screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(1)), () -> computer().screwsOut(), 40);
+        step("loosen it once more", () -> flat(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> computer().screwOut(0), 40);
+        step("loosen the right screw", () -> flat(TestBench.WORKSHOP, Chassis.screwInCase(1)), () -> computer().screwsOut(), 40);
         pause(16);
         emptyHand();
         step("open the lid", () -> use(TestBench.WORKSHOP, CASE_TOP), () -> computer().lidOpen() && computer().getBlockState().getValue(DeskBlock.OPEN), 40);
@@ -567,14 +571,14 @@ public final class SelfTest {
         picture("33-inside-close");
 
         emptyHand();
-        step("take the memory out", () -> use(TestBench.WORKSHOP, top(Slot.RAM1)), () -> computer().part(Slot.RAM1).isEmpty(), 40);
+        step("take the memory out", () -> flat(TestBench.WORKSHOP, top(Slot.RAM1)), () -> computer().part(Slot.RAM1).isEmpty(), 40);
         pause(3);
         picture("34-part-leaving");
         step("it is in the hand", () -> {}, () -> GAME.player.getMainHandItem().is(item(Part.KINGSTONE_32)), 40);
         emptyHand();
-        step("take the processor out", () -> use(TestBench.WORKSHOP, top(Slot.CPU)), () -> computer().part(Slot.CPU).isEmpty(), 40);
+        step("take the processor out", () -> flat(TestBench.WORKSHOP, top(Slot.CPU)), () -> computer().part(Slot.CPU).isEmpty(), 40);
         emptyHand();
-        step("take the graphics card out", () -> use(TestBench.WORKSHOP, top(Slot.CARD1)), () -> computer().part(Slot.CARD1).isEmpty(), 40);
+        step("take the graphics card out", () -> flat(TestBench.WORKSHOP, top(Slot.CARD1)), () -> computer().part(Slot.CARD1).isEmpty(), 40);
         pause(5);
         picture("35b-both-hands");
         pause(16);
@@ -588,13 +592,13 @@ public final class SelfTest {
         picture("37-new-parts");
         step("the wrong slot sends a part to a right one", () -> {
             take(AtRf.stack(Part.KINGSTONE_16));
-            use(TestBench.WORKSHOP, top(Slot.CPU));
+            flat(TestBench.WORKSHOP, top(Slot.CPU));
         }, () -> computer().part(Slot.RAM1).is(item(Part.KINGSTONE_16)), 40);
         emptyHand();
-        step("close the lid", () -> use(TestBench.WORKSHOP, new Vec3(8, 10, 15.6)), () -> !computer().lidOpen() && !computer().getBlockState().getValue(DeskBlock.OPEN), 60);
+        step("close the lid", () -> flat(TestBench.WORKSHOP, new Vec3(8, 10, 15.6)), () -> !computer().lidOpen() && !computer().getBlockState().getValue(DeskBlock.OPEN), 60);
         hold(new ItemStack(AtRf.SCREWDRIVER.get()));
-        step("tighten the left screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> !computer().screwOut(0), 40);
-        step("tighten the right screw", () -> use(TestBench.WORKSHOP, Chassis.screwInCase(1)), () -> !computer().screwOut(1), 40);
+        step("tighten the left screw", () -> flat(TestBench.WORKSHOP, Chassis.screwInCase(0)), () -> !computer().screwOut(0), 40);
+        step("tighten the right screw", () -> flat(TestBench.WORKSHOP, Chassis.screwInCase(1)), () -> !computer().screwOut(1), 40);
 
         for (Piece piece : List.of(Piece.MONITOR, Piece.KEYBOARD, Piece.MOUSE)) {
             step("add a " + piece.property.getName() + " to the same space", () -> {
@@ -1238,11 +1242,34 @@ public final class SelfTest {
             final var items = ((CreativeModeInventoryScreen) GAME.screen).getMenu().items;
             return items.size() % 9 == 0 && IntStream.range(0, items.size()).allMatch(i -> BrandShelf.starts(items.get(i)) == null || i % 9 == 0);
         }, 5);
-        for (int i = 0; i < 12; i++) {
-            picture("e" + (char) ('a' + i) + "-creative-tab");
-            step("scroll", () -> GAME.screen.mouseScrolled(GAME.screen.width / 2.0, GAME.screen.height / 2.0, 0, -5), null, 3);
+        picture("ea-creative-tab");
+        step("a brand", () -> shelfClick(b -> b.getMessage().getString().equals("Brands"), 0.5, 0.9), () -> shelf(0) != Brand.DELLSLATE, 10);
+        picture("eb-creative-brand");
+        for (String kind : new String[]{"Computers", "Computer parts", "Disks", "Network", "Radio", "Cameras", "Cables"}) {
+            step("only " + kind, () -> shelfClick(b -> b.getMessage().getString().startsWith(kind), 0.5, 0.5), () -> shelf(0) != null, 10);
+            step("still shelves", () -> {}, () -> ((CreativeModeInventoryScreen) GAME.screen).getMenu().items.size() % 9 == 0, 5);
+            picture("ec-" + kind.toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
         }
+        step("search", () -> "modem golem".chars().forEach(c -> GAME.screen.charTyped((char) c, 0)), () -> shelf(0) == Brand.GOLEM && ((CreativeModeInventoryScreen) GAME.screen).getMenu().items.size() == 18, 10);
+        picture("ed-search");
+        step("search for nothing", () -> "zz".chars().forEach(c -> GAME.screen.charTyped((char) c, 0)), () -> GAME.screen instanceof CreativeModeInventoryScreen screen && screen.getMenu().slots.getFirst().getItem().isEmpty(), 10);
+        step("everything again", () -> shelfClick(b -> b.getMessage().getString().equals("Everything"), 0.5, 0.5), () -> shelf(0) == Brand.DELLSLATE, 10);
         step("close it", () -> GAME.setScreen(null), null, 5);
+    }
+
+    private static void shelfClick(java.util.function.Predicate<net.minecraft.client.gui.components.AbstractWidget> which, double x, double y) {
+        for (var child : GAME.screen.children()) {
+            if (child instanceof net.minecraft.client.gui.components.AbstractWidget widget && which.test(widget)) {
+                GAME.screen.mouseClicked(widget.getX() + widget.getWidth() * x, widget.getY() + widget.getHeight() * y, 0);
+                GAME.screen.mouseReleased(widget.getX() + widget.getWidth() * x, widget.getY() + widget.getHeight() * y, 0);
+                return;
+            }
+        }
+    }
+
+    /** The brand whose banner is in a row of the creative tab. */
+    private static Brand shelf(int row) {
+        return GAME.screen instanceof CreativeModeInventoryScreen screen ? BrandShelf.starts(screen.getMenu().slots.get(row * 9).getItem()) : null;
     }
 
     private static void networkCables() {
@@ -1897,7 +1924,7 @@ public final class SelfTest {
 
     private static void fit(Part part, Slot slot) {
         hold(AtRf.stack(part));
-        step("fit " + part.label(), () -> use(TestBench.WORKSHOP, top(slot)), () -> computer().part(slot).is(item(part)), 40);
+        step("fit " + part.label(), () -> flat(TestBench.WORKSHOP, top(slot)), () -> computer().part(slot).is(item(part)), 40);
     }
 
     private static Vec3 top(Slot slot) {

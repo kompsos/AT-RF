@@ -22,16 +22,23 @@ public final class BrandShelf {
 
     /** Puts the items below the banners of their brands, in the order they come in. */
     static void fill(CreativeModeTab.Output output, List<ItemStack> items) {
+        for (ItemStack stack : shelves(items)) output.accept(stack, is(stack) ? CreativeModeTab.TabVisibility.PARENT_TAB_ONLY : CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+    }
+
+    /** The same as a list. */
+    public static List<ItemStack> shelves(List<ItemStack> items) {
+        final List<ItemStack> all = new ArrayList<>();
         final Map<Brand, List<ItemStack>> shelves = new TreeMap<>();
         for (ItemStack stack : items) {
             final Brand brand = Brand.of(stack.getItem());
             shelves.computeIfAbsent(brand == null ? Brand.NONE : brand, b -> new ArrayList<>()).add(stack);
         }
         shelves.forEach((brand, shelf) -> {
-            for (int i = 0; i < COLUMNS; i++) output.accept(placeholder(brand, i), CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
-            shelf.forEach(output::accept);
-            for (int i = shelf.size(); i % COLUMNS != 0; i++) output.accept(placeholder(brand, COLUMNS + i % COLUMNS), CreativeModeTab.TabVisibility.PARENT_TAB_ONLY);
+            for (int i = 0; i < COLUMNS; i++) all.add(placeholder(brand, i));
+            all.addAll(shelf);
+            for (int i = shelf.size(); i % COLUMNS != 0; i++) all.add(placeholder(brand, COLUMNS + i % COLUMNS));
         });
+        return all;
     }
 
     private static ItemStack placeholder(Brand brand, int place) {

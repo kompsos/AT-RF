@@ -118,6 +118,7 @@ public final class AtRfClient {
         });
         Hands.register(NeoForge.EVENT_BUS);
         BrandBanners.register(NeoForge.EVENT_BUS);
+        ShelfScreen.register(NeoForge.EVENT_BUS);
         NeoForge.EVENT_BUS.addListener(CableShape::onRender);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ComputerSound.forget());
         NeoForge.EVENT_BUS.addListener(CaseHints::onHighlight);

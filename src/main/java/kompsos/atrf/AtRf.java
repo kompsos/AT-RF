@@ -204,6 +204,7 @@ public final class AtRf {
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup.atrf"))
                 .icon(() -> LOGO.get().getDefaultInstance())
+                .withSearchBar()
                 .displayItems((parameters, output) -> {
                     final List<ItemStack> all = new ArrayList<>();
                     CASES.values().forEach(item -> all.add(item.toStack()));
