@@ -106,4 +106,20 @@ class RadioTest {
         assertTrue(air.listen(6, away(200), 7010, Air.Mode.AM, OPEN, new Random(1)).strength() < Air.AUDIBLE);
         assertTrue(air.listen(7, away(200), 7000, Air.Mode.AM, OPEN, new Random(1)).strength() < 0);
     }
+
+    /** A picture of a video survives its packing, and stays small enough for the network. */
+    @Test
+    void video() {
+        final Picture picture = new Picture();
+        for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) picture.set(x, y, x * 255 / 159 << 16 | y * 2 << 8 | 90);
+        final byte[] packed = new Frame(picture).packed();
+        final Picture back = Frame.unpack(packed).picture;
+        for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) for (int s = 0; s <= 16; s += 8) {
+            assertTrue(Math.abs((picture.get(x, y) >> s & 255) - (back.get(x, y) >> s & 255)) < 16, "dot " + x + " " + y);
+        }
+        final java.util.Random random = new java.util.Random(1);
+        for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) picture.set(x, y, random.nextInt(0x1000000));
+        assertTrue(new Frame(picture).packed().length < 32_000);
+        assertNull(Frame.unpack(new byte[]{1, 2, 3}));
+    }
 }

@@ -45,6 +45,9 @@ import kompsos.atrf.block.GearBlockEntity;
 import kompsos.atrf.block.PhotoFaxBlockEntity;
 import kompsos.atrf.block.RadioBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
+import kompsos.atrf.block.TelevisionBlockEntity;
+import kompsos.atrf.block.TransmitterBlockEntity;
+import kompsos.atrf.block.VideoCameraBlockEntity;
 import kompsos.atrf.net.GearPayload;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.CreativeModeTab;
@@ -174,6 +177,10 @@ public final class SelfTest {
         }
         if ("sdr".equals(System.getenv("ATRF_ONLY"))) {
             receiver();
+            return;
+        }
+        if ("video".equals(System.getenv("ATRF_ONLY"))) {
+            video();
             return;
         }
         if ("radiocard".equals(System.getenv("ATRF_ONLY"))) {
@@ -1394,6 +1401,79 @@ public final class SelfTest {
         picture("s3-box");
         view(1.4, -58.2, -7.2, 15, 30);
         picture("s4-box");
+    }
+
+    /** Camera, transmitter and television, then a camcorder, the laptop with its USB receiver and a TV card. */
+    private static void video() {
+        final BlockPos at = TestBench.TV;
+        final java.util.function.Supplier<TelevisionBlockEntity> tv = () -> (TelevisionBlockEntity) gear(at);
+        emptyHand();
+        view(-2.5, -59.9, -2.9, 180, 18);
+        step("television on", () -> use(at, new Vec3(8, 6, 2)), () -> tv.get().on(), 40);
+        step("snow", () -> {}, null, 20);
+        picture("v1-snow");
+        view(10.5, -60, -7.5, 180, 20);
+        step("transmitter on", () -> use(TestBench.TV_SENDER, new Vec3(13, 5, 3)), () -> ((TransmitterBlockEntity) gear(TestBench.TV_SENDER)).sending(), 60);
+        view(-2.5, -59.9, -2.9, 180, 18);
+        step("a picture from the camera", () -> {}, () -> tv.get().seen.frame() != null && ((VideoCameraBlockEntity) gear(TestBench.TV_CAMERA)).live(), 100);
+        step("the blocks get their look", () -> RESULTS.add("strength " + tv.get().seen.strength()), null, 40);
+        picture("v2-television");
+        step("close-up", () -> GearBlock.onOpen.accept(tv.get()), null, 10);
+        picture("v3-screen");
+        step("leave", () -> GAME.setScreen(null), null, 2);
+        view(9.5, -60, -4.2, 160, 18);
+        picture("v4-station");
+        step("channel 3", () -> server(level -> {
+            for (int i = 0; i < 4; i++) level.getServer().getPlayerList().getPlayers().forEach(p -> tv(level).act(p, key("channel", -1)));
+        }), () -> tv.get().channel() == 3, 40);
+        final ItemStack camcorder = AtRf.CAMCORDER.toStack();
+        camcorder.set(AtRf.LIVE, net.minecraft.util.Unit.INSTANCE);
+        view(-2.5, -59.9, -2.6, 180, 12);
+        hold(camcorder);
+        step("live from the camcorder", () -> {}, () -> tv.get().seen.frame() != null, 100);
+        step("some more", () -> {}, null, 20);
+        picture("v5-camcorder");
+        emptyHand();
+        step("the laptop is subject", () -> subject = TestBench.LAPTOP, () -> TestBench.SDR.equals(computer().cable(ComputerBlockEntity.USB)), 40);
+        view(0.5, -60, -7.5, 0, 20);
+        step("switch it on", () -> server(level -> ((ComputerBlockEntity) level.getBlockEntity(TestBench.LAPTOP)).pressPower()), null, 5);
+        step("open the lid", () -> use(TestBench.LAPTOP, new Vec3(8, 2, 3)), null, 20);
+        prompt("laptop prompt", () -> {}, ":~#", 1600);
+        command("clear; tv scan; tv channel 7; tv; radio scan");
+        step("it was found", () -> RESULTS.add(text().strip()), () -> text().contains("channel  7"), 5);
+        step("television on the laptop", () -> type("tv screen\r"), () -> computer().screen.graphics(), 400);
+        step("close-up", () -> GAME.setScreen(new ComputerScreen(computer(), computer())), null, 100);
+        picture("v6-laptop");
+        step("leave", () -> GAME.setScreen(null), null, 2);
+        step("a TV card", () -> server(level -> {
+            final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
+            desk.setPart(desk.cardSlot(Part.Role.SOUND), AtRf.stack(Part.HOPPERAUGE_WINTV));
+            desk.plug(ComputerBlockEntity.VIDEO, at);
+            for (int i = 0; i < 2; i++) tv(level).act(null, key("channel", -1));
+        }), () -> tv.get().channel() == 0, 40);
+        step("back to the bench", () -> subject = TestBench.COMPUTER, null, 1);
+        view(0.5, -60, -2.2, 0, 12);
+        step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+        prompt("prompt", () -> {}, "minestone:~#", 1600);
+        command("clear; hardware; tv");
+        step("the desktop", () -> type("desktop\r"), () -> computer().screen.graphics(), 600);
+        step("on the television", () -> {}, () -> tv.get().seen.frame() != null, 200);
+        step("wait", () -> {}, null, 60);
+        view(-2.5, -59.9, -3.1, 180, 12);
+        picture("v7-computer");
+        view(1.4, -58.2, -1.6, 15, 14);
+        picture("v8-desktop");
+    }
+
+    private static TelevisionBlockEntity tv(net.minecraft.server.level.ServerLevel level) {
+        return (TelevisionBlockEntity) level.getBlockEntity(TestBench.TV);
+    }
+
+    private static net.minecraft.nbt.CompoundTag key(String what, int value) {
+        final net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString("do", what);
+        tag.putInt("value", value);
+        return tag;
     }
 
     private static byte[] stripes() {

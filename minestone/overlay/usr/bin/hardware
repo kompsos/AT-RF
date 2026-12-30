@@ -1,9 +1,9 @@
 #!/bin/sh
 # Lists the parts of this computer by name.
 cd /mnt/atrf/hardware || exit 1
-for part in computer bios board power cpu memory video network modem radio sound disk disk2 disk3 disk4 disk5 disk6 disk7 disk8 keyboard mouse battery; do
+for part in computer bios board power cpu memory video network modem radio tv sound disk disk2 disk3 disk4 disk5 disk6 disk7 disk8 keyboard mouse battery; do
 	[ -f $part ] || continue
 	what=$(cat $part)
-	case $part in battery|network|modem|radio|sound|disk[2-8]) [ "$what" = none ] && continue ;; esac
+	case $part in battery|network|modem|radio|tv|sound|disk[2-8]) [ "$what" = none ] && continue ;; esac
 	printf '%-9s %s\n' "$part" "$what"
 done

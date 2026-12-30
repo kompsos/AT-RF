@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/stony_trinibrick"
+    },
+    "facing=east": {
+      "model": "atrf:block/stony_trinibrick",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/stony_trinibrick",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/stony_trinibrick",
+      "y": 270
+    }
+  }
+}

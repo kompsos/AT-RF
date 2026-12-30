@@ -12,6 +12,9 @@ import kompsos.atrf.block.PhotoFaxBlockEntity;
 import kompsos.atrf.block.RadioBlockEntity;
 import kompsos.atrf.block.SdrBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
+import kompsos.atrf.block.TelevisionBlockEntity;
+import kompsos.atrf.block.TransmitterBlockEntity;
+import kompsos.atrf.block.VideoCameraBlockEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -37,6 +40,8 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         stack.pushPose();
         if (gear instanceof AntennaBlockEntity antenna) {
             if (antenna.gear == Gear.CACTUSCRAFT_BEAM) beam(antenna, stack, buffers, light);
+        } else if (gear instanceof VideoCameraBlockEntity camera) {
+            head(camera, stack, buffers, light);
         } else {
             DeskRenderer.toModel(stack, gear.getBlockState().getValue(GearBlock.FACING));
             if (gear instanceof RadioBlockEntity radio) {
@@ -44,6 +49,8 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
                 else receiver(radio, partial, stack, buffers, light);
             } else if (gear instanceof TeletypeBlockEntity teletype) teletype(teletype, partial, stack, buffers, light);
             else if (gear instanceof PhotoFaxBlockEntity fax) fax(fax, partial, stack, buffers, light);
+            else if (gear instanceof TelevisionBlockEntity tv) television(tv, stack, buffers, light);
+            else if (gear instanceof TransmitterBlockEntity sender) transmitter(sender, stack, buffers, light);
             else if (gear instanceof SdrBlockEntity sdr) lamp(stack, buffers, 7.7F, 1.0F, 5, 0.5F, sdr.cable(0) != null, 0x66B8FF, light);
             else if (gear instanceof AdapterBlockEntity adapter) {
                 final boolean on = adapter.alive();
@@ -113,6 +120,58 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         Shapes3d.box(stack.last(), out, -0.4F, 15.4F, -17, 0.4F, 16.2F, 17, METAL, light);
         final float[] places = {-15, -7, 0, 8, 15}, halves = {13, 11.5F, 10.5F, 9.5F, 8.5F};
         for (int i = 0; i < 5; i++) Shapes3d.box(stack.last(), out, -halves[i], 16.2F, places[i] - 0.25F, halves[i], 16.7F, places[i] + 0.25F, i == 1 ? 0xD63C2E : METAL, light);
+    }
+
+    /** The studio camera on its tripod, that turns to where somebody aimed it. */
+    private static void head(VideoCameraBlockEntity camera, PoseStack stack, MultiBufferSource buffers, int light) {
+        stack.scale(1 / 16F, 1 / 16F, 1 / 16F);
+        stack.translate(8, VideoCameraBlockEntity.HIGH * 16, 8);
+        stack.mulPose(Axis.YP.rotationDegrees(-camera.yaw()));
+        stack.mulPose(Axis.XP.rotationDegrees(camera.pitch()));
+        final VertexConsumer out = white(buffers);
+        final PoseStack.Pose pose = stack.last();
+        final int body = 0xD4D2C8, dark = 0x2A2B30;
+        Shapes3d.box(pose, out, -1.9F, -1.9F, -5, 1.9F, 2.1F, 2, body, light);
+        Shapes3d.box(pose, out, -1.95F, -0.9F, -4.6F, 1.95F, -0.4F, 1.6F, 0x24549C, light);
+        Shapes3d.box(pose, out, -1.3F, -1.3F, 2, 1.3F, 1.3F, 4, dark, light);
+        // A longer lens looks closer.
+        final float far = 4.8F + camera.zoom() * 0.7F;
+        Shapes3d.box(pose, out, -1.6F, -1.6F, far - 1, 1.6F, 1.6F, far, 0x3C3E46, light);
+        Shapes3d.box(pose, out, -1.0F, -1.0F, far, 1.0F, 1.0F, far + 0.05F, 0x1A2A50, light);
+        Shapes3d.box(pose, out, -0.7F, 0.2F, far + 0.05F, -0.2F, 0.7F, far + 0.08F, 0x9CC0E8, light);
+        Shapes3d.box(pose, out, 0.6F, 2.1F, -5.6F, 1.8F, 3.4F, -1.4F, dark, light);
+        Shapes3d.box(pose, out, -1.6F, 2.1F, 0.6F, -0.6F, 2.8F, 1.6F, camera.live() ? 0xFF3828 : 0x6A1C18, camera.live() ? Shapes3d.GLOW : light);
+    }
+
+    private static void transmitter(TransmitterBlockEntity sender, PoseStack stack, MultiBufferSource buffers, int light) {
+        lamp(stack, buffers, 13.1F, 6.4F, 3, 0.6F, sender.on(), 0x6CE86C, light);
+        lamp(stack, buffers, 11.7F, 6.4F, 3, 0.6F, sender.sending(), 0xFF5040, light);
+        // Two needles: what goes out and what comes back.
+        final double[] turns = {sender.sending() ? sender.watts() == 100 ? 0.62 : -0.2 : -0.9, sender.sending() ? -0.7 : -0.9};
+        for (int i = 0; i < 2; i++) {
+            stack.pushPose();
+            stack.translate(12.8 - i * 3.6, 2.2, 2.95);
+            stack.mulPose(Axis.ZP.rotation((float) -turns[i]));
+            Shapes3d.box(stack.last(), white(buffers), -0.05F, 0, -0.03F, 0.05F, 1.7F, 0, 0x202024, light);
+            stack.popPose();
+        }
+        if (!sender.on()) return;
+        final String channel = String.valueOf(sender.channel());
+        text(stack, buffers, channel, 4 + Minecraft.getInstance().font.width(channel) * 0.11, 6.75, 2.95, 0.22F, 0xFF6A3A, Shapes3d.GLOW);
+    }
+
+    /** What a television writes over the picture for a while, or null. */
+    static String label(TelevisionBlockEntity tv) {
+        if (tv.ticks - tv.changedAt > 60) return null;
+        return (tv.channel() == 0 ? "VIDEO" : "CH " + tv.channel()) + "  VOL " + tv.volume();
+    }
+
+    private static void television(TelevisionBlockEntity tv, PoseStack stack, MultiBufferSource buffers, int light) {
+        lamp(stack, buffers, 2.0F, 10.85F, 2, 0.5F, true, tv.on() ? 0x6CE86C : 0x801C14, light);
+        if (!tv.on()) return;
+        TvPictures.quad(stack.last(), buffers, TvPictures.of(tv), 13.75F, 11F, 1.96F, 10F, 7.5F);
+        final String label = label(tv);
+        if (label != null) text(stack, buffers, label, 13.3, 10.6, 1.75, 0.085F, 0x5CFF5C, Shapes3d.GLOW);
     }
 
     private static void teletype(TeletypeBlockEntity teletype, float partial, PoseStack stack, MultiBufferSource buffers, int light) {

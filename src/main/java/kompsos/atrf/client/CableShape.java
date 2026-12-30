@@ -49,6 +49,7 @@ final class CableShape {
                 case ANTENNA -> new Look(0.35, 0.6, 1.4, 0x1E1F23, 0xD6C27A, false);
                 case AUDIO -> new Look(0.22, 0.42, 1.1, 0x2C2D33, 0xC9553C, false);
                 case USB -> new Look(0.24, 0.5, 1.2, 0xD9D7CC, 0xB9BDC6, false);
+                case VIDEO -> new Look(0.28, 0.5, 1.2, 0x26282E, 0xE8C832, false);
             };
         }
     }

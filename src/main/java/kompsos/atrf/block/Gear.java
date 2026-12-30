@@ -16,7 +16,10 @@ public enum Gear {
     TELLYSTONE_33(new AABB(1, 0, 2, 15, 9, 14), false, List.of(new Socket(CableItem.Kind.AUDIO, 8, 2)), TeletypeBlockEntity::new),
     XEROCKS_TELECOPIER(new AABB(1.5, 0, 2, 14.5, 6, 14), false, List.of(new Socket(CableItem.Kind.AUDIO, 8, 2)), PhotoFaxBlockEntity::new),
     QUARTZTRONICS_TNC(new AABB(4, 0, 5, 12, 2.6, 12), false, List.of(new Socket(CableItem.Kind.SERIAL, 6, 1.4), new Socket(CableItem.Kind.AUDIO, 10, 1.4)), AdapterBlockEntity::new),
-    NETHERELEC_SDR(new AABB(6, 0, 5, 10, 1.7, 12), false, List.of(new Socket(CableItem.Kind.USB, 7.1, 0.9), new Socket(CableItem.Kind.ANTENNA, 9, 0.9)), SdrBlockEntity::new);
+    NETHERELEC_SDR(new AABB(6, 0, 5, 10, 1.7, 12), false, List.of(new Socket(CableItem.Kind.USB, 7.1, 0.9), new Socket(CableItem.Kind.ANTENNA, 9, 0.9)), SdrBlockEntity::new),
+    STONY_STUDIOCAM(new AABB(4, 0, 4, 12, 15.5, 12), false, List.of(new Socket(CableItem.Kind.VIDEO, 8, 1)), VideoCameraBlockEntity::new),
+    HARRISITE_TRANSMITTER(new AABB(1, 0, 3, 15, 8, 14), false, List.of(new Socket(CableItem.Kind.ANTENNA, 3.5, 5), new Socket(CableItem.Kind.VIDEO, 8, 2), new Socket(CableItem.Kind.AUDIO, 12, 2)), TransmitterBlockEntity::new),
+    STONY_TRINIBRICK(new AABB(1, 0, 2, 15, 12.5, 14), false, List.of(new Socket(CableItem.Kind.ANTENNA, 4, 3), new Socket(CableItem.Kind.VIDEO, 8, 3), new Socket(CableItem.Kind.VIDEO, 11, 3)), TelevisionBlockEntity::new);
 
     /** A socket in the back. */
     public record Socket(CableItem.Kind kind, double x, double y) {}

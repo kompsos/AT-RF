@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/harrisite_transmitter"
+    },
+    "facing=east": {
+      "model": "atrf:block/harrisite_transmitter",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/harrisite_transmitter",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/harrisite_transmitter",
+      "y": 270
+    }
+  }
+}

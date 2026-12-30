@@ -10,9 +10,11 @@ import kompsos.atrf.block.PhotoItem;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.RadioBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
+import kompsos.atrf.block.TelevisionBlockEntity;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.dev.TestWorldClient;
 import kompsos.atrf.net.Net;
+import kompsos.atrf.radio.Eye;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
@@ -81,9 +83,17 @@ public final class AtRfClient {
         GearBlock.onOpen = gear -> {
             if (gear instanceof RadioBlockEntity radio) GAME.setScreen(new RadioScreen(radio));
             else if (gear instanceof TeletypeBlockEntity teletype) GAME.setScreen(new TeletypeScreen(teletype));
+            else if (gear instanceof TelevisionBlockEntity tv) GAME.setScreen(new TelevisionScreen(tv));
         };
+        Eye.wanted = Filming::wanted;
+        bus.addListener((ModelEvent.BakingCompleted event) -> Eye.LOOKS.clear());
         NeoForge.EVENT_BUS.addListener(PhotoPictures::onRender);
-        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> PhotoPictures.forget());
+        NeoForge.EVENT_BUS.addListener(Filming::onRender);
+        NeoForge.EVENT_BUS.addListener(Filming::onGui);
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
+            PhotoPictures.forget();
+            TvPictures.forget();
+        });
 
         NeoForge.EVENT_BUS.addListener((RenderFrameEvent.Pre event) -> {
             if (GAME.screen instanceof DeskScreen desk && GAME.player != null) desk.look(GAME.player, event.getPartialTick().getGameTimeDeltaPartialTick(true));

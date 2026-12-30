@@ -13,6 +13,9 @@
     "atrf:tellystone_33",
     "atrf:xerocks_telecopier",
     "atrf:quartztronics_tnc",
-    "atrf:netherelec_sdr"
+    "atrf:netherelec_sdr",
+    "atrf:stony_studiocam",
+    "atrf:stony_trinibrick",
+    "atrf:harrisite_transmitter"
   ]
 }

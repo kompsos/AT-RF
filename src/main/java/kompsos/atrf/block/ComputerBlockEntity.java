@@ -5,6 +5,10 @@ import kompsos.atrf.net.MousePayload;
 import kompsos.atrf.net.PicturePayload;
 import kompsos.atrf.net.ScreenPayload;
 import kompsos.atrf.net.SoundPayload;
+import kompsos.atrf.vm.TvCard;
+import kompsos.atrf.vm.SoundCard;
+import kompsos.atrf.radio.Picture;
+import kompsos.atrf.radio.Frame;
 import kompsos.atrf.vm.Gpu;
 import kompsos.atrf.vm.Machine;
 import kompsos.atrf.vm.MachineSpec;
@@ -45,6 +49,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -52,7 +57,7 @@ import java.util.concurrent.CompletableFuture;
 /** Everything a block with a computer in it has: parts, cables, the running machine and its screen. */
 public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** Cable numbers after the four com ports. */
-    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, USB = DISPLAY + 6, CABLES = DISPLAY + 7;
+    public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, USB = DISPLAY + 6, ANTENNA = DISPLAY + 7, VIDEO = DISPLAY + 8, CABLES = DISPLAY + 9;
     public static final int LID_TICKS = 14, PART_TICKS = 14, SCREW_TICKS = 24, SCREWS = 2;
     /** Players further away than this don't get screen updates. */
     private static final double VIEW_DISTANCE = 48;
@@ -174,6 +179,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             case NETWORK -> NETWORK;
             case MODEM -> PHONE;
             case RADIO -> AUDIO;
+            case TV -> cables[ANTENNA] != null ? ANTENNA : VIDEO;
             default -> -1;
         };
         return cable < 0 || cables[cable] == null ? -1 : cable;
@@ -385,6 +391,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         updatePorts(level);
         ports.modem.tick(JackBlockEntity::modem);
         runRadio();
+        runTv();
         sendSound();
         if (machine.terminal().takeBells() > 0) sound(SoundEvents.NOTE_BLOCK_BIT.value(), 0.35F, 1.4F);
         if (level.getGameTime() % SCREEN_INTERVAL == 0) sendScreen(level, worldPosition);
@@ -527,7 +534,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     @Override
     public CableItem.Kind kindOf(int cable) {
-        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : cable == AUDIO ? CableItem.Kind.AUDIO : cable == USB ? CableItem.Kind.USB : CableItem.Kind.PERIPHERAL;
+        return cable < DISPLAY ? CableItem.Kind.SERIAL : cable == DISPLAY ? CableItem.Kind.DISPLAY : cable == NETWORK ? CableItem.Kind.NETWORK : cable == PHONE ? CableItem.Kind.PHONE : cable == AUDIO ? CableItem.Kind.AUDIO : cable == USB ? CableItem.Kind.USB : cable == ANTENNA ? CableItem.Kind.ANTENNA : cable == VIDEO ? CableItem.Kind.VIDEO : CableItem.Kind.PERIPHERAL;
     }
 
     @Override
@@ -570,8 +577,8 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             for (int i = 0; i < model().serialPorts(); i++) if (cables[i] == null) return i;
             return -1;
         }
-        if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE || kind == CableItem.Kind.AUDIO || kind == CableItem.Kind.USB) {
-            final int port = kind == CableItem.Kind.PHONE ? PHONE : kind == CableItem.Kind.AUDIO ? AUDIO : kind == CableItem.Kind.USB ? USB : NETWORK;
+        if (kind == CableItem.Kind.NETWORK || kind == CableItem.Kind.PHONE || kind == CableItem.Kind.AUDIO || kind == CableItem.Kind.USB || kind == CableItem.Kind.ANTENNA || kind == CableItem.Kind.VIDEO) {
+            final int port = kind == CableItem.Kind.PHONE ? PHONE : kind == CableItem.Kind.AUDIO ? AUDIO : kind == CableItem.Kind.USB ? USB : kind == CableItem.Kind.ANTENNA ? ANTENNA : kind == CableItem.Kind.VIDEO ? VIDEO : NETWORK;
             return cables[port] == null ? port : -1;
         }
         if (model().portable() && kind == CableItem.Kind.PERIPHERAL && (cables[KEYBOARD] != null || cables[MOUSE] != null)) return -1; // They share one port.
@@ -582,12 +589,47 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     @Override
     int freeSocket(CableItem.Kind kind) {
         if (kind == CableItem.Kind.SERIAL) return freePort(kind, null);
-        return kind == CableItem.Kind.NETWORK && !hasCard(Part.Role.NETWORK) || kind == CableItem.Kind.AUDIO && !hasCard(Part.Role.RADIO) ? -1 : super.freeSocket(kind);
+        return kind == CableItem.Kind.NETWORK && !hasCard(Part.Role.NETWORK) || kind == CableItem.Kind.AUDIO && !hasCard(Part.Role.RADIO) || (kind == CableItem.Kind.ANTENNA || kind == CableItem.Kind.VIDEO) && !hasCard(Part.Role.TV) ? -1 : super.freeSocket(kind);
     }
 
     @Override
     Air.Burst audioOut(long tick) {
         return radioOut.at(tick - 1);
+    }
+
+    private final Random noise = new Random();
+    private final SoundCard.Packer tvSpeaker = new SoundCard.Packer();
+    private Frame screenshot;
+    private long screenshotAt = -100;
+
+    /** What is on the screen, for a video cable on the TV card. */
+    @Override
+    Frame videoOut() {
+        if (machine == null || !hasCard(Part.Role.TV)) return null;
+        final long now = level.getGameTime();
+        if (now - screenshotAt >= 4) {
+            screenshotAt = now;
+            final Picture picture = machine.screenshot();
+            if (picture == null) screenshot = null;
+            else if (screenshot == null || !screenshot.picture.equals(picture)) screenshot = new Frame(picture);
+        }
+        return screenshot;
+    }
+
+    /** Lets the TV card work for one tick, or else the USB receiver, which gets television too. */
+    private void runTv() {
+        final TvCard tv = ports.tv;
+        final long now = level.getGameTime();
+        final Part card = machine.spec().card(Part.Role.TV);
+        final SdrBlockEntity sdr = card == null && cables[USB] != null && level.isLoaded(cables[USB]) && level.getBlockEntity(cables[USB]) instanceof SdrBlockEntity box ? box : null;
+        tv.kind = card != null ? card.label() : sdr != null ? "Netherelec SmartStone USB receiver" : "";
+        final Air.Antenna antenna = sdr != null ? sdr.aerial() : card != null && cables[ANTENNA] != null && level.isLoaded(cables[ANTENNA]) && level.getBlockEntity(cables[ANTENNA]) instanceof AntennaBlockEntity mast ? mast.antenna() : null;
+        final boolean in = card != null && cables[VIDEO] != null;
+        final Frame direct = in && tv.wantsVideo() ? videoIn() : null;
+        final short[] sound = tv.tick(now, antenna, in, direct, AntennaBlockEntity::loss, noise);
+        if (sound != null && hasCard(Part.Role.SOUND)) {
+            PacketDistributor.sendToPlayersNear((ServerLevel) level, null, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, HEARING_DISTANCE, new SoundPayload(worldPosition, tvSpeaker.pack(sound, 0.3)));
+        }
     }
 
     private final AudioLine radioOut = new AudioLine();
@@ -678,7 +720,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     @Override
     boolean connected(int cable, BlockPos at) {
         final Piece piece = pieceOn(cable);
-        if (cable == NETWORK || cable == AUDIO || cable == USB) return super.connected(cable, at);
+        if (cable == NETWORK || cable == AUDIO || cable >= USB) return super.connected(cable, at);
         if (cable == PHONE) return level.getBlockEntity(at) instanceof JackBlockEntity jack && worldPosition.equals(jack.computer());
         return piece == null ? level.getBlockEntity(at) instanceof SerialPortBlockEntity || super.connected(cable, at)
                 : level.getBlockEntity(at) instanceof DeskBlockEntity desk && worldPosition.equals(desk.host(piece)) && desk.has(piece);

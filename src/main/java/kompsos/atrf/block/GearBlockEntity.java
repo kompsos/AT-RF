@@ -88,8 +88,17 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
         final double[] power = new double[steps];
         for (int i = 0; i < steps; i++) power[i] = Math.pow(10, random.nextGaussian() * 0.15);
         final Air.Antenna antenna = aerial();
-        if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span, AntennaBlockEntity::loss)) {
-            if (h.what().burst() == null) continue;
+        if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span / 2 + 4500, AntennaBlockEntity::loss)) {
+            if (h.what().burst() == null) { // Television: the carrier, everything else above it, and the color.
+                final double carrier = (h.what().khz() - khz) / step + steps / 2;
+                for (int i = 0; i < steps; i++) {
+                    final double up = (i - carrier) * step;
+                    if (up < -1000 || up > 4200) continue;
+                    final double down = Math.abs(up) < step ? 0 : Math.abs(up - 3580) < 150 + step ? 16 : 24 + Math.abs(up) * 0.004;
+                    power[i] += Math.pow(10, (h.strength() - down + random.nextGaussian() * 2) / 10);
+                }
+                continue;
+            }
             final double at = (h.what().khz() - khz) / step + steps / 2, wide = Math.max(0.5, (h.what().mode() == Air.Mode.FM ? 5 : 2) / step);
             for (int i = (int) Math.max(0, Math.ceil(at - wide * 2)); i <= Math.min(steps - 1, at + wide * 2); i++) {
                 final double off = (i - at) / wide;
@@ -106,7 +115,7 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
         final StringBuilder lines = new StringBuilder();
         final Air.Antenna antenna = aerial();
         if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span, AntennaBlockEntity::loss)) {
-            if (h.what().burst() == null || h.strength() < Air.AUDIBLE || lines.length() > 1500) continue;
+            if (h.strength() < Air.AUDIBLE || lines.length() > 1500) continue;
             lines.append(h.what().khz()).append(' ').append(h.what().mode().name().toLowerCase(java.util.Locale.ROOT)).append(' ').append((int) h.strength()).append('\n');
         }
         return lines.toString();

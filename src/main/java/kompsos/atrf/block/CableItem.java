@@ -57,7 +57,7 @@ public final class CableItem extends Item {
     public enum Kind {
         SERIAL(16, Thing.COMPUTER, Thing.SERIAL_PORT, Thing.GEAR), DISPLAY(8, Thing.COMPUTER, Thing.MONITOR), PERIPHERAL(8, Thing.COMPUTER, Thing.KEYBOARD, Thing.MOUSE),
         NETWORK(32, Thing.COMPUTER, Thing.HUB), PHONE(16, Thing.COMPUTER, Thing.JACK),
-        ANTENNA(48, Thing.GEAR), AUDIO(16, Thing.COMPUTER, Thing.GEAR), USB(8, Thing.COMPUTER, Thing.GEAR);
+        ANTENNA(48, Thing.COMPUTER, Thing.GEAR), AUDIO(16, Thing.COMPUTER, Thing.GEAR), USB(8, Thing.COMPUTER, Thing.GEAR), VIDEO(24, Thing.COMPUTER, Thing.GEAR);
 
         final int length;
         final Set<Thing> fits;
@@ -86,6 +86,7 @@ public final class CableItem extends Item {
                 case ANTENNA -> AtRf.ANTENNA_CABLE.get();
                 case AUDIO -> AtRf.AUDIO_CABLE.get();
                 case USB -> AtRf.USB_CABLE.get();
+                case VIDEO -> AtRf.VIDEO_CABLE.get();
             };
         }
     }
@@ -183,12 +184,12 @@ public final class CableItem extends Item {
             return say(player, "start." + (thing == Thing.COMPUTER ? "computer." + kind.key() : thing == Thing.HUB ? "hub" : thing == Thing.GEAR ? "gear." + kind.key() : "other"));
         }
         final boolean same = switch (kind) {
-            case NETWORK, AUDIO -> pos.equals(start.at.pos());
-            case ANTENNA -> gear(level, start).gear.antenna == gear(level, here).gear.antenna;
+            case NETWORK, AUDIO, VIDEO -> pos.equals(start.at.pos());
+            case ANTENNA -> antenna(level, start) == antenna(level, here);
             default -> (first == Thing.COMPUTER) == (thing == Thing.COMPUTER);
         };
         if (same) {
-            return say(player, "same." + (thing == Thing.COMPUTER || kind == Kind.ANTENNA || kind == Kind.AUDIO ? kind.key() : "computer"));
+            return say(player, "same." + (thing == Thing.COMPUTER || kind == Kind.ANTENNA || kind == Kind.AUDIO || kind == Kind.VIDEO ? kind.key() : "computer"));
         }
         if (!start.at.pos().closerThan(pos, kind.length + 0.5)) return say(player, "too_far", kind.length);
         final CableRoute pins = stack.get(AtRf.CABLE_ROUTE);
@@ -224,6 +225,7 @@ public final class CableItem extends Item {
             case NETWORK -> computer.hasCard(Part.Role.NETWORK) ? null : "no_network_card";
             case PHONE -> computer.hasCard(Part.Role.MODEM) ? null : "no_modem";
             case AUDIO -> computer.hasCard(Part.Role.RADIO) ? null : "no_radio_card";
+            case ANTENNA, VIDEO -> computer.hasCard(Part.Role.TV) ? null : "no_tv_card." + kind.key();
             default -> null;
         };
     }
@@ -245,6 +247,10 @@ public final class CableItem extends Item {
         stack.set(AtRf.CABLE_ROUTE, pins.with(new CableRoute.Pin(at, Optional.of(context.getClickedFace()))));
         click(level, context.getClickedPos());
         return say(player, "pinned", pins.pins().size() + 1);
+    }
+
+    private static boolean antenna(Level level, End end) {
+        return level.getBlockEntity(end.at.pos()) instanceof GearBlockEntity gear && gear.gear.antenna;
     }
 
     private static GearBlockEntity gear(Level level, End end) {
@@ -271,7 +277,7 @@ public final class CableItem extends Item {
 
     /** The socket for this cable when a computer has only one that looks the same for everything. */
     private int single() {
-        return kind == Kind.NETWORK ? ComputerBlockEntity.NETWORK : kind == Kind.PHONE ? ComputerBlockEntity.PHONE : kind == Kind.AUDIO ? ComputerBlockEntity.AUDIO : kind == Kind.USB ? ComputerBlockEntity.USB : -1;
+        return kind == Kind.NETWORK ? ComputerBlockEntity.NETWORK : kind == Kind.PHONE ? ComputerBlockEntity.PHONE : kind == Kind.AUDIO ? ComputerBlockEntity.AUDIO : kind == Kind.USB ? ComputerBlockEntity.USB : kind == Kind.ANTENNA ? ComputerBlockEntity.ANTENNA : kind == Kind.VIDEO ? ComputerBlockEntity.VIDEO : -1;
     }
 
     private void unplug(Level level, End end, Thing thing) {

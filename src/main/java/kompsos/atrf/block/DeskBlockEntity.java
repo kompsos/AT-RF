@@ -119,8 +119,8 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         if (cable == KEYBOARD) return new Vec3(13.5, 3.3, 16);
         if (cable == MOUSE) return new Vec3(11.5, 3.3, 16);
         if (cable == USB) return new Vec3(9.5, 3.3, 16);
-        final Slot card = cardSlot(cable == NETWORK ? Part.Role.NETWORK : cable == PHONE ? Part.Role.MODEM : cable == AUDIO ? Part.Role.RADIO : Part.Role.VIDEO);
-        return new Vec3((card == null ? Slot.CARD1 : card).box.getCenter().x, 2.9, 16);
+        final Slot card = cardSlot(cable == NETWORK ? Part.Role.NETWORK : cable == PHONE ? Part.Role.MODEM : cable == AUDIO ? Part.Role.RADIO : cable == ANTENNA || cable == VIDEO ? Part.Role.TV : Part.Role.VIDEO);
+        return new Vec3((card == null ? Slot.CARD1 : card).box.getCenter().x, cable == ANTENNA ? 3.5 : cable == VIDEO ? 2.2 : 2.9, 16);
     }
 
     @Override

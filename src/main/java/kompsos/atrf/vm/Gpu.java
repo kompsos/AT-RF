@@ -408,6 +408,24 @@ public final class Gpu {
         return pack(0, 0, width, height);
     }
 
+    /** All of it in the size of a video. */
+    synchronized kompsos.atrf.radio.Picture picture() {
+        if (!on) return null;
+        final kompsos.atrf.radio.Picture small = new kompsos.atrf.radio.Picture();
+        final int wide = kompsos.atrf.radio.Picture.WIDTH, high = kompsos.atrf.radio.Picture.HEIGHT;
+        for (int y = 0; y < high; y++) for (int x = 0; x < wide; x++) {
+            int r = 0, g = 0, b = 0, n = 0;
+            for (int j = y * height / high; j < (y + 1) * height / high; j++) for (int i = x * width / wide; i < (x + 1) * width / wide; i++, n++) {
+                final int c = PALETTE[screen[j * width + i] & 255];
+                r += c >> 16 & 255;
+                g += c >> 8 & 255;
+                b += c & 255;
+            }
+            small.set(x, y, r / n << 16 | g / n << 8 | b / n);
+        }
+        return small;
+    }
+
     private Frame pack(int x, int y, int w, int h) {
         final byte[] part = new byte[w * h];
         for (int j = 0; j < h; j++) System.arraycopy(screen, (y + j) * width + x, part, j * w, w);

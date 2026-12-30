@@ -55,7 +55,7 @@ public final class Air {
      * @param burst sound and data, or null for television
      * @param picture for television
      */
-    public record Emission(Antenna from, int khz, Mode mode, double power, Burst burst, Picture picture) {}
+    public record Emission(Antenna from, int khz, Mode mode, double power, Burst burst, Frame picture) {}
 
     /**
      * What a device sends through a radio in one tick.
@@ -107,6 +107,26 @@ public final class Air {
 
     public void send(long tick, Emission emission) {
         of(tick).add(emission);
+    }
+
+    /**
+     * What a television gets.
+     *
+     * @param frame the picture, or null
+     * @param clash decibels between this station and the next one on the channel
+     */
+    public record Show(Frame frame, double strength, double clash) {}
+
+    /** The strongest television station on a frequency. */
+    public Show watch(long tick, Antenna at, int khz, Land land) {
+        Heard best = null;
+        double second = -30;
+        for (Heard h : receive(tick, at, khz, 1500, land)) {
+            if (h.what.picture == null) continue;
+            if (best == null) best = h;
+            else second = Math.max(second, h.strength);
+        }
+        return best == null ? new Show(null, -30, 60) : new Show(best.what.picture, best.strength, best.strength - Math.max(0, second));
     }
 
     /** Everything that reaches an antenna on any frequency near this one, strongest first. */

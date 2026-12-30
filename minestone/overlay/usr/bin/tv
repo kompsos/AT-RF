@@ -1,0 +1,38 @@
+#!/bin/sh
+# Television on a TV card or on a USB receiver.
+T=/mnt/atrf/tv
+say() { echo "tv: $1" >&2; exit 1; }
+[ -d $T ] || say "this computer is too old for television"
+state() { set -- $(cat $T/state); channel=$1 strength=$2 source=$3 antenna=$4 video=$5; }
+state
+[ "$channel" != none ] || say "this computer has no TV card and no USB receiver"
+what=$1
+[ $# = 0 ] || shift
+case "$what" in
+"")
+	sleep 1; state
+	echo "card      $(cat /mnt/atrf/hardware/tv)"
+	echo "antenna   $antenna"
+	echo "video in  $video"
+	if [ "$source" = video ]; then echo "shows     the video socket"; else echo "channel   $channel, signal $strength dB"; fi
+	cat <<'E'
+
+tv screen                watch
+tv scan                  list the channels that send
+tv channel 7             change the channel, 2 to 69
+tv video                 show what is on the video socket
+tv photo FILE            keep the picture, for photo programs and radio photo send
+E
+	;;
+screen) exec /usr/lib/atrf/tv-screen ;;
+scan) cat $T/channels > /dev/null; sleep 2
+	cat $T/channels | awk 'NF == 2 { printf "channel %2d  %d dB\n", $1, $2; n++ } END { if (!n) print "No channel sends." }' ;;
+channel) case "$1" in ""|*[!0-9]*) say "use tv channel 7" ;; esac
+	[ "$1" -ge 2 ] && [ "$1" -le 69 ] || say "channels go from 2 to 69"
+	echo "channel $1" > $T/control; sleep 1; state; echo "channel $channel, $strength dB" ;;
+video) echo video > $T/control; echo "Shows the video socket." ;;
+photo) file=${1:-/root/tv.ppm}
+	cat $T/state > /dev/null; sleep 1
+	cat $T/photo > "$file"; echo "Saved as $file" ;;
+*) say "no such command: $what. tv lists them" ;;
+esac

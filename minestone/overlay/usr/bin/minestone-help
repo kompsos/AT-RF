@@ -22,6 +22,7 @@ network                      show the other computers on the network
 dial 555-1234                call another computer with the modem
 radio                        text, photos and a network by radio
 radio screen                 see the signals around you
+tv                           watch television, for a TV card or USB receiver
 files share                  share the folder /srv/files
 files library                see what the computer library shares
 mail to library              write a letter to it, mail shows yours

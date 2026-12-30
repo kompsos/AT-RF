@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/stony_studiocam"
+    },
+    "facing=east": {
+      "model": "atrf:block/stony_studiocam",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/stony_studiocam",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/stony_studiocam",
+      "y": 270
+    }
+  }
+}

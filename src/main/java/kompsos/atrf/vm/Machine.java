@@ -1,5 +1,6 @@
 package kompsos.atrf.vm;
 
+import kompsos.atrf.radio.Picture;
 import li.cil.sedna.api.device.BlockDevice;
 import li.cil.sedna.device.block.ByteBufferBlockDevice;
 import li.cil.sedna.device.block.SparseBlockDevice;
@@ -122,6 +123,12 @@ public final class Machine {
                 .stream("radio/photo", ports.radio::photo, ports.radio::load)
                 .stream("radio/scope", ports.radio::scope, null)
                 .text("radio/stations", ports.radio::stations)
+                .text("hardware/tv", () -> ports.tv.kind.isEmpty() ? "none" : ports.tv.kind)
+                .text("tv/state", ports.tv::state)
+                .text("tv/channels", ports.tv::channels)
+                .add("tv/control", () -> "", ports.tv::command)
+                .stream("tv/photo", ports.tv::photo, null)
+                .stream("tv/frame", () -> ports.tv.frame(gpu == null ? 256 : gpu.colors), null)
                 .stream("sound/play", () -> new byte[0], bytes -> {
                     if (hasSound()) sound.command(bytes);
                 })
@@ -216,6 +223,11 @@ public final class Machine {
     }
 
     /** The newest part of the picture, or null when nothing changed. */
+    /** What is on the screen, made small, or null when it shows text. */
+    public Picture screenshot() {
+        return gpu == null ? null : gpu.picture();
+    }
+
     public Gpu.Frame takeFrame() {
         return frame.getAndSet(null);
     }
@@ -432,8 +444,8 @@ public final class Machine {
             report("Memory", kb + " KB  " + spec.ramLabel());
         } else if (t == 58) report("Video", spec.video() == null ? "none" : spec.video().label());
         else if (t == 59 && !spec.cards().isEmpty()) {
-            for (Part.Role role : List.of(Part.Role.NETWORK, Part.Role.MODEM, Part.Role.SOUND, Part.Role.RADIO)) {
-                if (spec.card(role) != null) report(role == Part.Role.NETWORK ? "Network" : role == Part.Role.MODEM ? "Modem" : role == Part.Role.RADIO ? "Radio" : "Sound", name(role));
+            for (Part.Role role : List.of(Part.Role.NETWORK, Part.Role.MODEM, Part.Role.SOUND, Part.Role.RADIO, Part.Role.TV)) {
+                if (spec.card(role) != null) report(role == Part.Role.NETWORK ? "Network" : role == Part.Role.MODEM ? "Modem" : role == Part.Role.RADIO ? "Radio" : role == Part.Role.TV ? "TV" : "Sound", name(role));
             }
         } else if (t == 62) report("Keyboard", ports.keyboard ? "found" : "\u001b[31mnot plugged in");
         else if (t == 64) report("Mouse", ports.mouse ? "found" : "none");

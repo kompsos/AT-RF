@@ -74,6 +74,7 @@ public final class GearBlock extends BaseEntityBlock {
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        if (placer instanceof Player player && level.getBlockEntity(pos) instanceof VideoCameraBlockEntity camera) camera.aim(player);
         if (placer != null && level.getBlockEntity(pos) instanceof AntennaBlockEntity antenna) antenna.pointAlong(placer.getYRot());
     }
 

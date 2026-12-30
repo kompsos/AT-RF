@@ -8,6 +8,7 @@ import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
 import kompsos.atrf.block.GearBlockEntity;
+import kompsos.atrf.block.VideoCameraBlockEntity;
 import kompsos.atrf.block.JackBlock;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
@@ -67,6 +68,10 @@ public final class TestBench {
     /** A USB receiver beside the laptop, with an antenna of its own. */
     public static final BlockPos SDR = LAPTOP.east(), SDR_ANTENNA = new BlockPos(2, -58, -6);
 
+    /** A television with an antenna, and in the east a television station whose camera looks at the bench. */
+    public static final BlockPos TV = new BlockPos(-3, -59, -5), TV_ANTENNA = new BlockPos(-4, -57, -6),
+            TV_SENDER = new BlockPos(10, -59, -10), TV_CAMERA = new BlockPos(8, -60, -7), TV_MAST = new BlockPos(12, -57, -11);
+
     private TestBench() {}
 
     private static BlockState gear(Gear gear) {
@@ -98,10 +103,24 @@ public final class TestBench {
         put(level, SDR, gear(Gear.NETHERELEC_SDR));
         if (level.getBlockEntity(SDR) instanceof GearBlockEntity sdr) sdr.plug(1, SDR_ANTENNA);
         if (level.getBlockEntity(LAPTOP) instanceof ComputerBlockEntity laptop) laptop.plug(ComputerBlockEntity.USB, SDR);
+        for (BlockPos at : BlockPos.betweenClosed(8, -61, -12, 13, -61, -7)) put(level, at, Blocks.POLISHED_ANDESITE.defaultBlockState());
+        for (BlockPos table : List.of(TV.below(), TV_SENDER.below())) put(level, table, Blocks.SPRUCE_PLANKS.defaultBlockState());
+        for (int y = 1; y < 4; y++) for (BlockPos mast : List.of(TV_ANTENNA, TV_MAST)) put(level, mast.below(y), Blocks.COBBLESTONE_WALL.defaultBlockState());
+        for (BlockPos mast : List.of(TV_ANTENNA, TV_MAST)) put(level, mast, gear(Gear.CACTUSCRAFT_WHIP));
+        put(level, TV, gear(Gear.STONY_TRINIBRICK));
+        put(level, TV_SENDER, gear(Gear.HARRISITE_TRANSMITTER));
+        put(level, TV_CAMERA, gear(Gear.STONY_STUDIOCAM));
+        if (level.getBlockEntity(TV_CAMERA) instanceof VideoCameraBlockEntity camera) camera.aim(58, 12);
+        if (level.getBlockEntity(TV) instanceof GearBlockEntity tv) tv.plug(0, TV_ANTENNA);
+        if (level.getBlockEntity(TV_SENDER) instanceof GearBlockEntity sender) {
+            sender.plug(0, TV_MAST);
+            sender.plug(1, TV_CAMERA);
+        }
         put(level, BARREL3, Blocks.BARREL.defaultBlockState().setValue(BarrelBlock.FACING, Direction.UP));
-        final List<ItemStack> items = new ArrayList<>(List.of(new ItemStack(AtRf.CAMERA.get()), new ItemStack(Items.PAPER, 64), AtRf.stack(Part.QUARTZTRONICS_SKYLINK), AtRf.stack(Part.QUARTZTRONICS_SKYLINK)));
+        final List<ItemStack> items = new ArrayList<>(List.of(new ItemStack(AtRf.CAMERA.get()), new ItemStack(Items.PAPER, 64), AtRf.stack(Part.QUARTZTRONICS_SKYLINK), AtRf.stack(Part.QUARTZTRONICS_SKYLINK),
+                AtRf.CAMCORDER.toStack(), AtRf.stack(Part.HOPPERAUGE_WINTV)));
         for (var item : AtRf.GEAR_ITEMS.values()) items.add(item.toStack(2));
-        for (var item : List.of(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.SERIAL_CABLE, AtRf.USB_CABLE)) items.add(item.toStack(16));
+        for (var item : List.of(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.SERIAL_CABLE, AtRf.USB_CABLE, AtRf.VIDEO_CABLE)) items.add(item.toStack(16));
         fill(level, BARREL3, items);
     }
 
@@ -241,6 +260,8 @@ public final class TestBench {
                 "Photos\n\nThe camera is in the barrel. Lay a photo on the fax and it goes out as sound, for about 20 seconds.\n\nThe teletype on the other side prints nonsense while it hears a photo. So did real ones.",
                 "Computers and radio\n\nFit a SkyLink radio card, or join the TNC-1200 to a serial port. Then an audio cable to a radio, and type:\n\nradio\nradio screen\nradio say Hello\nradio network on",
                 "USB receiver\n\nThe small Netherelec box needs no radio, only an antenna, and a USB cable to a computer. The one beside the laptop is plugged in.\n\nradio scan\nlists all that is on the air.\nradio screen\nshows it. Click a signal to hear it.",
+                "Television\n\nThe station is behind the spare setup. Switch the transmitter on at its left, then the television beside the laptop.\n\nClick the camera to aim it where you look, sneak and click to zoom. The buttons on the right of the television change channel and volume.",
+                "Filming\n\nThe camcorder is in the barrel behind the laptop. Use it and what you see goes out on channel 3. It doesn't reach far.\n\nOn a computer with the WinTV card or the USB receiver, open Television or type tv.",
                 "The server\n\nIt stands past the lamp and is already plugged in. The first start sets it up with its services running.\n\nIts disks sit in the front. Switch it off, then click one to slide it out, or an empty bay with a disk to slide it in.",
                 "Second disk\n\nFit one from the barrel, start the computer and type:\n\ndisk list\ndisk format\n\nIt then opens at /disk1 or /disk2, by its number.\n\nPieces can share a block: click a computer with a monitor, keyboard or mouse in hand."
         ).map(text -> Filterable.passThrough((Component) Component.literal(text))).toList();

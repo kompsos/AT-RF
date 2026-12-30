@@ -14,6 +14,8 @@ public final class Ports {
     public final Modem modem = new Modem();
     /** The radio card, or the adapter box on a serial port. */
     public final RadioCard radio = new RadioCard();
+    /** The TV card, or the USB receiver. */
+    public final TvCard tv = new TvCard();
     public volatile boolean networkCable;
 
     public static final int COUNT = 4;

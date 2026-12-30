@@ -27,7 +27,7 @@ static void *message_data;
 
 /* One letter per color: k black, w white, g gray, s shade, d dark, G green, L leaf, n navy, b blue, r red, o orange, y yellow, p purple, B brown, c cyan, P paper */
 static const char *LETTERS = "kwgsdGLnbroypBcP";
-enum { I_FOLDER, I_TEXT, I_PROGRAM, I_TERMINAL, I_SETTINGS, I_DRIVER, I_LOGO, I_CAVES, I_NETWORK, I_RADIO, ICONS };
+enum { I_FOLDER, I_TEXT, I_PROGRAM, I_TERMINAL, I_SETTINGS, I_DRIVER, I_LOGO, I_CAVES, I_NETWORK, I_RADIO, I_TV, ICONS };
 static const char *ART[ICONS][16] = {
 	{"................", "................", ".oooooo.........", "oyyyyyyo........", "oyyyyyyyooooooo.", "oyyyyyyyyyyyyyyo", "oooooooooooooooo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oyyyyyyyyyyyyyyo", "oooooooooooooooo", "................", "................"},
 	{"..ssssssssss....", "..sPPPPPPPsPs...", "..sPPPPPPPsPPs..", "..sPbbbbPPssss..", "..sPPPPPPPPPPs..", "..sPssssssssPs..", "..sPPPPPPPPPPs..", "..sPsssssssPPs..", "..sPPPPPPPPPPs..", "..sPssssssssPs..", "..sPPPPPPPPPPs..", "..sPssssssPPPs..", "..sPPPPPPPPPPs..", "..sPPPPPPPPPPs..", "..ssssssssssss..", "................"},
@@ -38,7 +38,8 @@ static const char *ART[ICONS][16] = {
 	{"................", "..LLLLLLLLLLLL..", ".LGLGGLLGLGGLGL.", ".LLGLLGLLGLLLGL.", ".BLBBLBBLBBLBBB.", ".BBBBBBBBBBBBBB.", ".BoBBBBBBBoBBBB.", ".BBBBoBBBBBBBBB.", ".BBBBBBBBBBBoBB.", ".BBoBBBBoBBBBBB.", ".BBBBBBBBBBBBBB.", ".BBBBBoBBBBBBoB.", ".BoBBBBBBBoBBBB.", "..BBBBBBBBBBBB..", "................", "................"},
 	{".......LL.......", ".....LLLLLL.....", "...LLLLLLLLLL...", ".LLLLLLLLLLLLLL.", ".GGLLLLLLLLLLss.", ".BBGGLLLLLLssgg.", ".BBBBGGLLssgggg.", ".BBBBBBssgggggg.", ".BBoBBBssggggsg.", ".BBBBBBssgggggg.", ".BBBBoBssgsgggg.", ".BoBBBBssgggggg.", "...BBBBssgggg...", ".....BBssgg.....", ".......s........", "................"},
 	{"................", ".dddddd.........", ".dbbbbd.........", ".dbwbbd.........", ".dbbbbd.........", ".dddddd.........", "..gggg..........", "...yy...........", "...yyyyyyyyy....", "...........y....", ".........dddddd.", ".........dbbbbd.", ".........dbwbbd.", ".........dbbbbd.", ".........dddddd.", "..........gggg.."},
-	{"................", "...y.........y..", "..y...y...y...y.", ".y...y..s..y...y", ".y..y..srs..y..y", ".y...y..s..y...y", "..y...y.s.y...y.", "...y....s....y..", "........s.......", ".......sss......", ".......s.s......", "......s...s.....", "......sssss.....", ".....s.....s....", ".....s.....s....", "................"}
+	{"................", "...y.........y..", "..y...y...y...y.", ".y...y..s..y...y", ".y..y..srs..y..y", ".y...y..s..y...y", "..y...y.s.y...y.", "...y....s....y..", "........s.......", ".......sss......", ".......s.s......", "......s...s.....", "......sssss.....", ".....s.....s....", ".....s.....s....", "................"},
+	{"................", "....s......s....", ".....s....s.....", "......s..s......", ".......ss.......", ".dddddddddddddd.", ".dnnnnnnnnnndrd.", ".dnnyyynnnnnddd.", ".dnnyyynnnnndsd.", ".dnnnnnnnLnndsd.", ".dnnnnnnLLLndsd.", ".dLLLLLLLLLLdsd.", ".dLLLLLLLLLLddd.", ".dddddddddddddd.", "..dd........dd..", "................"}
 };
 
 static void load_icons(void) {
@@ -1059,10 +1060,10 @@ static struct window *open_network(void) {
 /* ------------------------------------------------------------------ the desktop itself */
 
 struct item { const char *name; int icon; };
-static const struct item ITEMS[] = {{"Files", I_FOLDER}, {"Editor", I_TEXT}, {"Terminal", I_TERMINAL}, {"Drivers", I_DRIVER}, {"Settings", I_SETTINGS}, {"Caves", I_CAVES}, {"Network", I_NETWORK}, {"Radio", I_RADIO}};
-#define ITEM_COUNT 8
-static const char *MENU[] = {"Files", "Editor", "Terminal", "Drivers", "Settings", "Caves", "Network", "Radio", "", "Command line", "Restart", "Switch off"};
-#define MENU_COUNT 12
+static const struct item ITEMS[] = {{"Files", I_FOLDER}, {"Editor", I_TEXT}, {"Terminal", I_TERMINAL}, {"Drivers", I_DRIVER}, {"Settings", I_SETTINGS}, {"Caves", I_CAVES}, {"Network", I_NETWORK}, {"Radio", I_RADIO}, {"Television", I_TV}};
+#define ITEM_COUNT 9
+static const char *MENU[] = {"Files", "Editor", "Terminal", "Drivers", "Settings", "Caves", "Network", "Radio", "Television", "", "Command line", "Restart", "Switch off"};
+#define MENU_COUNT 13
 #define MENU_W 150
 #define MENU_H (MENU_COUNT * 20 + 6)
 
@@ -1087,9 +1088,10 @@ static void start_item(int i) {
 	case 5: open_terminal("/usr/bin/caves"); break;
 	case 6: open_network(); break;
 	case 7: open_terminal("/usr/bin/radio screen || sleep 4"); break;
-	case 9: running = 0; break;
-	case 10: system("reboot"); tell("The computer restarts now."); break;
-	case 11: system("poweroff"); tell("The computer switches off now."); break;
+	case 8: open_terminal("/usr/bin/tv screen || sleep 4"); break;
+	case 10: running = 0; break;
+	case 11: system("reboot"); tell("The computer restarts now."); break;
+	case 12: system("poweroff"); tell("The computer switches off now."); break;
 	}
 }
 static void clock_text(char *to) {

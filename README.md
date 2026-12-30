@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.8.1.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.9.0.
 
 ## Try it
 
@@ -59,7 +59,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   leaves the game: the network only reaches computers in the same world.
 - **Phone**: a 3Cobble Dialstone or a Golem Courier modem and a **Phone Cable** (16 blocks) to a **Phone Jack** call the number of any other jack.
 - **Sound**: the Creeptive Noteblaster plays songs. `play` lists them.
-- **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM, SSB and FM. The Hollowcrafters S-38 is an old tube
+- **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM and FM. The Hollowcrafters S-38 is an old tube
   receiver. Both need an antenna and an **Antenna Cable** (48 blocks). Click the knobs to use them, or sneak and click for the close-up, which
   shows the signals nearby on the Kenwoodland. A lever that powers it keys a tone, for Morse code.
 - **Antennas**: the Cactuscraft Ringo whip hears all around, the Cactuscraft beam reaches farther where it points. Height and
@@ -75,6 +75,13 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **USB receiver**: the Netherelec SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
   socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.
+- **Television**: join a Stony StudioCam to a Harrisite TV-100 transmitter with a **Video Cable** (24 blocks), and the transmitter to an antenna.
+  Click the camera to aim it where you look, sneak and click to zoom. A Stony Trinibrick with an antenna shows channels 2 to 69, and snow and
+  ghosts when the signal is weak. Sound for the channel comes from the audio cable of the transmitter. A camera also plugs straight into a
+  television: that is the VIDEO channel, before 2 and after 69. Click the buttons at the right of the set, or sneak and click for a close look.
+- **Camcorder**: use the Stony Handycart, and what you see goes out live on channel 3 to 13, for sets that aren't far away.
+- **Television on computers**: a Hopperauge WinTV card has an antenna and a video socket, and the SmartStone gets television too. Open Television
+  on the desktop, or type `tv` (computers from before 0.9.0 need their system installed again from the disc). The video socket of the card also gives out the computer's own screen, so a transmitter can send that.
 - **Cables** follow floors and walls by themselves. Use a cable in the air to lay it by hand instead: click the points it should pass,
   sneak and click to take the last one away.
 - **Working on a computer**: you lean in and your hands turn the screwdriver and move the parts. Others see you type and use the mouse. Switch View Bobbing off to stay upright.

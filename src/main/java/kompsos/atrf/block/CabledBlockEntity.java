@@ -1,6 +1,7 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.radio.Air;
+import kompsos.atrf.radio.Frame;
 import kompsos.atrf.vm.Nic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -213,6 +214,21 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** What this put into an audio cable in the tick before, or null. */
     Air.Burst audioOut(long tick) {
+        return null;
+    }
+
+    /** The picture that this puts into its video cables, or null. Asking is what keeps a camera working. */
+    Frame videoOut() {
+        return null;
+    }
+
+    /** The picture on the first video cable that has one, or null. */
+    final Frame videoIn() {
+        for (int i = 0; i < cables.length; i++) {
+            if (cables[i] == null || kindOf(i) != CableItem.Kind.VIDEO || !level.isLoaded(cables[i]) || !(level.getBlockEntity(cables[i]) instanceof CabledBlockEntity there)) continue;
+            final Frame frame = there.videoOut();
+            if (frame != null) return frame;
+        }
         return null;
     }
 

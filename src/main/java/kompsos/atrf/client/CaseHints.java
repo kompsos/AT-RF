@@ -115,7 +115,7 @@ final class CaseHints {
     }
 
     static void onHighlight(RenderHighlightEvent.Block event) {
-        if (GAME.screen instanceof KeyboardScreen || PhotoPictures.shooting()) { // Nothing between the eye and the picture.
+        if (GAME.screen instanceof KeyboardScreen || PhotoPictures.shooting() || Filming.live()) { // Nothing between the eye and the picture.
             event.setCanceled(true);
             return;
         }
