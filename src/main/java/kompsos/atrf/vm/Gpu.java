@@ -388,9 +388,11 @@ public final class Gpu {
                 x1 = last + 1;
                 y0 = y;
             }
+            // There may be changes from an earlier picture that nobody took yet, above or below these.
             x0 = Math.min(x0, first);
             x1 = Math.max(x1, last + 1);
-            y1 = y + 1;
+            y0 = Math.min(y0, y);
+            y1 = Math.max(y1, y + 1);
         }
     }
 
