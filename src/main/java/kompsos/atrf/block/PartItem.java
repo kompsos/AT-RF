@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Locale;
 
 /** A part that goes inside a computer. */
-public final class PartItem extends Item {
+public class PartItem extends Item {
     /** Opens the window for files on a disc or a USB drive. Set on the client. */
     public static java.util.function.Consumer<InteractionHand> onFiles = hand -> {};
 

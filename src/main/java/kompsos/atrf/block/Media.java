@@ -2,8 +2,10 @@ package kompsos.atrf.block;
 
 import com.mojang.logging.LogUtils;
 import kompsos.atrf.AtRf;
+import kompsos.atrf.api.SoftwareDisc;
 import kompsos.atrf.vm.Medium;
 import kompsos.atrf.vm.Part;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -11,6 +13,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -44,6 +47,7 @@ public final class Media {
 
     /** What is on an item, or null when it doesn't hold files. A blank one gets its name here. Server thread only. */
     static Medium of(MinecraftServer server, ItemStack stack) {
+        if (stack.getItem() instanceof SoftwareDisc disc) return disc.medium(server);
         if (!holdsFiles(stack)) return null;
         UUID name = stack.get(AtRf.MEDIUM);
         if (name == null) stack.set(AtRf.MEDIUM, name = UUID.randomUUID());
@@ -52,6 +56,20 @@ public final class Media {
         return OPEN.computeIfAbsent(name, n -> {
             final Medium medium = new Medium(folder, PartItem.of(stack).room(), Media::take);
             medium.sweep();
+            return medium;
+        });
+    }
+
+    /** The disc of another mod. It lies apart from the discs of players, and every world gets the files of the newest version. */
+    public static Medium software(MinecraftServer server, SoftwareDisc disc) {
+        final UUID name = UUID.nameUUIDFromBytes(BuiltInRegistries.ITEM.getKey(disc).toString().getBytes(StandardCharsets.UTF_8));
+        return OPEN.computeIfAbsent(name, n -> {
+            final Medium medium = new Medium(Computers.file(server, "software/" + n), 64 << 20, bytes -> true);
+            try {
+                medium.fill(disc.files());
+            } catch (IOException e) {
+                LOG.error("Could not write the files of {}", disc, e);
+            }
             return medium;
         });
     }

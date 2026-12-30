@@ -43,6 +43,8 @@ public enum Part {
     PICKAXE_D5(Kind.BOARD, Fit.SERVER, "Hewlett-Pickaxe", "D5 server board", 0),
     SUNFLOWER_U2(Kind.BOARD, Fit.SERVER, "Sunflower", "U2 server board", 0),
     MINESTONE_DISC(Kind.DISC, Fit.ANY, "Microbloc", "Minestone install disc", 0),
+    /** Any disc that another mod brings. See SoftwareDisc. */
+    SOFTWARE_DISC(Kind.DISC, Fit.SOLDERED, "Microbloc", "compatible software disc", 0),
     VERBATLITH_CDRW(Kind.DISC, Fit.ANY, "Verbatlith", "CD-RW", 650),
     SANDSTONE_STICK(Kind.USB, Fit.ANY, "Sandstone", "Cruiser USB drive", 64),
     MAXSHELL_FLOPPY(Kind.FLOPPY, Fit.ANY, "Maxshell", "HD floppy disc", 0),
@@ -101,7 +103,7 @@ public enum Part {
 
     /**
      * Where a part goes. Socket 5 is for Pentablock-class processors and the boards that take them, and those
-     * marked with plain DESKTOP have a 486 socket. SERVER parts only go in servers. Soldered parts belong to a board and are never an item.
+     * marked with plain DESKTOP have a 486 socket. SERVER parts only go in servers. Soldered parts belong to a board and are never an item of this mod.
      */
     public enum Fit {DESKTOP, SOCKET_5, SERVER, LAPTOP, SOLDERED, ANY}
 

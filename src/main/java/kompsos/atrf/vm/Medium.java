@@ -328,6 +328,14 @@ public final class Medium implements Closeable {
         }
     }
 
+    /** Makes these the only files. */
+    public synchronized void fill(Map<String, byte[]> files) throws IOException {
+        for (Entry old : list()) removeAll(old.name());
+        for (Map.Entry<String, byte[]> file : files.entrySet()) try (Open open = create(file.getKey())) {
+            open.write(0, ByteBuffer.wrap(file.getValue()));
+        }
+    }
+
     public synchronized Open open(String... path) throws IOException {
         final Node node = need(path);
         if (node.inside != null) throw new AccessDeniedException(last(path));

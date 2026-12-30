@@ -1105,14 +1105,13 @@ static const struct item ITEMS[] = {{"Files", I_FOLDER}, {"Editor", I_TEXT}, {"T
 #define ITEM_COUNT 9
 static const char *MENU[] = {"Files", "Editor", "Terminal", "Drivers", "Settings", "Caves", "Network", "Radio", "Television", "", "Command line", "Restart", "Switch off"};
 #define MENU_FIXED 13
-/* Programs of other mods, on top of the menu. Each line of the file is a name, a bar and a command. */
-#define MOST_MORE 6
+/* What is on the disc in the drive and what was installed, on top of the menu. Each line of the files is a name, a bar and a command. */
+#define MOST_MORE 8
 static char more_name[MOST_MORE][17], more_run[MOST_MORE][80];
 static int more;
-static void look_for_more(void) {
+static void more_from(const char *name) {
 	char line[120], *bar;
-	FILE *f = fopen("/mnt/atrf/programs/.menu", "r");
-	more = 0;
+	FILE *f = fopen(name, "r");
 	if (!f) return;
 	while (more < MOST_MORE && fgets(line, sizeof line, f)) {
 		line[strcspn(line, "\n")] = 0;
@@ -1123,8 +1122,19 @@ static void look_for_more(void) {
 	}
 	fclose(f);
 }
+static void look_for_more(void) {
+	char name[320];
+	struct dirent *e;
+	void *d;
+	more = 0;
+	more_from("/mnt/atrf/drives/cd/disc.menu");
+	more_from("/mnt/atrf/programs/.menu");
+	if (!(d = opendir("/usr/share/menu"))) return;
+	while ((e = readdir(d))) if (e->d_name[0] != '.') { snprintf(name, sizeof name, "/usr/share/menu/%s", e->d_name); more_from(name); }
+	closedir(d);
+}
 #define MENU_COUNT (MENU_FIXED + more)
-#define MENU_W 150
+#define MENU_W 164
 #define MENU_H (MENU_COUNT * 20 + 6)
 
 /* Icons go down, and on in a second column when the screen is not high enough. */
