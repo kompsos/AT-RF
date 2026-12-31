@@ -155,6 +155,17 @@ public final class SelfTest {
             step("away", () -> GAME.setScreen(null), null, 2);
             return;
         }
+        if ("before".equals(System.getenv("ATRF_ONLY"))) { // In an older version: a world for the next check.
+            start();
+            command("clear; echo kept > /root/diary; cat /etc/issue");
+            picture("u0-before");
+            step("switch it off", () -> use(TestBench.COMPUTER, BUTTON), () -> !is(TestBench.COMPUTER, DeskBlock.ON), 600);
+            return;
+        }
+        if ("upgrade".equals(System.getenv("ATRF_ONLY"))) { // That world, copied into run-selftest/saves under the name of this version.
+            upgrade();
+            return;
+        }
         if ("held".equals(System.getenv("ATRF_ONLY"))) {
             held();
             return;
@@ -896,6 +907,40 @@ public final class SelfTest {
     private static void answer(String text, String next) {
         step("answer " + (text.isEmpty() ? "with Enter" : text), () -> type(text + "\r"), () -> text().contains(next), 2400);
         pause(5);
+    }
+
+    private static void start() {
+        emptyHand();
+        view(0.5, -60, -2.2, 0, 12);
+        step("start it", () -> use(TestBench.COMPUTER, BUTTON), () -> is(TestBench.COMPUTER, DeskBlock.ON), 100);
+        prompt("it starts", () -> {}, "minestone:~#", 1600);
+    }
+
+    /** A computer of an older version gets the new system and keeps its files. */
+    private static void upgrade() {
+        final Vec3 drive = Chassis.DELLSLATE_433D.disc.getCenter().with(Direction.Axis.Z, 4);
+        start();
+        command("clear; cat /root/diary /etc/issue");
+        step("the old file is there", () -> RESULTS.add(text().strip()), () -> text().contains("kept"), 20);
+        picture("u1-old-system");
+        step("switch it off", () -> use(TestBench.COMPUTER, BUTTON), () -> !is(TestBench.COMPUTER, DeskBlock.ON), 600);
+        hold(AtRf.stack(Part.MINESTONE_DISC));
+        step("put the disc in", () -> use(TestBench.COMPUTER, drive), () -> !computer().part(Slot.DISC).isEmpty(), 40);
+        emptyHand();
+        step("switch it on", () -> use(TestBench.COMPUTER, BUTTON), () -> text().contains("Press Enter to start from the disc"), 400);
+        answer("", "Press Enter to begin");
+        answer("", "Press Enter to use this disk");
+        answer("", "Upgrade, keep my files");
+        picture("u2-choice");
+        answer("1", "Type yes to upgrade");
+        picture("u3-plan");
+        answer("yes", "Press Enter to restart");
+        picture("u4-finished");
+        step("restart", () -> type("\r"), () -> !text().contains("Press Enter to restart"), 400);
+        prompt("the new system starts", () -> {}, "minestone:~#", 1600);
+        command("clear; cat /root/diary /etc/issue; play | head -4");
+        step("the file was kept", () -> RESULTS.add(text().strip()), () -> text().contains("kept"), 20);
+        picture("u5-new-system");
     }
 
     private static final BlockPos AIMED = new BlockPos(3, -60, -6), AIMED_CASE = new BlockPos(-3, -60, -6);
