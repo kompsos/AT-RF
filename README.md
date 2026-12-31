@@ -36,6 +36,8 @@ settings in `untested/run`, so it can't harm the stable ones.
   pointer in it, and a battery that lasts 40 minutes. A redstone signal at the laptop charges it. It keeps
   running when it is shut. Turn it over with a screwdriver to swap its memory, disk and battery.
 - **Blockway 2000 P5-75**: a pre-built tower with an Inblock Pentablock at 75 MHz.
+- **Animated explanations**: point at an item in an inventory and hold W to watch how it is used, in 16 short scenes. They
+  are shown by Ponder, the library from Create, which is inside the mod file.
 - **Laptops in your hands**: right-click in the air with a laptop to open it where you stand, and right-click a surface to
   put it down. Click its power button, type, and press Shift+Esc or click the top edge of the screen to close it. Shift-click
   the screen for the full screen. It stays on with its lid closed while you carry it, and goes on when you put it down.
@@ -155,6 +157,7 @@ supply. A computer that is picked up keeps its parts, and its item looks the way
 | `src/main/java/kompsos/atrf/vm` | The computer itself. Knows nothing about Minecraft |
 | `src/main/java/kompsos/atrf/block`, `client`, `net` | Blocks, what players see, and network messages |
 | `src/main/java/kompsos/atrf/dev`, `src/selftest` | The test world and the automatic check |
+| `src/main/java/kompsos/atrf/client/ponder` | The animated explanations. After a change of their words, run `ATRF_ONLY=ponder sh tools/selftest.sh` and then `python tools/ponder_texts.py` |
 | `minestone` | What Microbloc Minestone adds to Linux |
 | `tools/make_assets.py` | Draws the textures and writes the models and recipes |
 
