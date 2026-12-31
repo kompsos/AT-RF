@@ -350,6 +350,7 @@ class MachineTest {
         assertEquals("minestone", label(image));
         type("");
         await(() -> !machine.isOn(), "poweroff");
+        machine.close().get(); // Lets go of the disc.
     }
 
     private static String label(Path image) {
