@@ -8,14 +8,116 @@
         0
       ],
       "translation": [
-        0,
-        4,
+        -0.17,
+        6.21,
         0
       ],
       "scale": [
-        1.05,
-        1.05,
-        1.05
+        1.189,
+        1.189,
+        1.189
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.03,
+        7.32,
+        -0.09
+      ],
+      "scale": [
+        0.679,
+        0.679,
+        0.679
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.03,
+        7.32,
+        -0.09
+      ],
+      "scale": [
+        0.679,
+        0.679,
+        0.679
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.06,
+        3.32,
+        3.3
+      ],
+      "scale": [
+        0.577,
+        0.577,
+        0.577
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.06,
+        3.32,
+        3.3
+      ],
+      "scale": [
+        0.577,
+        0.577,
+        0.577
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        5.28,
+        0.06
+      ],
+      "scale": [
+        0.421,
+        0.421,
+        0.421
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        7.08,
+        0.17
+      ],
+      "scale": [
+        1.2,
+        1.2,
+        1.2
       ]
     }
   }

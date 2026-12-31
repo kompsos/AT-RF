@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import com.mojang.math.Axis;
 
 /** The parts of radio equipment that move, glow or show something. */
@@ -160,12 +161,15 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         Shapes3d.box(stack.last(), white(buffers), -0.07F, 0, -0.03F, 0.07F, big ? 1.9F : 1.3F, 0, 0xC03A28, feed.on() ? Shapes3d.GLOW : light);
         stack.popPose();
         if (big && feed.on()) for (int i = 0; i < 2; i++) // The tubes behind their window
-            Shapes3d.box(stack.last(), white(buffers), 5.1F - i * 1.9F, 3.4F, 2.92F, 5.9F - i * 1.9F, 5.2F, 2.98F, feed.busy() ? 0xFFB060 : 0xE07A30, Shapes3d.GLOW);
+            Shapes3d.box(stack.last(), white(buffers), 4.6F - i * 2, 3.4F, 2.92F, 5.4F - i * 2, 5.2F, 2.98F, feed.busy() ? 0xFFB060 : 0xE07A30, Shapes3d.GLOW);
     }
 
-    /** What sits on the mast of an antenna, as models with their front to the south. The first two and those that slide have none. */
-    static final Map<Gear, ModelResourceLocation> HEADS = Arrays.stream(Gear.values()).filter(g -> g.antenna && g.aerial != Aerial.WHIP && g.aerial != Aerial.BEAM && !g.aerial.slides())
+    /** What sits on the mast of an antenna, as models with their front to the south. The first one and those that slide have none. */
+    static final Map<Gear, ModelResourceLocation> HEADS = Arrays.stream(Gear.values()).filter(g -> g.antenna && g.aerial != Aerial.WHIP && !g.aerial.slides())
             .collect(Collectors.toMap(Function.identity(), g -> ModelResourceLocation.standalone(AtRf.id("block/" + g.id() + "_head"))));
+
+    /** The studio camera without its tripod, and the end of its lens. Their front is at the north. */
+    static final List<ModelResourceLocation> CAMERA = Stream.of("head", "lens").map(part -> ModelResourceLocation.standalone(AtRf.id("block/stony_studiocam_" + part))).toList();
 
     private static void antenna(AntennaBlockEntity antenna, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
         final Aerial aerial = antenna.gear.aerial;
@@ -175,10 +179,6 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         if (antenna.getBlockState().getValue(GearBlock.WALL)) {
             final var out = antenna.getBlockState().getValue(GearBlock.FACING).getNormal();
             stack.translate(out.getX() * (8 - aerial.wallZ), 0, out.getZ() * (8 - aerial.wallZ));
-        }
-        if (aerial == Aerial.BEAM) {
-            beam(antenna, stack, buffers, light);
-            return;
         }
         stack.mulPose(Axis.YP.rotationDegrees(-antenna.turn() * 360F / AntennaBlockEntity.TURNS));
         if (!aerial.slides()) {
@@ -212,34 +212,18 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         Shapes3d.box(stack.last(), out, -0.45F, y, -0.45F, 0.45F, y + 0.9F, 0.45F, 0xD63C2E, light);
     }
 
-    private static void beam(AntennaBlockEntity antenna, PoseStack stack, MultiBufferSource buffers, int light) {
-        stack.mulPose(Axis.YP.rotationDegrees(-antenna.turn() * 360F / AntennaBlockEntity.TURNS));
-        final VertexConsumer out = white(buffers);
-        // The front is at the south here, where a turn of zero looks. The shortest one is in front.
-        Shapes3d.box(stack.last(), out, -0.4F, 15.4F, -17, 0.4F, 16.2F, 17, METAL, light);
-        final float[] places = {-15, -7, 0, 8, 15}, halves = {13, 11.5F, 10.5F, 9.5F, 8.5F};
-        for (int i = 0; i < 5; i++) Shapes3d.box(stack.last(), out, -halves[i], 16.2F, places[i] - 0.25F, halves[i], 16.7F, places[i] + 0.25F, i == 1 ? 0xD63C2E : METAL, light);
-    }
-
     /** The studio camera on its tripod, that turns to where somebody aimed it. */
     private static void head(VideoCameraBlockEntity camera, PoseStack stack, MultiBufferSource buffers, int light) {
         stack.scale(1 / 16F, 1 / 16F, 1 / 16F);
         stack.translate(8, VideoCameraBlockEntity.HIGH * 16, 8);
         stack.mulPose(Axis.YP.rotationDegrees(-camera.yaw()));
         stack.mulPose(Axis.XP.rotationDegrees(camera.pitch()));
-        final VertexConsumer out = white(buffers);
-        final PoseStack.Pose pose = stack.last();
-        final int body = 0xD4D2C8, dark = 0x2A2B30;
-        Shapes3d.box(pose, out, -1.9F, -1.9F, -5, 1.9F, 2.1F, 2, body, light);
-        Shapes3d.box(pose, out, -1.95F, -0.9F, -4.6F, 1.95F, -0.4F, 1.6F, 0x24549C, light);
-        Shapes3d.box(pose, out, -1.3F, -1.3F, 2, 1.3F, 1.3F, 4, dark, light);
-        // A longer lens looks closer.
-        final float far = 4.8F + camera.zoom() * 0.7F;
-        Shapes3d.box(pose, out, -1.6F, -1.6F, far - 1, 1.6F, 1.6F, far, 0x3C3E46, light);
-        Shapes3d.box(pose, out, -1.0F, -1.0F, far, 1.0F, 1.0F, far + 0.05F, 0x1A2A50, light);
-        Shapes3d.box(pose, out, -0.7F, 0.2F, far + 0.05F, -0.2F, 0.7F, far + 0.08F, 0x9CC0E8, light);
-        Shapes3d.box(pose, out, 0.6F, 2.1F, -5.6F, 1.8F, 3.4F, -1.4F, dark, light);
-        Shapes3d.box(pose, out, -1.6F, 2.1F, 0.6F, -0.6F, 2.8F, 1.6F, camera.live() ? 0xFF3828 : 0x6A1C18, camera.live() ? Shapes3d.GLOW : light);
+        stack.mulPose(Axis.YP.rotationDegrees(180));
+        stack.translate(-8, -12.5, -5);
+        DeskRenderer.model(CAMERA.get(0), stack, buffers, light);
+        Shapes3d.box(stack.last(), white(buffers), 8.5F, 14.7F, 3.6F, 9.5F, 15.2F, 4.6F, camera.live() ? 0xFF3828 : 0x6A1C18, camera.live() ? Shapes3d.GLOW : light);
+        stack.translate(0, 0, camera.zoom() * -0.7F); // A longer lens looks closer.
+        DeskRenderer.model(CAMERA.get(1), stack, buffers, light);
     }
 
     private static void transmitter(TransmitterBlockEntity sender, PoseStack stack, MultiBufferSource buffers, int light) {

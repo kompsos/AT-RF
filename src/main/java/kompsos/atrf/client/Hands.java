@@ -165,9 +165,9 @@ public final class Hands {
     }
 
     /** One hand of the player who works on a computer holds on to a point. See {@link #hold(AbstractClientPlayer, HumanoidArm, PoseStack, Vec3, Vec3, float, float, float, MultiBufferSource, int)}. */
-    static void one(ComputerBlockEntity computer, PoseStack stack, Vec3 at, Vec3 away, float inside, float reach, float roll, MultiBufferSource buffers, int light) {
+    static Vector3f one(ComputerBlockEntity computer, PoseStack stack, Vec3 at, Vec3 away, float inside, float reach, float roll, MultiBufferSource buffers, int light) {
         final AbstractClientPlayer player = reach <= 0 ? null : worker(computer);
-        if (player != null) hold(player, nearest(player, stack, at), stack, at, away, inside, reach, roll, buffers, light);
+        return player == null ? new Vector3f() : hold(player, nearest(player, stack, at), stack, at, away, inside, reach, roll, buffers, light);
     }
 
     /** The other hand steadies something that doesn't move, at the point that is closer to its side. When one is above the other, as on a tower, it takes the upper one. */
@@ -189,17 +189,16 @@ public final class Hands {
     }
 
     /** Both hands hold on to something large. The right one takes the end that is further to the right. */
-    static void both(ComputerBlockEntity computer, PoseStack stack, Vec3 a, Vec3 b, Vec3 away, float inside, float reach, MultiBufferSource buffers, int light) {
+    static Vector3f both(ComputerBlockEntity computer, PoseStack stack, Vec3 a, Vec3 b, Vec3 away, float inside, float reach, MultiBufferSource buffers, int light) {
         final AbstractClientPlayer player = reach <= 0 ? null : worker(computer);
-        if (player == null) return;
+        if (player == null) return new Vector3f();
         final Vector3f across = stack.last().pose().transformDirection(b.subtract(a).toVector3f()).normalize();
         if (Math.abs(across.dot(Vec3.directionFromRotation(0, player.getYRot() + 90).toVector3f())) < 0.5F) { // One end is behind the other, so a second arm would only be in the way.
-            hold(player, nearest(player, stack, a.add(b).scale(0.5)), stack, a.add(b).scale(0.5), away, inside, reach, 0, buffers, light);
-            return;
+            return hold(player, nearest(player, stack, a.add(b).scale(0.5)), stack, a.add(b).scale(0.5), away, inside, reach, 0, buffers, light);
         }
         final boolean swapped = !right(player, stack, a, b);
-        hold(player, HumanoidArm.LEFT, stack, swapped ? b : a, away, inside, reach, 0, buffers, light);
-        hold(player, HumanoidArm.RIGHT, stack, swapped ? a : b, away, inside, reach, 0, buffers, light);
+        final Vector3f from = hold(player, HumanoidArm.LEFT, stack, swapped ? b : a, away, inside, reach, 0, buffers, light);
+        return from.add(hold(player, HumanoidArm.RIGHT, stack, swapped ? a : b, away, inside, reach, 0, buffers, light)).mul(0.5F);
     }
 
     /**
@@ -279,12 +278,12 @@ public final class Hands {
      * @param inside how deep the point is inside the fist, in pixels
      * @param reach  from 0, at the body, to 1, at the point
      * @param roll   how far the hand is turned around its arm, in degrees
+     * @return how far the hand still is from the point, for {@link #carried}. Nothing for those who look on.
      */
-    private static void hold(AbstractClientPlayer player, HumanoidArm side, PoseStack stack, Vec3 at, Vec3 away, float inside, float reach, float roll, MultiBufferSource buffers, int light) {
+    private static Vector3f hold(AbstractClientPlayer player, HumanoidArm side, PoseStack stack, Vec3 at, Vec3 away, float inside, float reach, float roll, MultiBufferSource buffers, int light) {
         if (inView) {
             final Vector3f grip = stack.last().pose().transformPosition(at.toVector3f()), out = stack.last().pose().transformDirection(away.toVector3f()).normalize();
-            arm(player, side, grip, out, new Vector3f(-1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, -1), inside, reach, roll, buffers, light);
-            return;
+            return arm(player, side, grip, out, new Vector3f(-1, 0, 0), new Vector3f(0, 1, 0), new Vector3f(0, 0, -1), inside, reach, roll, buffers, light);
         }
         final Camera camera = GAME.gameRenderer.getMainCamera();
         final Vector3f grip = stack.last().pose().transformPosition(at.toVector3f());
@@ -296,19 +295,19 @@ public final class Hands {
         work.lifted[hand] = 0;
         work.standing = false;
         work.seen[hand] = Util.getMillis();
-        if (player != GAME.player || camera.isDetached() || camera.getEntity() != player || GAME.screen instanceof KeyboardScreen) return;
-        arm(player, side, grip, out, camera.getLeftVector(), camera.getUpVector(), camera.getLookVector(), inside, reach, roll, buffers, light);
+        if (player != GAME.player || camera.isDetached() || camera.getEntity() != player || GAME.screen instanceof KeyboardScreen) return new Vector3f();
+        return arm(player, side, grip, out, camera.getLeftVector(), camera.getUpVector(), camera.getLookVector(), inside, reach, roll, buffers, light);
     }
 
     /** An arm in first person. Left, up and look are the ways of the camera, which is where the space begins. */
-    private static void arm(AbstractClientPlayer player, HumanoidArm side, Vector3f grip, Vector3f out, Vector3f left, Vector3f up, Vector3f look, float inside, float reach, float roll, MultiBufferSource buffers, int light) {
+    private static Vector3f arm(AbstractClientPlayer player, HumanoidArm side, Vector3f grip, Vector3f out, Vector3f left, Vector3f up, Vector3f look, float inside, float reach, float roll, MultiBufferSource buffers, int light) {
         final float across = side == HumanoidArm.RIGHT ? -0.42F : 0.42F;
         final Vector3f shoulder = new Vector3f(left).mul(across).add(new Vector3f(up).mul(-0.62F));
         final Vector3f rest = new Vector3f(shoulder).add(new Vector3f(look).mul(0.3F)).add(new Vector3f(up).mul(-0.35F));
         final Vector3f place = rest.lerp(grip, reach, new Vector3f());
-        final Vector3f along = new Vector3f(place).sub(shoulder);
+        final Vector3f along = new Vector3f(place).sub(shoulder), far = new Vector3f(place).sub(grip);
         final float stretch = Mth.clamp(along.length() / 0.45F, 1, 2.2F);
-        final boolean far = inView && along.length() / 0.45F > 2.2F;
+        final boolean beyond = inView && along.length() / 0.45F > 2.2F;
         along.normalize().sub(out.mul(0.15F * reach)).normalize(); // The elbow is up.
         final Vector3f x = new Vector3f(along).cross(up);
         if (x.lengthSquared() < 0.001F) x.set(left).negate();
@@ -320,21 +319,27 @@ public final class Hands {
         arm.scale(ARM, ARM * stretch, ARM);
         final boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
         arm.translate((side == HumanoidArm.RIGHT ? 1 : -1) * (slim ? 0.5F : 1) / 16, -(10 - inside / stretch) / 16, 0);
-        if (!(GAME.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
+        if (!(GAME.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return far;
         final PlayerModel<AbstractClientPlayer> model = renderer.getModel();
         final boolean right = side == HumanoidArm.RIGHT;
         final boolean sleeve = player.isModelPartShown(right ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE);
         whole(player, right ? model.rightArm : model.leftArm, sleeve ? right ? model.rightSleeve : model.leftSleeve : null, arm, buffers, light);
-        if (!far) return;
+        if (!beyond) return far;
         // Too far away for one arm: its upper end would hang in the air. A second one starts inside the first and goes on out of sight.
         arm.translate(0, -7 / 16F, 0);
         arm.scale(0.88F, 1, 0.88F); // So thin that even its sleeve, with the cuff, stays inside the first arm.
         whole(player, right ? model.rightArm : model.leftArm, sleeve ? right ? model.rightSleeve : model.leftSleeve : null, arm, buffers, light);
+        return far;
     }
 
     private static void whole(AbstractClientPlayer player, ModelPart arm, ModelPart sleeve, PoseStack stack, MultiBufferSource buffers, int light) {
         part(arm, stack, buffers, RenderType.entitySolid(player.getSkin().texture()), light);
         if (sleeve != null) part(sleeve, stack, buffers, RenderType.entityTranslucent(player.getSkin().texture()), light);
+    }
+
+    /** What the hand carries comes and goes with it: everything on the stack is moved by what {@link #one} or {@link #both} gave back. */
+    static void carried(PoseStack stack, Vector3f far) {
+        stack.last().pose().translateLocal(far);
     }
 
     private static void part(ModelPart part, PoseStack stack, MultiBufferSource buffers, RenderType type, int light) {

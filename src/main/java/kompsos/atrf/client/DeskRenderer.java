@@ -34,11 +34,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -173,10 +175,17 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final float t = Mth.clamp((desk.partTicks[slot.index] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
         final boolean in = !desk.part(slot).isEmpty();
         final ItemStack item = in ? desk.part(slot) : desk.leaving[slot.index];
-        if (item.isEmpty() || !in && t >= 1) return;
+        final float reach = Hands.visit(desk.partTicks[slot.index] + partial, 3, DeskBlockEntity.PART_TICKS, 5);
+        if (item.isEmpty() || !in && t >= 1 && reach <= 0) return;
         final Vec3 at = slot.box.getCenter();
         stack.pushPose();
         stack.translate(at.x, at.y, at.z + 0.2 - (in ? (1 - t) * (1 - t) : t * t) * 5);
+        final Vector3f far = Hands.one(desk, stack, new Vec3(0, -0.3, -2.8), OUT, 1.5F, reach, 0, buffers, light);
+        if (!in && t >= 1 && far.lengthSquared() == 0) {
+            stack.popPose();
+            return;
+        }
+        if (in == t < 0.5F) Hands.carried(stack, far);
         stack.pushPose();
         stack.mulPose(Axis.ZP.rotationDegrees(90));
         stack.translate(-8, -8, -8);
@@ -191,7 +200,6 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final boolean ready = on && in && t >= 1, busy = ready && desk.screen.diskBusy && (Util.getMillis() / 90 + slot.index * 3L) % 4 < 2;
         Shapes3d.box(pose, solid, -0.45F, 1.3F, -2.58F, -0.05F, 1.6F, -2.5F, ready ? 0x9DFF5A : 0x24401A, ready ? Shapes3d.GLOW : light);
         Shapes3d.box(pose, solid, 0.05F, 1.3F, -2.58F, 0.45F, 1.6F, -2.5F, busy ? 0xFFB52E : 0x4A3410, busy ? Shapes3d.GLOW : light);
-        Hands.one(desk, stack, new Vec3(0, -0.3, -2.8), OUT, 1.5F, Hands.visit(desk.partTicks[slot.index] + partial, 3, DeskBlockEntity.PART_TICKS, 5), 0, buffers, light);
         stack.popPose();
     }
 
@@ -212,10 +220,16 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final float t = Mth.clamp((desk.partTicks[slot.index] + partial) / DeskBlockEntity.PART_TICKS, 0, 1);
         final boolean in = !desk.part(slot).isEmpty();
         final ItemStack item = in ? desk.part(slot) : desk.leaving[slot.index];
-        if (item.isEmpty() || !in && t >= 1) return;
+        final float reach = Hands.visit(desk.partTicks[slot.index] + partial, 3, DeskBlockEntity.PART_TICKS - 1, 5);
+        if (item.isEmpty() || !in && t >= 1 && reach <= 0) return;
         final Vec3 at = inside.add(way.scale((in ? (1 - t) * (1 - t) : t * t) * 5));
         stack.pushPose();
-        Hands.one(desk, stack, at.add(way.scale(2)), way, 1, Hands.visit(desk.partTicks[slot.index] + partial, 3, DeskBlockEntity.PART_TICKS - 1, 5), 0, buffers, light);
+        final Vector3f far = Hands.one(desk, stack, at.add(way.scale(2)), way, 1, reach, 0, buffers, light);
+        if (!in && t >= 1 && far.lengthSquared() == 0) {
+            stack.popPose();
+            return;
+        }
+        if (in == t < 0.5F) Hands.carried(stack, far);
         stack.translate(at.x, at.y, at.z);
         if (way.x != 0) stack.mulPose(Axis.YP.rotationDegrees(90));
         stack.translate(-8, -8, -8);
@@ -250,20 +264,23 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         stack.translate(box.getCenter().x, box.minY + height, box.getCenter().z);
         if (tilt != 0) stack.mulPose((along ? Axis.XP : Axis.ZP).rotationDegrees(tilt));
         stack.translate(-box.getCenter().x, -box.minY, -box.getCenter().z);
-        if (!item.isEmpty() && !(leaves && t >= 1)) {
-            final Vec3 center = box.getCenter();
-            stack.pushPose();
-            stack.translate(center.x - 8, center.y - 8, center.z - 8);
-            model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
-            stack.popPose();
-        }
         final float time = desk.partTicks[i] + partial;
+        Vector3f far = new Vector3f();
         if (time < DeskBlockEntity.PART_TICKS * 1.5F && latest(desk.partTicks, i)) {
             final float reach = Hands.visit(time, 3, DeskBlockEntity.PART_TICKS, 5);
             final Vec3 top = new Vec3(box.getCenter().x, box.maxY, box.getCenter().z);
             final Vec3 end = along ? new Vec3(0, 0, box.getZsize() / 2 - 0.6) : new Vec3(box.getXsize() / 2 - 0.6, 0, 0);
-            if (large) Hands.both(desk, stack, top.subtract(end), top.add(end), UP, 1.5F, reach, buffers, light);
-            else Hands.one(desk, stack, top, UP, 1, reach, 0, buffers, light);
+            if (large) far = Hands.both(desk, stack, top.subtract(end), top.add(end), UP, 1.5F, reach, buffers, light);
+            else far = Hands.one(desk, stack, top, UP, 1, reach, 0, buffers, light);
+            if (leaves != t > 0.5F) far.zero(); // It is in its socket when the hand comes for it, and stays there when the hand has put it in.
+        }
+        if (!item.isEmpty() && !(leaves && t >= 1 && far.lengthSquared() == 0)) {
+            final Vec3 center = box.getCenter();
+            stack.pushPose();
+            Hands.carried(stack, far);
+            stack.translate(center.x - 8, center.y - 8, center.z - 8);
+            model(Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item), stack, buffers, light);
+            stack.popPose();
         }
         stack.popPose();
     }
@@ -303,7 +320,7 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         final float push = Mth.clamp(rest / 0.65F, 0, 1), eased = push * push * (3 - 2 * push), t = (whole + eased) / 4;
         final float wrist = rest < 0.65F ? eased - 0.5F : 0.5F - (rest - 0.65F) / 0.35F;
         final float out = desk.screwOut(i) ? t : 1 - t, turn = out * 600;
-        final VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
+        VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
         stack.pushPose();
         stack.translate(at.x, at.y + out * 0.9, at.z);
         stack.mulPose(Axis.YP.rotationDegrees(turn));
@@ -313,11 +330,15 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
         Shapes3d.box(stack.last(), solid, -0.09F, 0.25F, -0.4F, 0.09F, 0.27F, 0.4F, 0x55585E, light);
         if (time < DeskBlockEntity.SCREW_TICKS && latest(desk.screwTicks, i)) {
             stack.translate(0, 0.27 + (1 - reach) * 4, 0);
+            stack.pushPose();
+            stack.mulPose(Axis.YP.rotationDegrees(-turn)); // The hand comes from the player, however far the screw has turned.
+            final Vector3f far = Hands.one(desk, stack, new Vec3(0, 6, 0), UP, 2, reach, wrist * (desk.screwOut(i) ? -130 : 130), buffers, light);
+            stack.popPose();
+            Hands.carried(stack, far);
+            solid = buffers.getBuffer(RenderType.entitySolid(WHITE)); // The arm was drawn in between.
             Shapes3d.box(stack.last(), solid, -0.22F, 0, -0.22F, 0.22F, 3.6F, 0.22F, 0xC9CCD1, light);
             Shapes3d.box(stack.last(), solid, -0.7F, 3.6F, -0.7F, 0.7F, 7, 0.7F, 0xB83A2E, light);
             Shapes3d.box(stack.last(), solid, -0.8F, 3.6F, -0.8F, 0.8F, 4.1F, 0.8F, 0x7C241C, light);
-            stack.mulPose(Axis.YP.rotationDegrees(-turn)); // The hand comes from the player, however far the screw has turned.
-            Hands.one(desk, stack, new Vec3(0, 6, 0), UP, 2, reach, wrist * (desk.screwOut(i) ? -130 : 130), buffers, light);
             stack.popPose();
             // The case doesn't move with the screw, and neither does the hand on it.
             Hands.other(desk, stack, new Vec3(1.4, at.y, at.z + 3), new Vec3(14.6, at.y, at.z + 3), UP, reach, buffers, light);

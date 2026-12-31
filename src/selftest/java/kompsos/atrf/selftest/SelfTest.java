@@ -130,6 +130,23 @@ public final class SelfTest {
             step("every text is in the language file", () -> missing = PonderCheck.texts(), () -> missing == null, 20);
             return;
         }
+        if ("keep".equals(System.getenv("ATRF_ONLY"))) { // A world of an older version keeps everything that was placed in it.
+            step("write down what is there", () -> server(level -> writeDown(level, "exhibition.txt")), null, 40);
+            view(0.5, -60, -2.2, 0, 12);
+            emptyHand();
+            step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+            prompt("prompt", () -> {}, "minestone:~#", 1600);
+            command("clear; cat /root/kept.txt");
+            step("the file is still there", () -> {}, () -> text().contains("kept from before"), 20);
+            picture("k0-bench");
+            view(30, -60, 26, 0, 20);
+            picture("k1");
+            view(42, -60, 26, 0, 20);
+            picture("k2");
+            view(54, -60, 26, 0, 20);
+            picture("k3");
+            return;
+        }
         if ("quick".equals(System.getenv("ATRF_ONLY"))) { // Whether it starts at all: the creative tab, and a computer up to its prompt.
             shelves();
             view(0.5, -60, -2.2, 0, 12);
@@ -177,6 +194,39 @@ public final class SelfTest {
             held();
             return;
         }
+        if ("hands".equals(System.getenv("ATRF_ONLY"))) { // How every item looks in the hand, for the player and for others.
+            final var ids = net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream().filter(id -> id.getNamespace().equals(AtRf.ID)).sorted().toList();
+            step("a wall of frames, and everything on the ground", () -> server(level -> {
+                for (int i = 0; i < ids.size(); i++) {
+                    final ItemStack stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ids.get(i)));
+                    final BlockPos at = new BlockPos(-20 - i / 6, -60 + i % 6, -20);
+                    level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    final var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, at.south(), net.minecraft.core.Direction.SOUTH);
+                    frame.setItem(stack);
+                    level.addFreshEntity(frame);
+                    final var item = new net.minecraft.world.entity.item.ItemEntity(level, -20.5 - i / 6 * 0.9, -60, -17.5 + i % 6 * 0.9, stack.copy(), 0, 0, 0);
+                    item.setNeverPickUp();
+                    level.addFreshEntity(item);
+                }
+            }), null, 40);
+            emptyHand();
+            for (int i = 0; i < 4; i++) {
+                view(-22.5 - i * 6.5, -58.6, -15, 180, 0);
+                picture("frames-" + i);
+                view(-22.5 - i * 6.5, -58.5, -12, 180, 42);
+                picture("ground-" + i);
+            }
+            view(-8, -60, -8, 135, 8);
+            for (var id : ids) {
+                hold(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id)));
+                pause(9);
+                picture("hand-" + id.getPath());
+                step("look at it from the front", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), null, 2);
+                picture("other-" + id.getPath());
+                step("look ahead again", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), null, 1);
+            }
+            return;
+        }
         if ("sticks".equals(System.getenv("ATRF_ONLY"))) {
             sticks();
             return;
@@ -203,6 +253,14 @@ public final class SelfTest {
             workshop();
             aimedMonitors();
             laptop();
+            return;
+        }
+        if ("tips".equals(System.getenv("ATRF_ONLY"))) {
+            tips();
+            return;
+        }
+        if ("trays".equals(System.getenv("ATRF_ONLY"))) {
+            trays();
             return;
         }
         if ("film".equals(System.getenv("ATRF_ONLY"))) {
@@ -581,6 +639,52 @@ public final class SelfTest {
         folding();
     }
 
+    /** Every text that shows up at the mouse, in pictures of a few at a time. */
+    private static void tips() {
+        final List<ItemStack> all = new ArrayList<>();
+        BuiltInRegistries.ITEM.entrySet().stream().filter(e -> e.getKey().location().getNamespace().equals(AtRf.ID)).forEach(e -> all.add(new ItemStack(e.getValue())));
+        final List<Integer> widest = new ArrayList<>();
+        for (int page = 0; page * 12 < all.size(); page++) {
+            final List<ItemStack> some = all.subList(page * 12, Math.min(all.size(), page * 12 + 12));
+            step("tooltips " + page, () -> GAME.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+                @Override
+                public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+                    graphics.fill(0, 0, width, height, 0xFF8B8B8B);
+                    for (int i = 0; i < some.size(); i++) {
+                        final var lines = net.neoforged.neoforge.client.ClientHooks.gatherTooltipComponents(some.get(i), getTooltipFromItem(minecraft, some.get(i)), java.util.Optional.empty(), 0, width, height, font);
+                        widest.add(lines.stream().mapToInt(line -> line.getWidth(font)).max().orElse(0));
+                        graphics.renderTooltip(font, getTooltipFromItem(minecraft, some.get(i)), java.util.Optional.empty(), some.get(i), i % 2 * width / 2 - 8, i / 2 * height / 6 + 14);
+                    }
+                }
+            }), null, 3);
+            picture("tips-%02d".formatted(page));
+        }
+        step("none is wider than half of a small window", () -> RESULTS.add("widest " + widest.stream().max(Integer::compare).orElse(0)), () -> widest.stream().allMatch(w -> w <= 210), 2);
+        step("close it", () -> GAME.setScreen(null), null, 2);
+    }
+
+    /** What slides into a drive, a socket or a bay from the front, and out again. */
+    private static void trays() {
+        final BlockPos server = TestBench.SERVER;
+        final Vec3 usb = Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 4), drive = Chassis.DELLSLATE_433D.disc.getCenter().with(Direction.Axis.Z, 4);
+        step("go to the computer", () -> subject = TestBench.COMPUTER, null, 1);
+        view(0.5, -60, -1.6, 0, 40);
+        step("a USB drive", () -> take(AtRf.stack(Part.SANDSTONE_STICK)), null, 10);
+        film("a-usb-in", () -> use(TestBench.COMPUTER, usb), 22);
+        emptyHand();
+        film("b-usb-out", () -> use(TestBench.COMPUTER, usb), 22);
+        step("a CD", () -> take(AtRf.stack(Part.VERBATLITH_CDRW)), null, 10);
+        film("c-disc-in", () -> use(TestBench.COMPUTER, drive), 22);
+        emptyHand();
+        film("d-disc-out", () -> use(TestBench.COMPUTER, drive), 22);
+        step("go to the server", () -> subject = server, null, 1);
+        view(2.6, -60, 1.4, -84, 28);
+        emptyHand();
+        film("e-tray-out", () -> flat(server, front(Slot.BAY2)), 22);
+        film("f-tray-in", () -> flat(server, front(Slot.BAY5)), 22);
+        step("it is in", () -> {}, () -> !computer().part(Slot.BAY5).isEmpty(), 2);
+    }
+
     /** Opens and shuts the laptop, from the front and from the side. */
     private static void folding() {
         final BlockPos laptop = TestBench.LAPTOP;
@@ -950,7 +1054,7 @@ public final class SelfTest {
         picture("u5-new-system");
     }
 
-    private static final BlockPos AIMED = new BlockPos(3, -60, -6), AIMED_CASE = new BlockPos(-3, -60, -6);
+    private static final BlockPos AIMED = new BlockPos(3, -60, -6), AIMED_CASE = new BlockPos(-3, -60, -9);
 
     /** Monitors look at the player who places them, in sixteen directions. */
     private static void aimedMonitors() {
@@ -966,9 +1070,9 @@ public final class SelfTest {
                 return back.distanceTo(new Vec3(4, 6, 6)) < 1.0E-6;
             }, 2);
         }
-        view(-1.35, -60, -4.6, 112.5F, 25);
+        view(-1.35, -60, -7.6, 112.5F, 25);
         place("a computer", new ItemStack(AtRf.COMPUTER_ITEM.get()), AIMED_CASE);
-        view(-1.6, -60, -4.1, 140, 25);
+        view(-1.6, -60, -7.1, 140, 25);
         step("aim a monitor on top of it", () -> {
             take(new ItemStack(AtRf.MONITOR_ITEM.get()));
             use(AIMED_CASE, CASE_TOP);
@@ -979,12 +1083,12 @@ public final class SelfTest {
         step("and in the computer", () -> use(AIMED_CASE, CASE_FRONT), () -> AIMED_CASE.equals(computer().cable(ComputerBlockEntity.DISPLAY)), 40);
         emptyHand();
         step("start it", () -> use(AIMED_CASE, BUTTON), () -> computer().lit && text().contains("Memory"), 200);
-        view(-1.4, -59.6, -4.2, 135, 20);
+        view(-1.4, -59.6, -7.2, 135, 20);
         pause(20);
         picture("40-aimed-monitors");
-        view(-4.6, -58.6, -4.6, -60, 25);
+        view(-4.6, -58.6, -7.6, -60, 25);
         picture("40b-aimed-from-behind");
-        view(-1.4, -59.6, -4.2, 135, 20);
+        view(-1.4, -59.6, -7.2, 135, 20);
         step("click the aimed picture", () -> use(AIMED_CASE, turned(new Vec3(9, 10.5, 5.5))), () -> GAME.screen instanceof DeskScreen, 40);
         pause(14);
         picture("41-aimed-in-use");
@@ -2278,8 +2382,10 @@ public final class SelfTest {
         step("both radios on", () -> { act(a, "power", 0); act(b, "power", 0); }, () -> ((RadioBlockEntity) gear(a)).on() && ((RadioBlockEntity) gear(b)).on(), 40);
         final BlockPos box = TestBench.LAPTOP.west();
         step("fit a card and plug everything in", () -> server(level -> {
+            for (BlockPos full : new BlockPos[]{TestBench.FAX_A, TestBench.MICROPHONE, TestBench.FAX_B}) level.destroyBlock(full, false); // The radios need a free socket.
             final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
-            desk.setPart(desk.cardSlot(Part.Role.SOUND), AtRf.stack(Part.QUARTZTRONICS_SKYLINK));
+            final Slot old = desk.cardSlot(Part.Role.SOUND);
+            desk.setPart(old != null ? old : java.util.Arrays.stream(Slot.values()).filter(slot -> slot.kind == Part.Kind.CARD && desk.part(slot).isEmpty()).findFirst().orElseThrow(), AtRf.stack(Part.QUARTZTRONICS_SKYLINK));
             desk.plug(ComputerBlockEntity.AUDIO, a);
             level.setBlock(box, AtRf.GEAR.get(Gear.QUARTZTRONICS_TNC).get().defaultBlockState().setValue(GearBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
             level.removeBlock(TestBench.SDR, false);
@@ -2430,5 +2536,41 @@ public final class SelfTest {
 
     private static String text() {
         return computer().screen.text();
+    }
+
+    /** Every block of the mod in a row, every item in chests, and what the blocks of the bench drop. */
+    private static void exhibition(ServerLevel level) {
+        final List<ItemStack> items = new ArrayList<>();
+        int x = 0;
+        for (var id : net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet().stream().filter(id -> id.getNamespace().equals(AtRf.ID)).sorted().toList()) {
+            level.setBlock(new BlockPos(24 + x % 18 * 2, -60, 30 + x / 18 * 3), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id).defaultBlockState(), 2);
+            x++;
+        }
+        for (var id : net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream().filter(id -> id.getNamespace().equals(AtRf.ID)).sorted().toList()) items.add(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id)));
+        for (BlockPos pos : BlockPos.betweenClosed(-14, -61, -16, 16, -52, 14)) {
+            final var block = level.getBlockEntity(pos);
+            if (block != null && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).getNamespace().equals(AtRf.ID))
+                items.addAll(net.minecraft.world.level.block.Block.getDrops(level.getBlockState(pos), level, pos.immutable(), block));
+        }
+        for (int i = 0; i < items.size(); i++) {
+            final BlockPos chest = new BlockPos(24 + i / 27 * 2, -60, 45);
+            if (i % 27 == 0) level.setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+            ((net.minecraft.world.level.block.entity.BarrelBlockEntity) level.getBlockEntity(chest)).setItem(i % 27, items.get(i));
+        }
+    }
+
+    private static void writeDown(ServerLevel level, String file) {
+        final List<String> lines = new ArrayList<>();
+        for (BlockPos[] box : new BlockPos[][]{{new BlockPos(-14, -61, -16), new BlockPos(16, -52, 14)}, {new BlockPos(20, -61, 28), new BlockPos(64, -57, 46)}}) for (BlockPos pos : BlockPos.betweenClosed(box[0], box[1])) {
+            final var state = level.getBlockState(pos);
+            final var block = level.getBlockEntity(pos);
+            if (block == null && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(AtRf.ID)) continue;
+            lines.add(pos.toShortString() + "\t" + state + "\t" + (block == null ? "" : net.minecraft.nbt.NbtUtils.structureToSnbt(block.saveWithFullMetadata(level.registryAccess())).replaceAll("\\s*\n\\s*", " ")));
+        }
+        try {
+            Files.write(java.nio.file.Path.of(file), lines);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 }
