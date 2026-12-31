@@ -1620,19 +1620,32 @@ def wall_state(name):
 def antennas(foot):
     """What turns on top of the masts. The front is at the south."""
     green, dark = (76, 138, 70), (70, 74, 80)
+    def tube(a, axis, y, z, parts, x=8):
+        """One arm on each side of the boom, from thinner and thinner tubes that go into each other. parts: until where, how thick, color."""
+        for s in (-1, 1):
+            at = 0.4
+            for to, r, c in parts:
+                lo, hi = sorted((s * at, s * to))
+                a.box([x + lo, y - r, z - r] if axis == "x" else [x - r, y - r, z + lo], [x + hi, y + r, z + r] if axis == "x" else [x + r, y + r, z + hi], c, mat="flat"); at = to
+
     rod = lambda a, p, q, c=ALU, r=0.3, **kw: a.box([min(u, v) - (0 if u != v else r) for u, v in zip(p, q)], [max(u, v) + (0 if u != v else r) for u, v in zip(p, q)], c, mat="flat", **kw)
 
     def dipole(a):
         a.box([6.6, 14, 7], [9.4, 16, 9], green)
+        tube(a, "x", 15, 8, ((7, 0.45, ALU), (11.5, 0.34, tint(ALU, -10)), (16, 0.25, ALU), (16.8, 0.4, RED)))
         for s in (-1, 1):
-            rod(a, (8 + s * 1.4, 15, 8), (8 + s * 16, 15, 8), r=0.35); rod(a, (8 + s * 16, 15, 8), (8 + s * 17, 15, 8), RED, 0.45)
-            a.box([8 + s * 8 - 0.6, 14.4, 7.4], [8 + s * 8 + 0.6, 15.6, 8.6], dark)
+            a.box([8 + s * 1.8 - 0.4, 14.3, 7.3], [8 + s * 1.8 + 0.4, 15.7, 8.7], dark)  # Holds the tube
+            a.box([8 + s * 8.4 - 1.2, 14.4, 7.4], [8 + s * 8.4 + 1.2, 15.6, 8.6], COPPER, paint={k: (lambda f: [f.rect(x, 0, x + 1, f.h, tint(COPPER, -50)) for x in range(1, f.w, 2)]) for k in ("north", "south", "up", "down")}, mat="flat")  # A coil, for a second band
+        a.box([7.8, 13, 9], [8.2, 14.6, 9.4], (38, 40, 46), mat="flat"); a.box([7.6, 14.4, 9], [8.4, 15.2, 9.4], (198, 170, 96), mat="flat")
 
     def folded(a):
         a.box([6.6, 13.4, 7], [9.4, 15.2, 9], green)
         for s in (-1, 1):
-            rod(a, (8 + s * 1.4, 14.4, 8), (8 + s * 13, 14.4, 8)); a.box([8 + s * 13.3 - 0.4, 14.1, 7.6], [8 + s * 13.3 + 0.4, 18.3, 8.4], COPPER)
-        rod(a, (-5, 18, 8), (21, 18, 8)); a.box([7.6, 15.2, 7.6], [8.4, 18.4, 8.4], dark)
+            rod(a, (8 + s * 1.4, 14.4, 8), (8 + s * 12.2, 14.4, 8), COPPER); a.box([8 + s * 13.5 - 0.3, 15.5, 7.7], [8 + s * 13.5 + 0.3, 16.9, 8.3], COPPER, mat="flat")
+            for y, t in ((14.95, 1), (17.45, -1)): a.box([8 + s * 12.85 - 1.05, y - 0.3, 7.7], [8 + s * 12.85 + 1.05, y + 0.3, 8.3], COPPER, turn=("z", 45 * s * t, (8 + s * 12.85, y, 8)), mat="flat")  # The pipe is bent, not sawn
+            a.box([8 + s * 7 - 0.3, 14.7, 7.8], [8 + s * 7 + 0.3, 17.7, 8.2], WHITE_PAINT, mat="flat")
+            a.box([8 + s * 1.8 - 0.35, 13.9, 7.5], [8 + s * 1.8 + 0.35, 14.9, 8.5], (198, 170, 96), mat="flat")
+        rod(a, (-4.2, 18, 8), (20.2, 18, 8), COPPER); a.box([7.6, 15.2, 7.6], [8.4, 18.6, 8.4], dark)
 
     def inverted(a):
         a.box([7.4, 14, 7.4], [8.6, 28, 8.6], ALU, skip=("down",)); a.box([6.8, 27, 6.8], [9.2, 29.4, 9.2], green)
@@ -1640,6 +1653,8 @@ def antennas(foot):
             turn = ("z", -45 * s, (8, 28, 8))
             a.box([8, 27.8, 7.8] if s > 0 else [-9, 27.8, 7.8], [25, 28.2, 8.2] if s > 0 else [8, 28.2, 8.2], COPPER, turn=turn)
             a.box([24.6, 27.4, 7.4] if s > 0 else [-9.6, 27.4, 7.4], [25.6, 28.6, 8.6] if s > 0 else [-8.6, 28.6, 8.6], WHITE_PAINT, turn=turn)
+            a.box([25.6, 27.85, 7.85] if s > 0 else [-12.6, 27.85, 7.85], [28.6, 28.15, 8.15] if s > 0 else [-9.6, 28.15, 8.15], (176, 150, 104), turn=turn, mat="flat")  # Rope
+        a.box([7.3, 29.4, 7.8], [8.7, 30.2, 8.2], STEEL, mat="flat"); a.box([7.7, 29.4, 7.75], [8.3, 29.8, 8.25], (60, 62, 68), mat="flat")
 
     def loop(a):
         y, r, h = 21, 8.5, 3.6  # The middle, half of its height and half of a side
@@ -1657,6 +1672,8 @@ def antennas(foot):
 
     def j_pole(a):
         a.box([7.6, 9, 7.6], [8.4, 32, 8.4], COPPER, skip=("down",)); a.box([9.9, 11, 7.6], [10.7, 20, 8.4], COPPER)
+        for y in (10.7, 21.4): a.box([7.4, y, 7.4], [8.6, y + 1.3, 8.6], tint(COPPER, -18), mat="flat")  # Fittings, where the pipes meet
+        a.box([9.7, 10.7, 7.4], [10.9, 12, 8.6], tint(COPPER, -18), mat="flat"); a.box([7.45, 31.6, 7.45], [8.55, 32, 8.55], tint(COPPER, -18), mat="flat")
         a.box([8.4, 11, 7.6], [9.9, 11.8, 8.4], tint(COPPER, -16)); a.box([8.4, 13, 7.7], [9.9, 13.5, 8.3], CHIP)
         a.box([7.3, 8.4, 7.3], [8.7, 10, 8.7], green); a.box([9.7, 20, 7.4], [10.9, 20.8, 8.6], WHITE_PAINT)
 
@@ -1673,9 +1690,11 @@ def antennas(foot):
 
     def turnstile(a):
         a.box([7.4, 14, 7.4], [8.6, 24, 8.6], ALU, skip=("down",)); a.box([6.8, 22.6, 6.8], [9.2, 25.4, 9.2], green)
-        for y, half, c in ((24, 11, ALU), (16, 13, tint(ALU, -26))):
-            for s in (-1, 1): rod(a, (8 + s * 0.7, y, 8), (8 + s * half, y, 8), c); rod(a, (8, y, 8 + s * 0.7), (8, y, 8 + s * half), c)
-        for s in (-1, 1): rod(a, (8 + s * 11, 24, 8), (8 + s * 12, 24, 8), RED, 0.4); rod(a, (8, 24, 8 + s * 11), (8, 24, 8 + s * 12), RED, 0.4)
+        a.box([7.1, 15.2, 7.1], [8.9, 16.8, 8.9], dark)
+        for k in ("x", "z"):
+            tube(a, k, 24, 8, ((6, 0.36, ALU), (11, 0.25, tint(ALU, -10)), (12, 0.36, RED))); tube(a, k, 16, 8, ((7, 0.36, tint(ALU, -26)), (13, 0.25, tint(ALU, -34))))
+        for y in (17, 22.2): a.box([8.6, y, 7.7], [9, y + 0.4, 8.3], (206, 204, 194), mat="flat")
+        a.box([8.6, 14, 7.8], [8.9, 22.6, 8.2], (38, 40, 46), mat="flat")
 
     def fishbone(a):
         for y in (14.6, 16.4): a.box([7.6, y - 0.35, -9], [8.4, y + 0.35, 25], ALU)
@@ -1691,19 +1710,25 @@ def antennas(foot):
         a.box([7.4, 14, 7.4], [8.6, y, 8.6], ALU, skip=("down",)); a.box([7.4, y - 0.6, -2.6], [8.6, y + 0.6, 19], ALU)
         for z, r, c in ((-2, 11, COPPER), (8, 10, RED), (18, 9, COPPER)):
             for s in (-1, 1): rod(a, (8 - r, y + s * r, z), (8 + r, y + s * r, z), c, 0.2); rod(a, (8 + s * r, y - r, z), (8 + s * r, y + r, z), c, 0.2)
+            a.box([7.2, y - 0.8, z - 0.5], [8.8, y + 0.8, z + 0.5], dark, mat="flat")
             for t in (-45, 45): a.box([8 - r * 1.41, y - 0.25, z - 0.25], [8 + r * 1.41, y + 0.25, z + 0.25], (214, 206, 178), turn=("z", t, (8, y, z)))
+        a.box([6.9, y - 10.8, 7.5], [9.1, y - 9.4, 8.7], green); a.box([7.8, y - 9.4, 8.6], [8.2, y - 0.6, 8.9], (38, 40, 46), mat="flat")
 
     def helix(a):
         y, r = 17, 3.4
         a.box([1.5, y - 6.5, 0], [14.5, y + 6.5, 0.7], ALU, paint={k: lambda f: [f.rect(x, 0, x + 1, f.h, tint(ALU, -46)) for x in range(3, f.w, 5)] + [f.rect(0, z, f.w, z + 1, tint(ALU, -46)) for z in range(3, f.h, 5)] for k in ("north", "south")})
         a.box([7.5, y - 0.5, 0.7], [8.5, y + 0.5, 25], WHITE_PAINT); a.box([7.2, 13, 7.2], [8.8, y - 0.5, 8.8], dark)
-        ring, z = ((r, -r), (r, r), (-r, r), (-r, -r)), 2.0
-        for i in range(24):
-            (x0, y0), (x1, y1) = ring[i % 4], ring[(i + 1) % 4]
-            a.box([8 + min(x0, x1) - 0.3, y + min(y0, y1) - 0.3, z - 0.3], [8 + max(x0, x1) + 0.3, y + max(y0, y1) + 0.3, z + 0.3], COPPER)
-            a.box([8 + x1 - 0.3, y + y1 - 0.3, z + 0.3], [8 + x1 + 0.3, y + y1 + 0.3, z + 0.95], COPPER, skip=("north", "south"))
-            if i % 4 == 0: a.box([8 - r if i % 8 else 8, y - 0.2, z - 0.2], [8 if i % 8 else 8 + r, y + 0.2, z + 0.2], WHITE_PAINT)
-            z += 0.95
+        k, z = 1.42, 2.0  # Half of a side. Eight straight pieces make one turn
+        for i in range(48):
+            t = i % 8
+            x, up = ((0, -r), (1, -1), (r, 0), (1, 1), (0, r), (-1, 1), (-r, 0), (-1, -1))[t]
+            if t % 2: x, up = x * r * 0.707, up * r * 0.707
+            wide, tall = ((k, 0.28), (k, 0.28), (0.28, k), (k, 0.28))[t % 4]
+            a.box([8 + x - wide, y + up - tall, z - 0.28], [8 + x + wide, y + up + tall, z + 0.28 + 0.18], COPPER, mat="flat", **({"turn": ("z", 45 if t in (1, 5) else -45, (8 + x, y + up, z))} if t % 2 else {}))
+            if t in (2, 6) and i // 8 % 2 == t // 4: a.box([8 + min(0, x), y - 0.2, z - 0.2], [8 + max(0, x), y + 0.2, z + 0.2], WHITE_PAINT, mat="flat")
+            z += 0.475
+        a.box([7.3, y - 0.7, 24.4], [8.7, y + 0.7, 25.4], dark, mat="flat")
+        a.box([6.9, y - r - 1, 0.7], [9.1, y - r + 0.5, 1.7], green)
 
     def dish(a):
         """A bowl from flat steps. Each step goes a little under the next, so that nobody looks through between them."""
@@ -2025,6 +2050,8 @@ def gear():
         a.box([7.4, 2.6, 7.4], [8.6, top, 8.6], alu, skip=("down",), mat="metal")
         a.box([7.4, 0.9, 8.9], [8.6, 2.1, 9.65], (74, 77, 84), skip=("north",))
         socket(a, 8, 1.5, 9.65, brass, 0.4)
+        a.box([7.8, 2.1, 8.6], [8.2, top - 0.2, 9], (38, 40, 46), skip=("north",), mat="flat")  # The cable on its way up, tied to the mast
+        for y in ([5.4, 9.8] if top > 11 else [5.2]): a.box([7.25, y, 7.25], [8.75, y + 0.5, 9.1], (206, 204, 194), mat="flat")
     copper = px(lambda g: [g.rect(0, y, g.w, y + 1, (196, 126, 66)) for y in range(1, g.h - 1, 2)])
     whip = lambda a: [a.box([7, 9, 7], [9, 11.5, 9], (58, 61, 68), paint={k: copper for k in ("north", "south", "east", "west")}),
                       a.box([7.4, 11.5, 7.4], [8.6, 12.2, 8.6], brass, skip=("down",)), a.box([7.6, 12.2, 7.6], [8.4, 22, 8.4], alu, skip=("down",), mat="metal"), a.box([7.75, 22, 7.75], [8.25, 31.3, 8.25], alu, skip=("down",), mat="flat"), a.box([7.55, 31.3, 7.55], [8.45, 32, 8.45], (214, 60, 46), mat="flat"),
@@ -2033,7 +2060,7 @@ def gear():
     def beam(a):
         a.box([7.6, 15.4, -9], [8.4, 16.2, 25], alu, mat="metal")
         for z, half, c in ((-7, 8.5, alu), (0, 9.5, alu), (8, 10.5, alu), (15, 11.5, (214, 60, 46)), (23, 13, alu)):
-            a.box([8 - half, 16.2, z - 0.25], [8 + half, 16.7, z + 0.25], c, mat="flat"); a.box([7.3, 15.3, z - 0.5], [8.7, 16.8, z + 0.5], (74, 77, 84), mat="flat")
+            a.box([8 - half * 0.6, 16.15, z - 0.3], [8 + half * 0.6, 16.75, z + 0.3], c, mat="flat"); [a.box([min(8 + s * half * 0.6, 8 + s * half), 16.25, z - 0.2], [max(8 + s * half * 0.6, 8 + s * half), 16.65, z + 0.2], tint(c, -10), mat="flat") for s in (-1, 1)]; a.box([7.3, 15.3, z - 0.5], [8.7, 16.8, z + 0.5], (74, 77, 84), mat="flat")
     # The places on a wall are those in Aerial.java. The head of the first doesn't turn.
     aerial("cactuscraft_whip", 9, 6, whip, 0.45, -3.6, fixed=True, foot=foot)
     aerial("cactuscraft_beam", 14, -4, beam, 0.46, -2, foot=foot, cap=(70, 74, 80))
