@@ -905,13 +905,13 @@ def keyboard():
 def mouse():
     a = Atlas("dellslate_mouse", 128, 8)
     shell, lower = tint(CASE, 14), tint(CASE, -22)
-    a.box([1.35, 0, 1.15], [3.05, 0.35, 3.7], lower)
-    a.box([1.45, 0, 1], [2.95, 0.35, 3.8], lower)
-    a.box([1.35, 0.35, 1.15], [3.05, 0.65, 3.7], shell, skip=("down",))
-    # A round back for the palm, and two buttons with a gap between them that go down to the front
-    a.box([1.45, 0.65, 1.3], [2.95, 1.05, 2.6], shell, skip=("down",), paint={"up": px(lambda g: (g.rect(1, 3, 4, 4, (62, 88, 140)), g.dot(1, 3, (140, 164, 206))), True)})
-    for x0, x1 in ((1.45, 2.15), (2.25, 2.95)): a.box([x0, 0.65, 2.68], [x1, 0.84, 3.66], tint(shell, 8), skip=("down",))
-    a.box([2.15, 0.65, 2.68], [2.25, 0.7, 3.6], (70, 68, 62), skip=("down",), mat="flat")
+    a.box([1.35, 0, 1.05], [3.05, 0.25, 3.8], lower)
+    a.box([1.4, 0.25, 1.1], [3, 0.65, 3.75], shell, skip=("down",))
+    # A round back for the palm in two steps, and two buttons with a gap between them that go down to the front
+    a.box([1.5, 0.65, 1.2], [2.9, 0.9, 2.55], shell, skip=("down",))
+    a.box([1.65, 0.9, 1.4], [2.75, 1.05, 2.4], tint(shell, 6), skip=("down",), paint={"up": px(lambda g: (g.rect(1, 3, 4, 4, (62, 88, 140)), g.dot(1, 3, (140, 164, 206))), True)})
+    a.box([1.5, 0.65, 2.55], [2.9, 0.7, 3.65], (70, 68, 62), skip=("down",), mat="flat")
+    for x0, x1 in ((1.5, 2.15), (2.25, 2.9)): a.box([x0, 0.65, 2.62], [x1, 0.84, 3.7], tint(shell, 8), skip=("down",))
     a.box([2.05, 0.15, 3.8], [2.35, 0.45, 4.1], (150, 147, 134)); a.box([2.1, 0.2, 4.1], [2.3, 0.4, 4.2], (120, 118, 108))
     a.save()
     a.model("item/dellslate_mouse", (5.8, 7.4, 5.6), display={**big(3.6), "gui": {"rotation": [40, 205, 0], "scale": [4] * 3}})
@@ -2076,8 +2076,9 @@ def gear():
     a = Atlas("amethytron_switch", 256, 4)
 
     def front(g):  # A mark for each antenna around the knob
-        for x, y in ((4, 1), (7, 0), (8, 0), (11, 1)): g.dot(x, y, (84, 76, 98))
-        g.rect(1, 4, 3, 5, gem)
+        g.rect(1, 0, g.w - 1, g.h, (196, 190, 206))
+        for x, y in ((3, 3), (4, 1), (g.w - 5, 1), (g.w - 4, 3)): g.dot(x, y, (62, 56, 74))
+        g.rect(g.w - 4, g.h - 1, g.w - 2, g.h, gem)
     a.box([4.4, 0.4, 6], [11.6, 3, 11], lilac, paint={"north": px(front), "up": px(lambda g: g.rect(2, 7, 6, 8, gem), True)}, mat="metal")
     a.box([4, 0, 6.4], [12, 0.4, 10.6], tint(lilac, -20), mat="metal", paint={"up": px(lambda g: screws(g, (60, 54, 70)))})
     knob(a, 8, 1.1, 0.75, 6, (34, 32, 40), gem, 0.6)
@@ -2176,10 +2177,10 @@ def gear():
         g.rect(4, 2, g.w - 4, 4, (34, 35, 40)); g.rect(4, 4, g.w - 4, 5, (238, 236, 230))
         g.rect(2, 6, 6, 7, (60, 62, 70))
 
-    def glass(g):  # The rulers along the bed, and the light of the room in the glass
+    def glass(g):  # The rulers along the bed, and under the glass the carriage with its lamp
         g.rect(1, 1, g.w - 1, g.h - 1, (232, 230, 222)); g.rect(2, 2, g.w - 2, g.h - 2, (112, 144, 152))
         for x in range(3, g.w - 2, 3): g.dot(x, 1, (120, 118, 112))
-        for y, n in ((3, 7), (4, 5), (5, 3), (6, 2), (7, 1)): g.rect(3, y, 3 + n, y + 1, (146, 178, 184))
+        g.rect(2, 5, g.w - 2, 8, (74, 98, 106)); g.rect(3, 6, g.w - 3, 7, (206, 226, 222))
     a.box([1.5, 0, 2], [14.5, 1.2, 14], stripe); a.box([1.5, 1.2, 2], [14.5, 4.6, 14], body, paint={"north": px(front), "up": px(glass, True)}, skip=("down",))
     a.box([2, 4.6, 12.8], [14, 6, 13.8], tint(body, -12), paint={"north": px(lambda g: g.rect(1, 1, g.w - 1, 2, (60, 62, 70)))})
     for x in (3.4, 11.2): a.box([x, 4.6, 12.3], [x + 1.4, 5.4, 12.8], (74, 77, 84), skip=("down", "south"))
@@ -2202,10 +2203,12 @@ def gear():
     # Netherelec SmartStone: a finned metal stick with an antenna socket and USB. Its light is drawn by GearRenderer.
     a = Atlas("netherelec_sdr", 256, 4)
     body = (132, 32, 44)
-    a.box([6.2, 0.1, 5.4], [9.8, 1.3, 11.6], body, mat="metal")
-    a.box([6, 0, 5], [10, 1.7, 5.6], tint(body, -14), mat="metal"); a.box([6, 0, 11.4], [10, 1.7, 12], tint(body, -14), mat="metal")
-    for i in range(5): a.box([6.2 + i * 0.78, 1.3, 5.6], [6.6 + i * 0.78, 1.65, 7.8], body, skip=("down", "north"), mat="flat")
-    a.box([6.4, 1.3, 8.2], [9.6, 1.5, 11], (255, 179, 107), skip=("down",), paint={"up": px(lambda g: (g.rect(1, 1, 4, 2, (122, 26, 40)), g.rect(1, 3, 5, 4, (200, 120, 70))), True)}, mat="flat")
+    a.box([6.2, 0.1, 5.4], [9.8, 1.2, 11.6], body, mat="metal", paint={k: px(lambda g: g.rect(0, 1, g.w, 2, tint(body, -26))) for k in ("east", "west")})
+    # Fins along the whole body, and a small plate between them
+    for x in (6.2, 6.8, 8.9, 9.5): a.box([x, 1.2, 5.4], [x + 0.3, 1.6, 11.6], tint(body, 10), skip=("down", "north", "south"), mat="metal")
+    a.box([7.3, 1.2, 6.6], [8.7, 1.4, 10.4], (52, 48, 54), skip=("down",), paint={"up": px(lambda g: (g.rect(0, 1, g.w, 3, (255, 179, 107)), g.rect(1, 4, 2, g.h - 1, (150, 146, 150))), True)}, mat="flat")
+    ends = px(lambda g: screws(g, (150, 154, 162), 0))
+    a.box([6.1, 0, 5], [9.9, 1.7, 5.4], (62, 60, 68), paint={"north": ends}, mat="metal"); a.box([6.1, 0, 11.6], [9.9, 1.7, 12], (62, 60, 68), paint={"south": ends}, mat="metal")
     usb(a, 7.1, 0.9, 12); socket(a, 9, 0.9, 12, brass, 0.5)
     a.save(); placed("netherelec_sdr", at(1.6, 6))
 
@@ -2323,7 +2326,7 @@ def gear():
     a.box([6.3, 10, 6.6], [9.7, 10.9, 9.6], chrome, paint={**sides}, skip=("down",), mat="metal")
     a.box([6.9, 10.9, 7.1], [9.1, 11.5, 9.1], chrome, skip=("down",), mat="metal")
     a.box([7.6, 5, 6], [8.4, 10.5, 6.3], (222, 225, 232), skip=("south",), mat="metal")
-    a.box([7, 7.2, 5.95], [9, 7.9, 6.3], (222, 225, 232), skip=("south",), mat="flat")
+    a.box([5.75, 7.35, 6.15], [10.25, 8, 10.05], tint(chrome, 14), mat="metal")  # The band around the middle
     socket(a, 8, 0.7, 10.5, jackred, 0.45)
     a.save(); placed("shurestone_55", at(1.05, 1))
 
