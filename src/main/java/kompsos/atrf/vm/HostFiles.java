@@ -17,8 +17,10 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -32,13 +34,15 @@ public final class HostFiles implements FileSystem {
     private record Entry(Supplier<byte[]> read, Consumer<byte[]> write, java.util.function.IntSupplier size) {}
 
     /** A folder that is really a disc. The supplier gives null while the drive is empty. */
-    private record Drive(String folder, Supplier<Medium> medium, boolean writable) {}
+    private record Drive(String folder, String[] parts, Supplier<Medium> medium, boolean writable) {}
 
     /** Where a path is on a disc. */
     private record Place(Drive drive, Medium medium, String[] path) {}
 
     private final Map<String, Entry> files = new TreeMap<>();
     private final List<Drive> drives = new ArrayList<>();
+    /** Every folder that has a file or a drive in it. Linux asks for them all the time. */
+    private final Set<String> folders = new HashSet<>();
 
     public HostFiles text(String path, Supplier<String> read) {
         return add(path, read, null);
@@ -46,24 +50,35 @@ public final class HostFiles implements FileSystem {
 
     public HostFiles add(String path, Supplier<String> read, Consumer<String> write) {
         final Supplier<byte[]> bytes = () -> (read.get() + "\n").getBytes(StandardCharsets.UTF_8);
-        files.put(path, new Entry(bytes, write == null ? null : data -> write.accept(new String(data, StandardCharsets.UTF_8).trim()), () -> bytes.get().length));
+        put(path, new Entry(bytes, write == null ? null : data -> write.accept(new String(data, StandardCharsets.UTF_8).trim()), () -> bytes.get().length));
         return this;
     }
 
     public HostFiles bytes(String path, byte[] data) {
-        files.put(path, new Entry(() -> data, null, () -> data.length));
+        put(path, new Entry(() -> data, null, () -> data.length));
         return this;
     }
 
     /** A stream of bytes. Reading at the start takes what is there. */
     public HostFiles stream(String path, Supplier<byte[]> take, Consumer<byte[]> write) {
-        files.put(path, new Entry(take, write, () -> 0));
+        put(path, new Entry(take, write, () -> 0));
         return this;
+    }
+
+    private void put(String path, Entry entry) {
+        files.put(path, entry);
+        addFolders(path);
+    }
+
+    /** Remembers the folders that a path is in. */
+    private void addFolders(String path) {
+        for (int end = path.lastIndexOf('/'); end > 0; end = path.lastIndexOf('/', end - 1)) folders.add(path.substring(0, end));
     }
 
     /** A folder with what is on a disc. */
     public HostFiles drive(String folder, Supplier<Medium> medium, boolean writable) {
-        drives.add(new Drive(folder, medium, writable));
+        drives.add(new Drive(folder, folder.split("/"), medium, writable));
+        addFolders(folder);
         return this;
     }
 
@@ -71,8 +86,8 @@ public final class HostFiles implements FileSystem {
     private Place place(Path path) {
         final String[] parts = path.getParts();
         for (Drive drive : drives) {
-            final String[] folder = drive.folder.split("/");
-            if (parts.length < folder.length || !Arrays.equals(folder, Arrays.copyOf(parts, folder.length))) continue;
+            final String[] folder = drive.parts;
+            if (parts.length < folder.length || !Arrays.equals(folder, 0, folder.length, parts, 0, folder.length)) continue;
             return new Place(drive, drive.medium.get(), Arrays.copyOfRange(parts, folder.length, parts.length));
         }
         return null;
@@ -137,7 +152,7 @@ public final class HostFiles implements FileSystem {
         final Place place = place(path);
         if (place != null) return place.path.length == 0 || place.medium != null && place.medium.isFolder(place.path);
         final String name = path.toString();
-        return name.isEmpty() || drives.stream().anyMatch(d -> d.folder.startsWith(name + "/")) || files.keySet().stream().anyMatch(k -> k.startsWith(name + "/"));
+        return name.isEmpty() || folders.contains(name);
     }
 
     @Override

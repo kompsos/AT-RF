@@ -212,7 +212,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
     /** The monitor or serial port on the other end of the display cable, or null when it isn't there. */
     ComputerBlockEntity externalMonitor() {
         final BlockPos at = cable(DISPLAY);
-        return at != null && level.getBlockEntity(at) instanceof ComputerBlockEntity desk && desk.has(Piece.MONITOR) ? desk : null;
+        return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof ComputerBlockEntity desk && desk.has(Piece.MONITOR) ? desk : null;
     }
 
     /** How it was when it was picked up, as flags on the item. */
@@ -526,7 +526,9 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             if (!level.isLoaded(at)) continue;
             final BlockState port = level.getBlockState(at);
             if (!(port.getBlock() instanceof SerialPortBlock)) continue;
-            ports.setDevice(i, BuiltInRegistries.BLOCK.getKey(level.getBlockState(SerialPortBlock.support(at, port)).getBlock()).toString());
+            final BlockPos behind = SerialPortBlock.support(at, port);
+            if (!level.isLoaded(behind)) continue; // Looking at it would load the next chunk, in every tick.
+            ports.setDevice(i, BuiltInRegistries.BLOCK.getKey(level.getBlockState(behind).getBlock()).toString());
             ports.setIn(i, SerialPortBlock.read(level, at, port));
             SerialPortBlock.drive(level, at, port, ports.out(i));
         }

@@ -29,6 +29,7 @@ import kompsos.atrf.block.LaptopItem;
 import kompsos.atrf.block.LaptopKind;
 import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.Microphones;
+import kompsos.atrf.block.Photos;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.PieceItem;
 import kompsos.atrf.block.SerialPortBlock;
@@ -242,6 +243,7 @@ public final class AtRf {
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             AntennaBlockEntity.forget();
             Microphones.forget();
+            Photos.forget();
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (PlayLevelSoundEvent.AtPosition event) -> Microphones.onSound(event));
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (PlayLevelSoundEvent.AtEntity event) -> Microphones.onSound(event));

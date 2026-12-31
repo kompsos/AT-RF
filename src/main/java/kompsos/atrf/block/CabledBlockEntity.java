@@ -19,8 +19,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Something with sockets that holds one end of its cables: a computer, a network hub or a radio. The other end is a smaller thing
@@ -211,12 +213,13 @@ public abstract class CabledBlockEntity extends BlockEntity {
     /** Every computer on the same network, without this one. */
     final List<Nic> network() {
         final List<BlockPos> seen = new ArrayList<>(List.of(worldPosition));
+        final Set<BlockPos> known = new HashSet<>(seen);
         final List<Nic> found = new ArrayList<>();
         for (int i = 0; i < seen.size(); i++) {
             if (!level.isLoaded(seen.get(i)) || !(level.getBlockEntity(seen.get(i)) instanceof CabledBlockEntity here)) continue;
             if (here != this && here.nic() != null) found.add(here.nic());
             for (int j = 0; j < here.cables.length; j++) {
-                if (here.cables[j] != null && here.kindOf(j) == CableItem.Kind.NETWORK && !seen.contains(here.cables[j])) seen.add(here.cables[j]);
+                if (here.cables[j] != null && here.kindOf(j) == CableItem.Kind.NETWORK && known.add(here.cables[j])) seen.add(here.cables[j]);
             }
         }
         return found;
