@@ -854,11 +854,14 @@ def disc(name="minestone_disc", label=(104, 186, 78), tone=(0, 0, 0), art=None):
     lo, hi = [mid - R, 7.95, mid - R], [mid + R, 8.05, mid + R]
     a.box([lo[0], 8.04, lo[2]], hi, SILVER, paint={"up": px(printed)}, skip=("down", "north", "south", "east", "west"), mat="flat")
     a.box(lo, [hi[0], 7.96, hi[2]], SILVER, paint={"down": px(tracks)}, skip=("up", "north", "south", "east", "west"), mat="flat")
-    half = R * 0.41
-    for turn in (0, 45):  # The rim, in eight pieces
-        k = {"turn": ("y", turn, (8, 8, 8)), "mat": "flat"}
-        a.box([mid - half, 7.96, mid - R], [mid + half, 8.04, mid + R], (222, 226, 232), skip=("up", "down", "east", "west"), **k)
-        a.box([mid - R, 7.96, mid - half], [mid + R, 8.04, mid + half], (222, 226, 232), skip=("up", "down", "north", "south"), **k)
+    n = 15  # Pixels from edge to edge
+    rows = [sum(math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) <= n / 2 + 0.05 for x in range(n)) for y in range(n)]
+    for first in range(n):  # The rim follows the steps of the pictures
+        if first and rows[first] == rows[first - 1]: continue
+        last = first
+        while last + 1 < n and rows[last + 1] == rows[first]: last += 1
+        half, z0, z1 = rows[first] * R / n, mid - R + first * 2 * R / n, mid - R + (last + 1) * 2 * R / n
+        a.box([mid - half, 7.96, z0], [mid + half, 8.04, z1], (222, 226, 232), skip=("up", "down"), mat="flat")
     a.save_texture()
     a.model(f"item/{name}", display={**big(3.6), "gui": {"rotation": [60, 205, 0], "scale": [3.6] * 3}})
 
@@ -1234,7 +1237,7 @@ def parts():
 
             def paper(g):
                 g.rect(0, 0, g.w, 1, tag)
-                g.rect(1, g.h - 1, g.w - 1, g.h, (150, 150, 150))
+                g.rect(1, g.h - 2, g.w - 1, g.h - 1, (150, 150, 150))
             at = 2.2
             box([at, 0.85, 0.01], [at + 1.25, 1.5, 0.05], (236, 234, 226), paint={"north": px(paper)}, skip=("south",), mat="flat")
             box([at, 0.85, 0.45], [at + 1.25, 1.5, 0.49], (236, 234, 226), paint={"south": px(paper)}, skip=("north",), mat="flat")

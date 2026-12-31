@@ -307,7 +307,7 @@ public final class Hands {
         final Vector3f place = rest.lerp(grip, reach, new Vector3f());
         final Vector3f along = new Vector3f(place).sub(shoulder), far = new Vector3f(place).sub(grip);
         final float stretch = Mth.clamp(along.length() / 0.45F, 1, 2.2F);
-        final boolean beyond = inView && along.length() / 0.45F > 2.2F;
+        final boolean beyond = along.length() / 0.45F > 2.2F;
         along.normalize().sub(out.mul(0.15F * reach)).normalize(); // The elbow is up.
         final Vector3f x = new Vector3f(along).cross(up);
         if (x.lengthSquared() < 0.001F) x.set(left).negate();
