@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /**
  * Several pieces of gear in the space of one block, or one that stands somewhere else than in the usual place. Each keeps the
@@ -116,22 +117,36 @@ public final class SharedBlockEntity extends BlockEntity implements ChunkKeeper.
         return piece.shape;
     }
 
+    /**
+     * What all pieces fill together. The threads that draw the world ask for it too, while a piece may be coming or going. They get
+     * the last shape that was finished.
+     */
     VoxelShape shape(boolean solid) {
-        if (level == null || pieces.isEmpty()) return Shapes.empty();
+        final int i = solid ? 1 : 0;
+        if (Thread.currentThread() != own) return whole.get(i);
+        final VoxelShape now = level == null || pieces.isEmpty() ? Shapes.empty() : together(solid);
+        if (now != whole.get(i)) whole.set(i, now);
+        return now;
+    }
+
+    private VoxelShape together(boolean solid) {
         if (pieces.size() == 1) return shape(pieces.values().iterator().next(), solid);
         final List<VoxelShape> now = new ArrayList<>();
         for (Piece piece : pieces.values()) now.add(shape(piece, solid));
         final int i = solid ? 1 : 0;
         if (!now.equals(parts[i])) { // Shapes are only equal when they are the same object.
             parts[i] = now;
-            whole[i] = Shapes.or(Shapes.empty(), now.toArray(VoxelShape[]::new));
+            joined[i] = Shapes.or(Shapes.empty(), now.toArray(VoxelShape[]::new));
         }
-        return whole[i];
+        return joined[i];
     }
 
     @SuppressWarnings("unchecked")
     private final List<VoxelShape>[] parts = new List[2];
-    private final VoxelShape[] whole = new VoxelShape[2];
+    private final VoxelShape[] joined = new VoxelShape[2];
+    private final AtomicReferenceArray<VoxelShape> whole = new AtomicReferenceArray<>(new VoxelShape[]{Shapes.empty(), Shapes.empty()});
+    /** The thread that its world runs on. */
+    private volatile Thread own;
 
     /** What a piece needs for itself, where it stands. */
     private VoxelShape room(Piece piece) {
@@ -288,6 +303,7 @@ public final class SharedBlockEntity extends BlockEntity implements ChunkKeeper.
     // ---------------------------------------------------------------- running
 
     void tick() {
+        own = Thread.currentThread();
         for (Piece piece : List.copyOf(pieces.values())) if (pieces.get(piece.slot) == piece) tick(piece.entity, inside(piece));
         if (level.isClientSide) return;
         if (settling > 0 && --settling == 0) for (Piece piece : pieces.values()) if (piece.entity instanceof ComputerBlockEntity computer) computer.forgetViewers();
@@ -313,6 +329,7 @@ public final class SharedBlockEntity extends BlockEntity implements ChunkKeeper.
     @Override
     public void setLevel(Level level) {
         super.setLevel(level);
+        own = Thread.currentThread();
         for (Piece piece : pieces.values()) piece.entity.setLevel(level);
     }
 
