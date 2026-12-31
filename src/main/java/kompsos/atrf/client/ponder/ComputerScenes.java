@@ -163,7 +163,8 @@ final class ComputerScenes {
         stage.click(drive, AtRf.stack(Cast.INSTALL_DISC));
         stage.part(pos, Slot.DISC, AtRf.stack(Cast.INSTALL_DISC));
         scene.idle(18);
-        stage.say("A new disk is empty. Put an install disc in the drive, start the computer, and it sets itself up", drive);
+        stage.say("A new disk is empty. Put an install disc in the drive, start the computer, and follow the steps on its screen", drive);
+        stage.say("The same disc upgrades an older computer and can keep its files", drive);
         stage.click(drive, 20);
         scene.idle(6);
         stage.part(pos, Slot.DISC, ItemStack.EMPTY);

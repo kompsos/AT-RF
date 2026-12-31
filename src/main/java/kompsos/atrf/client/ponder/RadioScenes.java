@@ -112,6 +112,7 @@ final class RadioScenes {
         stage.data(there, radio(true, KHZ, false, 0));
         stage.data(here, radio(true, KHZ, false, 0));
         stage.say("A radio sends the sound from its Audio Cables, for example from a microphone or a teletype. Some radios only listen", back(here));
+        stage.say("Some radios sound clearer than others, and a weak signal hisses on all of them", knob(here));
         scene.markAsFinished();
     }
 
