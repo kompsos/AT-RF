@@ -328,6 +328,10 @@ public final class SelfTest {
             shared();
             return;
         }
+        if ("mixed".equals(System.getenv("ATRF_ONLY"))) {
+            mixed();
+            return;
+        }
         if ("antennas".equals(System.getenv("ATRF_ONLY"))) {
             antennas();
             return;
@@ -2713,6 +2717,147 @@ public final class SelfTest {
         if (exact) sneak(true);
         step("put down " + name, () -> click(TABLE.below(), new Vec3(x / 16, 1, z / 16), Direction.UP), () -> pieces() == pieces, 40);
         if (exact) sneak(false);
+    }
+
+    /** All kinds of gear beside each other in the same blocks, turned in any way. Each piece has to be there on both sides, and has to be drawn where it is. */
+    private static void mixed() {
+        final int half = System.getenv("ATRF_HALF") == null ? 0 : Integer.parseInt(System.getenv("ATRF_HALF"));
+        final java.util.Random random = new java.util.Random(40 + half);
+        final List<Item> items = new ArrayList<>(net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(item -> item instanceof kompsos.atrf.block.Placing.Item).toList());
+        java.util.Collections.shuffle(items, random);
+        final BlockPos first = TABLE.offset(-6, 0, 2);
+        final int wide = 6, blocks = 18;
+        step("a floor with walls", () -> server(level -> {
+            for (BlockPos pos : BlockPos.betweenClosed(first.offset(-8, -1, -8), first.offset(30, 6, 24))) level.setBlock(pos, (pos.getY() < first.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState(), 2);
+            for (int i = 0; i < blocks; i++) level.setBlockAndUpdate(first.offset(i % wide * 3, 0, i / wide * 4 - 1), Blocks.STONE.defaultBlockState());
+        }), () -> GAME.level.getBlockState(first.north()).is(Blocks.STONE), 60);
+        final var bad = new java.util.concurrent.atomic.AtomicReference<String>();
+        final var reads = new java.util.concurrent.atomic.AtomicLong();
+        final boolean[] over = new boolean[1];
+        final var looked = new java.util.concurrent.CopyOnWriteArrayList<SharedBlockEntity>();
+        step("another thread looks at the shapes all the time, as those that draw the world do", () -> {
+            final Thread thread = new Thread(() -> {
+                while (!over[0]) for (SharedBlockEntity shared : looked) try {
+                    final var view = new net.minecraft.world.level.BlockGetter() { // Such threads have a copy of the world, but the block entities in it are the real ones.
+                        @Override public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos pos) { return shared; }
+                        @Override public BlockState getBlockState(BlockPos pos) { return shared.getBlockState(); }
+                        @Override public net.minecraft.world.level.material.FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
+                        @Override public int getHeight() { return 384; }
+                        @Override public int getMinBuildHeight() { return -64; }
+                    };
+                    final BlockState state = shared.getBlockState();
+                    if (state.getCollisionShape(view, shared.getBlockPos()) == null || state.getShape(view, shared.getBlockPos()) == null) bad.set("no shape");
+                    reads.incrementAndGet();
+                } catch (RuntimeException e) {
+                    bad.set(e.toString());
+                }
+            });
+            thread.setDaemon(true);
+            thread.start();
+        }, null, 1);
+        final int[] put = new int[2];
+        for (int n = 0; n < Math.max(items.size(), blocks * 4); n++) {
+            final Item item = items.get(n % items.size());
+            final BlockPos at = first.offset(n % blocks % wide * 3, 0, n % blocks / wide * 4);
+            final boolean wall = random.nextInt(4) == 0, sneaks = random.nextInt(4) > 0;
+            final Vec3 point = wall ? new Vec3(random.nextDouble(), random.nextDouble(), 1) : new Vec3(random.nextDouble(), 1, random.nextDouble());
+            final float yaw = random.nextInt(360) - 180;
+            final int[] before = new int[1];
+            step("stand there", () -> {
+                GAME.player.getAbilities().flying = true;
+                GAME.player.moveTo(at.getX() + 0.5, at.getY() + 0.4, at.getZ() + 2.2, yaw, 40);
+                take(new ItemStack(item));
+                GAME.options.keyShift.setDown(sneaks);
+            }, null, 4);
+            step("put down " + item, () -> {
+                before[0] = inBlock(GAME.level, at);
+                click(wall ? at.north() : at.below(), point, wall ? Direction.SOUTH : Direction.UP);
+            }, null, 5);
+            step("nothing vanished", () -> {
+                final int now = inBlock(GAME.level, at);
+                put[0] += now - before[0];
+                if (now == before[0]) put[1]++;
+                if (now < before[0] || now > before[0] + 1) RESULTS.add("LOST " + item + " at " + at + ": " + before[0] + " to " + now);
+                if (GAME.level.getBlockEntity(at) instanceof SharedBlockEntity shared) looked.addIfAbsent(shared);
+                drawn(at, item.toString());
+            }, null, 1);
+        }
+        step("stand up", () -> GAME.options.keyShift.setDown(false), null, 5);
+        for (int i = 0; i < blocks; i++) {
+            final BlockPos at = first.offset(i % wide * 3, 0, i / wide * 4);
+            close("m" + i, at.getX() + 0.5, at.getY() + 1.7, at.getZ() + 2.6, at.getX() + 0.5, at.getY() + 0.4, at.getZ() + 0.5);
+        }
+        step("both sides have the same", () -> {
+            RESULTS.add("Put down " + put[0] + ", no room for " + put[1]);
+            server(level -> {
+                for (int i = 0; i < blocks; i++) {
+                    final BlockPos at = first.offset(i % wide * 3, 0, i / wide * 4);
+                    if (inBlock(level, at) != inBlock(GAME.level, at)) RESULTS.add("DIFFERENT at " + at + ": " + inBlock(level, at) + " and " + inBlock(GAME.level, at));
+                }
+            });
+        }, null, 10);
+        step("the other thread always got a shape", () -> {
+            over[0] = true;
+            RESULTS.add("Shapes read: " + reads + ", wrong: " + bad);
+        }, () -> bad.get() == null, 1);
+        step("nothing was lost", () -> {}, () -> RESULTS.stream().noneMatch(line -> line.matches("(LOST|DOUBLE|DIFFERENT|NOTHING DRAWN|ELSEWHERE) .*")), 1);
+        final int[] all = new int[1];
+        step("count", () -> { for (int i = 0; i < blocks; i++) all[0] += inBlock(GAME.level, first.offset(i % wide * 3, 0, i / wide * 4)); }, null, 1);
+        reopen();
+        view(first.getX() + 8, first.getY() + 5, first.getZ() + 14, 180, 40);
+        step("everything is still there", () -> {}, () -> {
+            int now = 0;
+            for (int i = 0; i < blocks; i++) now += inBlock(GAME.level, first.offset(i % wide * 3, 0, i / wide * 4));
+            return now == all[0];
+        }, 100);
+        picture("opened-again");
+    }
+
+    private static int inBlock(net.minecraft.world.level.Level level, BlockPos at) {
+        return level.getBlockEntity(at) instanceof SharedBlockEntity shared ? shared.pieces().size() : Spot.isGear(level.getBlockState(at)) ? 1 : 0;
+    }
+
+    /** Draws what is in a block once more, and looks where each piece ends up. */
+    private static void drawn(BlockPos at, String last) {
+        final long there = GAME.level.getChunkAt(at).getBlockEntities().keySet().stream().filter(pos -> pos.asLong() == at.asLong()).count();
+        if (there > 1) RESULTS.add("DOUBLE at " + at + " after " + last);
+        if (!(GAME.level.getBlockEntity(at) instanceof SharedBlockEntity shared)) return;
+        for (SharedBlockEntity.Piece piece : shared.pieces()) {
+            final double[] box = {99, 99, 99, -99, -99, -99};
+            final int[] count = new int[1];
+            final com.mojang.blaze3d.vertex.VertexConsumer out = new com.mojang.blaze3d.vertex.VertexConsumer() {
+                @Override
+                public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
+                    final double[] to = {x, y, z};
+                    for (int i = 0; i < 3; i++) {
+                        box[i] = Math.min(box[i], to[i]);
+                        box[i + 3] = Math.max(box[i + 3], to[i]);
+                    }
+                    count[0]++;
+                    return this;
+                }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) { return this; }
+            };
+            final var stack = new com.mojang.blaze3d.vertex.PoseStack();
+            piece.placement().apply(stack);
+            if (piece.state().getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL)
+                GAME.getBlockRenderer().renderSingleBlock(piece.state(), stack, type -> out, 0xF000F0, 0, net.neoforged.neoforge.client.model.data.ModelData.EMPTY, null);
+            final int base = count[0];
+            draw(piece.entity, stack, type -> out);
+            final var shape = piece.placement().out(piece.state().getShape(GAME.level, piece.entity.getBlockPos())).bounds();
+            final boolean near = box[0] < shape.maxX && box[3] > shape.minX && box[1] < shape.maxY && box[4] > shape.minY - 0.01 && box[2] < shape.maxZ && box[5] > shape.minZ;
+            if (count[0] == 0 || !near || last.equals(piece.state().getBlock().asItem().toString()) && System.getenv("ATRF_ALL") != null)
+                RESULTS.add((count[0] == 0 ? "NOTHING DRAWN " : near ? "" : "ELSEWHERE ") + piece.state() + " " + piece.placement() + " points " + base + "+" + (count[0] - base) + " " + java.util.Arrays.toString(box) + " shape " + shape);
+        }
+    }
+
+    private static <T extends net.minecraft.world.level.block.entity.BlockEntity> void draw(T entity, com.mojang.blaze3d.vertex.PoseStack stack, net.minecraft.client.renderer.MultiBufferSource out) {
+        final var renderer = GAME.getBlockEntityRenderDispatcher().getRenderer(entity);
+        if (renderer != null) renderer.render(entity, 1, stack, out, 0xF000F0, 0);
     }
 
     /** Every antenna on the floor, on a wall, and in a shared block, and all of them from far away. ATRF_HALF=0 or 1 takes every other one. */
