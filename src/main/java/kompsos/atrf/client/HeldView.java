@@ -81,7 +81,7 @@ final class HeldView {
                 PacketDistributor.sendToServer(new HeldActPayload(own.getBlockPos(), HeldLaptop.SHUT, 0));
             }
         });
-        bus.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> HeldLaptop.SHOWN.clear());
+        bus.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> HeldLaptop.forgetShown());
         // The screen takes the key itself while the player types.
         bus.addListener((InputEvent.Key event) -> {
             if (event.getAction() == GLFW.GLFW_RELEASE && GAME.isWindowActive() && WALK.matches(event.getKey(), event.getScanCode())) type();

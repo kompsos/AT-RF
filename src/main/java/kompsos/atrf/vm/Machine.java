@@ -172,7 +172,10 @@ public final class Machine {
                 .text("net/hosts", () -> Nic.hosts(List.of(ports.network, ports.modem, ports.radio)))
                 .add("net/name", () -> ports.network.name, text -> ports.network.name = ports.modem.name = ports.radio.name = text.replaceAll("[^A-Za-z0-9-]", ""))
                 .text("modem/address", () -> ports.modem.on() ? ports.modem.address : "")
-                .text("modem/number", () -> ports.modem.number == null ? "" : Modem.pretty(ports.modem.number))
+                .text("modem/number", () -> {
+                    final String number = ports.modem.number; // The game may take the line away at any moment.
+                    return number == null ? "" : Modem.pretty(number);
+                })
                 .add("modem/line", () -> ports.modem.on() ? ports.modem.describe() : "no modem", ports.modem::command)
                 .text("gpu/info", () -> gpu == null ? "0 0 0 0" : gpu.info())
                 .stream("gpu/draw", () -> new byte[0], bytes -> {
@@ -257,12 +260,13 @@ public final class Machine {
         return card == null ? -1 : card.pointer();
     }
 
-    /** The newest part of the picture, or null when nothing changed. */
     /** What is on the screen, made small, or null when it shows text. */
     public Picture screenshot() {
-        return gpu == null ? null : gpu.picture();
+        final Gpu card = gpu; // A worker may switch the computer off right now.
+        return card == null ? null : card.picture();
     }
 
+    /** The newest part of the picture, or null when nothing changed. */
     public Gpu.Frame takeFrame() {
         return frame.getAndSet(null);
     }
@@ -375,6 +379,24 @@ public final class Machine {
     private Board createBoard() throws IOException {
         onlyDisk = fromDisc ? spec.disks().size() : bootDisk;
         final BlockDevice[] media = new BlockDevice[spec.disks().size() + 1];
+        try {
+            return createBoard(media);
+        } catch (IOException | RuntimeException e) { // There is no board that would close them later.
+            for (BlockDevice disk : media) if (disk != null) closeQuietly(disk);
+            throw e;
+        }
+    }
+
+    private void closeQuietly(BlockDevice disk) {
+        try {
+            disk.close();
+        } catch (IOException e) {
+            LOG.error("Could not close a disk of a {}", spec.model(), e);
+        }
+    }
+
+    /** @param media gets the disks and, after them, the disc drive */
+    private Board createBoard(BlockDevice[] media) throws IOException {
         media[spec.disks().size()] = new CountingDisk(drive, spec.disks().size());
         for (int i = 0; i < spec.disks().size(); i++) {
             final MachineSpec.Disk disk = spec.disks().get(i);
@@ -569,7 +591,7 @@ public final class Machine {
      * so Linux can save its files, and pulls the plug if that takes too long.
      */
     public CompletableFuture<Void> close() {
-        if (power == Power.OFF && !switchedOn && !busy.get()) return CompletableFuture.completedFuture(null);
+        if (power == Power.OFF && !switchedOn && !busy.get() && drive.loaded == null) return CompletableFuture.completedFuture(null);
         return CompletableFuture.runAsync(() -> {
             while (!busy.compareAndSet(false, true)) Thread.onSpinWait();
             try {
@@ -581,6 +603,7 @@ public final class Machine {
                 LOG.error("Could not shut down cleanly", e);
             } finally {
                 cutPower();
+                drive.eject();
                 busy.set(false);
             }
         }, WORKERS);
@@ -604,6 +627,15 @@ public final class Machine {
             installSystem(file);
             image = overlay = ByteBufferBlockDevice.createFromFile(file.toFile(), SIZE, true);
             loaded = file;
+        }
+
+        /** Lets go of the file of the disc, for a computer that is gone for good. */
+        void eject() {
+            try {
+                load(null);
+            } catch (IOException e) {
+                LOG.error("Could not close the disc of a {}", spec.model(), e);
+            }
         }
 
         /** Gets ready for a system that runs from the disc. */

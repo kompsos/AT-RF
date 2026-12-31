@@ -328,6 +328,12 @@ public final class HeldLaptop extends LaptopBlockEntity {
         return (raisedBefore + (raise - raisedBefore) * partial) / RAISE_TICKS;
     }
 
+    /** Lets go of everything that is drawn, with the textures of the screens, when the player leaves the world. */
+    public static void forgetShown() {
+        SHOWN.values().forEach(HeldLaptop::setRemoved);
+        SHOWN.clear();
+    }
+
     /** The one that a player has in the hands, or null. */
     public static HeldLaptop shownBy(Player player) {
         for (HeldLaptop laptop : SHOWN.values()) if (laptop.worldPosition.getX() == player.getId()) return laptop;

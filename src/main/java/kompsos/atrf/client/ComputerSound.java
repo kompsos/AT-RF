@@ -75,6 +75,7 @@ public final class ComputerSound extends AbstractSoundInstance implements AudioS
         ComputerSound sound = PLAYING.get(p.pos());
         final boolean stopped = sound != null && (sound.over || ++sound.age > LATE && !game.getSoundManager().isActive(sound));
         if (sound == null || stopped) {
+            PLAYING.values().removeIf(old -> old.over);
             sound = new ComputerSound(p.pos());
             PLAYING.put(p.pos(), sound);
             sound.ticks.add(sound.unpacker.unpack(p.packed()));

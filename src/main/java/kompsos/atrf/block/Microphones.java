@@ -76,7 +76,8 @@ public final class Microphones {
     }
 
     private static void heard(PlayLevelSoundEvent event, Vec3 at) {
-        if (!ON.isEmpty() && event.getSound() != null) sound(event.getLevel(), at, event.getSound(), event.getNewVolume(), event.getNewPitch());
+        // In a game for one player this is also called on the thread of the client, which must not touch the map.
+        if (!event.getLevel().isClientSide && !ON.isEmpty() && event.getSound() != null) sound(event.getLevel(), at, event.getSound(), event.getNewVolume(), event.getNewPitch());
     }
 
     private static void sound(Level level, Vec3 at, Holder<SoundEvent> sound, float volume, float pitch) {
