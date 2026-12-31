@@ -29,12 +29,13 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 /** Plays what the sound card of a computer sends, tick by tick, from where the computer stands. */
 public final class ComputerSound extends AbstractSoundInstance implements AudioStream, TickableSoundInstance {
     private static final Map<BlockPos, ComputerSound> PLAYING = new HashMap<>();
-    private static final AudioFormat FORMAT = new AudioFormat(SoundCard.RATE, 16, 1, true, false);
+    private static final AudioFormat FORMAT = new AudioFormat(SoundCard.FINE, 16, 1, true, false);
     /** When more ticks than this wait, the oldest are skipped. After this many silent ticks the sound ends. */
     private static final int BEHIND = 8, SILENT = 40, LATE = 5;
     private static final int REACH = 24;
 
     private final ConcurrentLinkedQueue<short[]> ticks = new ConcurrentLinkedQueue<>();
+    private final SoundCard.Unpacker unpacker = new SoundCard.Unpacker();
     private volatile int silent;
     private volatile boolean over;
     private int age;
@@ -76,11 +77,11 @@ public final class ComputerSound extends AbstractSoundInstance implements AudioS
         if (sound == null || stopped) {
             sound = new ComputerSound(p.pos());
             PLAYING.put(p.pos(), sound);
-            sound.ticks.add(SoundCard.unpack(p.packed()));
+            sound.ticks.add(sound.unpacker.unpack(p.packed()));
             game.getSoundManager().play(sound);
             return;
         }
-        sound.ticks.add(SoundCard.unpack(p.packed()));
+        sound.ticks.add(sound.unpacker.unpack(p.packed()));
         while (sound.ticks.size() > BEHIND) sound.ticks.poll();
     }
 
@@ -115,8 +116,8 @@ public final class ComputerSound extends AbstractSoundInstance implements AudioS
             over = true;
             return null;
         }
-        final ByteBuffer buffer = ByteBuffer.allocateDirect(SoundCard.TICK * 2).order(ByteOrder.nativeOrder());
-        if (tick != null) for (int i = 0; i < Math.min(tick.length, SoundCard.TICK); i++) buffer.putShort(i * 2, tick[i]);
+        final ByteBuffer buffer = ByteBuffer.allocateDirect(SoundCard.FINE_TICK * 2).order(ByteOrder.nativeOrder());
+        if (tick != null) for (int i = 0; i < Math.min(tick.length, SoundCard.FINE_TICK); i++) buffer.putShort(i * 2, tick[i]);
         return buffer;
     }
 

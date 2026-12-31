@@ -762,7 +762,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         private final ItemStack item;
 
         StickTuner(ItemStack item) {
-            super(1024, STICK_REACH);
+            super(1024, STICK_REACH, kompsos.atrf.radio.Quality.CLEAN);
             this.item = item;
             load(item.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag());
         }

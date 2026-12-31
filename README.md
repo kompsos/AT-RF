@@ -65,7 +65,9 @@ settings in `untested/run`, so it can't harm the stable ones.
   another computer. `network`, `files`, `mail` and the Network window find the other computers and share files and mail. Nothing
   leaves the game: the network only reaches computers in the same world.
 - **Phone**: a 3Cobble Dialstone or Courier modem and a **Phone Cable** (16 blocks) to a **Phone Jack** call the number of any other jack.
-- **Sound**: the Creeptive Noteblaster plays songs. `play` lists them.
+- **Sound**: the Creeptive Noteblaster plays songs. `play` lists them. The card decides how good recordings sound: the Noteblaster 16 plays 22,050
+  samples in a second, the Noteblaster 32 plays 44,100 as a CD does, and the Adlith Music Card only plays songs. Computers with a
+  system from before 0.18.0 play recordings at the old rate, with less noise.
 - **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM and FM. The Kenwoodland S-38 is an old tube
   receiver. Both need an antenna and an **Antenna Cable** (48 blocks). Click the knobs to use them, or sneak and click for the close-up, which
   shows the signals nearby on the Kenwoodland. A lever that powers it keys a tone, for Morse code.
@@ -75,6 +77,8 @@ settings in `untested/run`, so it can't harm the stable ones.
   log periodic, a quad, a helix, a dish, and a telescope and rabbit ears that a click pulls out and a sneak click pushes in, which changes what they are
   best at. The tooltips say which frequencies. All hang on a wall when you click the side of a block.
 - **More radios**: the Kenwoodland CB, the 2100 for the 2 meter band, and the Redstone Shack Scanner that looks for stations by itself.
+- **How good a radio sounds**: the Kenwoodland S-38 and CB are muffled and a bit noisy, the 2100, the scanner and the Pebble stick have less
+  noise, and the Kenwoodland TS-440S and the SmartStone are clear, with high tones when a computer sends a good recording. A weak signal hisses on all of them.
 - **Between radio and antenna**: a Kenwoodland amplifier (ten times the power), a tuner (an antenna works far outside its frequencies) and a switch for
   three antennas go into the antenna cable.
 - **Morse**: click the left half of the Kenwoodland paddle for dots and the right half for dashes. It tells you what you sent.
@@ -102,7 +106,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   from your real computer or drop them on the window. A USB drive goes into the socket in the front of a PC or the side of a laptop, a CD into the disc
   drive, and a floppy disc into the Verbatlith Slab, an external drive with a **USB Cable**. The computer finds them in `/drives`, and with the
   Drives button in Files. It can write to USB drives and floppy discs, and only read CDs. MP3, OGG, FLAC and WAV sounds become WAV files that the
-  computers can play, and large pictures get smaller. Switch Convert off to keep files as they are. Then
+  computers can play, as good as the room on the disc allows (a minute of the best takes 5.3 MB), and large pictures get smaller. Switch Convert off to keep files as they are. Then
   `towav song.mp3` makes a WAV file of it on the computer itself, which takes about twice as long as the sound. So does opening it in Files.
   Computers from before 0.11.1 only get this when their system is installed again from the disc.
 - **USB receiver**: the Redstone Shack SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB

@@ -1,6 +1,7 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.radio.Air;
+import kompsos.atrf.radio.Quality;
 import kompsos.atrf.vm.RadioCard;
 import kompsos.atrf.vm.SoundCard;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,7 @@ abstract class SdrTuner implements RadioCard.Tuner {
 
     private final int widest;
     private final double reach;
+    private final Quality quality;
     private int khz = 7000, span = 512, volume = 2;
     private Air.Mode mode = Air.Mode.AM;
     private double heard = -30;
@@ -25,8 +27,10 @@ abstract class SdrTuner implements RadioCard.Tuner {
     /**
      * @param widest how many kHz it shows at once at most
      * @param reach how many blocks away its sound is heard
+     * @param quality how well it plays what it hears
      */
-    SdrTuner(int widest, double reach) {
+    SdrTuner(int widest, double reach, Quality quality) {
+        this.quality = quality;
         this.widest = widest;
         this.reach = reach;
     }
@@ -44,12 +48,12 @@ abstract class SdrTuner implements RadioCard.Tuner {
         final Air.Antenna antenna = aerial();
         heard = -30;
         if (antenna == null) return null;
-        final Air.Reception r = Air.WORLD.listen(now, antenna, khz, mode, AntennaBlockEntity::loss, random);
+        final Air.Reception r = Air.WORLD.listen(now, antenna, khz, mode, AntennaBlockEntity::loss, random, quality);
         heard = r.strength();
         if (aloud && volume > 0 && heard > (mode == Air.Mode.FM ? 6 : Air.AUDIBLE)) {
-            Microphones.speak(level(), name, at, reach, speaker.pack(r.sound(), 0.8 * volume * volume / (RadioBlockEntity.MOST_VOLUME * RadioBlockEntity.MOST_VOLUME)));
+            Microphones.speak(level(), name, at, reach, speaker.pack(quality, r.sound(), r.fine(), 0.8 * volume * volume / (RadioBlockEntity.MOST_VOLUME * RadioBlockEntity.MOST_VOLUME)));
         }
-        return heard > 0 ? new Air.Burst(r.sound(), r.sender(), r.frames()) : null;
+        return heard > 0 ? new Air.Burst(r.sound(), r.sender(), r.frames(), r.fine(), quality) : null;
     }
 
     @Override

@@ -52,19 +52,56 @@ class ConverterTest {
             assertTrue(off < power * (name.endsWith("ogg") ? 0.05 : 1e-4), name + " is off by " + off / power);
         }
         assertNotNull(Converter.convert(sound("mono.flac"), 1 << 30));
-        assertEquals(44 + wav.length, Converter.convert(sound("a.flac"), 6000).data().length, 1); // 8 bits when there is little room.
+        // It gives up as little as it has to when there is less room.
+        final int full = wav.length;
+        for (int[] fit : new int[][]{{full * 2 + 2000, 44_100, 16}, {full + 2000, 22_050, 16}, {full / 2 + 2000, 11_025, 16}, {full / 4 + 1000, 11_025, 8}}) {
+            final byte[] small = Converter.convert(sound("a.flac"), fit[0]).data();
+            final ByteBuffer head = ByteBuffer.wrap(small).order(ByteOrder.LITTLE_ENDIAN);
+            assertEquals(fit[1], head.getInt(24));
+            assertEquals(fit[2], head.getShort(34));
+            assertTrue(small.length <= fit[0]);
+            assertEquals(0.4, (small.length - 44) / (fit[1] * fit[2] / 8.0), 0.001);
+        }
+    }
+
+    /** A tone keeps its place and strength at every rate, and one that is too high for the new rate goes away. */
+    @Test
+    void ratesChangeCleanly() throws IOException {
+        for (int from : new int[]{8000, 22_050, 32_000, 44_100, 48_000, 96_000}) for (int halved = 0; halved < 3; halved++) {
+            final int top = from >= 44_100 ? 44_100 : from >= 22_050 ? 22_050 : 11_025, rate = Math.max(11_025, top >> halved);
+            for (int hertz : new int[]{1000, 7000}) {
+                if (hertz * 2 >= from) continue;
+                final Converter.Mix mix = new Converter.Mix(rate * 2L + 2000);
+                for (int i = 0; i < from; i++) mix.add(0.5 * Math.sin(2 * Math.PI * hertz * i / from), from);
+                final short[] all = samples(mix.file());
+                assertEquals(rate, mix.rate());
+                assertEquals(rate, all.length, 2);
+                final boolean gone = hertz * 2 > rate;
+                double off = 0, power = 0;
+                for (int i = 200; i < all.length - 200; i++) {
+                    final double right = 32767 * 0.5 * Math.sin(2 * Math.PI * hertz * i / rate);
+                    off += Math.pow(all[i] - (gone ? 0 : right), 2);
+                    power += right * right;
+                }
+                final double decibels = 10 * Math.log10(power / off);
+                assertTrue(decibels > 45, from + " to " + rate + ", " + hertz + " Hz: " + decibels);
+            }
+        }
     }
 
     /** An MP3 starts a little later than what it was made from, so the best match counts. */
     @Test
     void mp3SoundsTheSame() throws IOException {
-        final short[] wav = samples(Converter.convert(sound("a.wav"), 1 << 30).data());
         for (String name : List.of("a.mp3", "low.mp3")) {
             final Converter.Ready ready = Converter.convert(sound(name), 1 << 30);
             assertEquals(name.replace("mp3", "wav"), ready.name());
             final short[] other = samples(ready.data());
+            final int rate = ByteBuffer.wrap(ready.data()).order(ByteOrder.LITTLE_ENDIAN).getInt(24); // low.mp3 has no high rate to begin with.
+            final byte[] same = Converter.convert(sound("a.wav"), (long) (0.4 * rate * 2) + 2000).data();
+            assertEquals(rate, ByteBuffer.wrap(same).order(ByteOrder.LITTLE_ENDIAN).getInt(24));
+            final short[] wav = samples(same);
             double best = 1;
-            for (int late = 0; late < 1500; late++) {
+            for (int late = 0; late < 6000; late++) {
                 double both = 0, one = 0, two = 0;
                 for (int i = 0; i < wav.length && i + late < other.length; i++) {
                     both += wav[i] * (double) other[i + late];

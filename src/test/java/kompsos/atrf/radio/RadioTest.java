@@ -143,4 +143,27 @@ class RadioTest {
         assertEquals('=', Morse.letter("-...-"));
         assertEquals('*', Morse.letter("........"));
     }
+
+    /** High tones only come out of the best receivers, and nothing changes for text and photos. */
+    @Test
+    void goodReceiversHearMore() {
+        final short[] fine = new short[Tone.TICK * 2];
+        for (int i = 0; i < fine.length; i++) fine[i] = (short) (Math.sin(2 * Math.PI * 8000 * i / (Tone.RATE * 2)) * 16_000);
+        final Air air = new Air();
+        air.send(1, new Air.Emission(HERE, 145_000, Air.Mode.FM, 10, Air.Burst.fine(fine), null));
+        final Air.Reception best = air.listen(2, away(100), 145_000, Air.Mode.FM, OPEN, new Random(1), Quality.CLEAR);
+        final Air.Reception other = air.listen(2, away(100), 145_000, Air.Mode.FM, OPEN, new Random(1), Quality.CLEAN);
+        assertNull(other.fine());
+        assertArrayEquals(other.sound(), best.sound());
+        double off = 0, power = 0;
+        for (int i = 0; i < fine.length; i++) {
+            off += Math.pow(best.fine()[i] / 0.9 - fine[i], 2);
+            power += Math.pow(fine[i], 2);
+        }
+        assertTrue(off < power / 100, "off by " + off / power);
+
+        // A tone without high ones is as before for everybody.
+        air.send(3, new Air.Emission(HERE, 145_000, Air.Mode.FM, 10, new Air.Burst(new Tone().tick(700)), null));
+        assertNull(air.listen(4, away(100), 145_000, Air.Mode.FM, OPEN, new Random(1), Quality.CLEAR).fine());
+    }
 }

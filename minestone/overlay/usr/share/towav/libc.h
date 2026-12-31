@@ -36,6 +36,9 @@ int fputc(int, FILE *), fgetc(FILE *), fflush(FILE *), fclose(FILE *), feof(FILE
 long ftell(FILE *);
 void rewind(FILE *);
 FILE *fopen(const char *, const char *);
+char *fgets(char *, int, FILE *);
+int statvfs(const char *, void *);
+long atol(const char *);
 size_t fread(void *, size_t, size_t, FILE *), fwrite(const void *, size_t, size_t, FILE *);
 void *malloc(size_t), *realloc(void *, size_t), free(void *), exit(int), _exit(int), qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 int abs(int);
