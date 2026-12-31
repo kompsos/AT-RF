@@ -184,6 +184,17 @@ def px(draw, turned=False):
     return lambda f: (f.turned() if turned else f).small(draw)
 
 
+def apart(elements):
+    """Faces of two boxes in one plane flicker in the game: the later box moves out of it by a hair."""
+    for i, e in enumerate(elements):
+        for side, (k, end) in {"west": (0, "from"), "east": (0, "to"), "down": (1, "from"), "up": (1, "to"), "north": (2, "from"), "south": (2, "to")}.items():
+            if side not in e["faces"]: continue
+            near = {o[end][k] for o in elements[:i] if side in o["faces"] and o.get("rotation") == e.get("rotation")
+                    and all(min(o["to"][q], e["to"][q]) - max(o["from"][q], e["from"][q]) > 0.02 for q in range(3) if q != k)}
+            while any(abs(e[end][k] - v) < 0.01 for v in near): e[end][k] = round(e[end][k] + (0.02 if end == "to" else -0.02), 3)
+    return elements
+
+
 class Atlas:
     """Packs one picture per cube face into one texture.
 
@@ -249,7 +260,7 @@ class Atlas:
             e = {**e, "from": [round(v + d, 3) for v, d in zip(e["from"], shift)], "to": [round(v + d, 3) for v, d in zip(e["to"], shift)]}
             if "rotation" in e: e["rotation"] = {**e["rotation"], "origin": [round(v + d, 3) for v, d in zip(e["rotation"]["origin"], shift)]}
             return e
-        write(ASSETS / f"models/{name}.json", {"parent": "block/block", **extra, "textures": {"all": tex, "particle": tex}, "elements": [moved(e) for e in self.elements]})
+        write(ASSETS / f"models/{name}.json", {"parent": "block/block", **extra, "textures": {"all": tex, "particle": tex}, "elements": apart([moved(e) for e in self.elements])})
 
     def pixels(self):
         out = Image.new("RGBA", (self.size // 2, self.size // 2), CASE + (255,))

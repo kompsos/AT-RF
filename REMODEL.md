@@ -25,3 +25,4 @@ Based on 0.17.1. Everything is drawn by `tools/make_assets.py`; nothing in the r
 ## Left
 
 - 0.18.0 recolored some parts for its new brands and shows the models in 24 animated explanations. Neither has been checked against these models.
+- Faces of two boxes in one plane no longer flicker: apart() in make_assets.py. Check with python tools/check_models.py
