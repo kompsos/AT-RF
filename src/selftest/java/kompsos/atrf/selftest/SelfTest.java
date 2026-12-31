@@ -123,6 +123,13 @@ public final class SelfTest {
         step("world is ready", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null
                 && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT), 2400);
         step("every recipe works", () -> server(SelfTest::checkRecipes), () -> "ok".equals(recipes), 60);
+        if ("ponder".equals(System.getenv("ATRF_ONLY"))) { // Every animated explanation, from the start to the end.
+            step("every scene can be built", PonderCheck::compile, () -> PonderCheck.scenes() > 0, 20);
+            step("every scene plays", () -> {}, PonderCheck::played, 40000);
+            step("no scene is left open", () -> GAME.setScreen(null), () -> GAME.screen == null, 20);
+            step("every text is in the language file", () -> missing = PonderCheck.texts(), () -> missing == null, 20);
+            return;
+        }
         if ("quick".equals(System.getenv("ATRF_ONLY"))) { // Whether it starts at all: the creative tab, and a computer up to its prompt.
             shelves();
             view(0.5, -60, -2.2, 0, 12);
@@ -1367,6 +1374,7 @@ public final class SelfTest {
     }
 
     private static int leaveDesktop;
+    private static String missing;
 
     private static void press(int x, int y, boolean down) {
         step("mouse", () -> ((KeyboardScreen) GAME.screen).press(x, y, down), null, 2);

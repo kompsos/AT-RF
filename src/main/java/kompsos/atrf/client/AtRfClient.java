@@ -50,6 +50,7 @@ public final class AtRfClient {
     private static final Minecraft GAME = Minecraft.getInstance();
 
     public AtRfClient(IEventBus bus) {
+        kompsos.atrf.client.ponder.AtRfPonder.register();
         DeskBlock.onUse = AtRfClient::use;
         Net.onSound = ComputerSound::play;
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->

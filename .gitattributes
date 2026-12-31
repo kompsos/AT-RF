@@ -8,3 +8,4 @@ minestone/overlay/** text eol=lf
 *.jar binary
 *.bin binary
 minestone/released text eol=lf merge=union
+*.nbt binary
