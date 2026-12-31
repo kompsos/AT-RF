@@ -2475,8 +2475,8 @@ public final class SelfTest {
     private static void together(boolean one) {
         final String here = "one", there = "two";
         step("the game has started", () -> {}, () -> GAME.getOverlay() == null && GAME.screen instanceof TitleScreen, 2400);
-        final Runnable join = () -> net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), GAME, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString("localhost:25599"),
-                new net.minecraft.client.multiplayer.ServerData("test", "localhost:25599", net.minecraft.client.multiplayer.ServerData.Type.OTHER), true, null);
+        final Runnable join = () -> net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), GAME, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString("127.0.0.1:25599"),
+                new net.minecraft.client.multiplayer.ServerData("test", "127.0.0.1:25599", net.minecraft.client.multiplayer.ServerData.Type.OTHER), true, null);
         final BooleanSupplier in = () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT);
         step("join", join, in, 2400);
         step("the other player is here", () -> {}, () -> GAME.level.players().size() == 2, 4000);

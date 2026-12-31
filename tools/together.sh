@@ -19,6 +19,7 @@ play() {
 (play "$2" One) & one=$!
 play "$3" Two & two=$!
 wait $one; wait $two
-pkill -f "$1/.*togetherServer" # It saves the world and ends.
+if command -v pkill > /dev/null; then pkill -f "$1/.*togetherServer" # It saves the world and ends.
+else taskkill //F //PID "$(netstat -ano | awk '/127.0.0.1:25599 .*LISTENING/ { print $NF; exit }')"; fi # Windows
 cat "$2/run-together/One/result.txt" "$3/run-together/Two/result.txt"
 grep -nE "ERROR|Exception" "$1/build/together.log" | head
