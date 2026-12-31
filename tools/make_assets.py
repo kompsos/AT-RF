@@ -2248,14 +2248,16 @@ def gear():
         "thirdperson_righthand": {"translation": [0, 3, 1], "scale": [0.55] * 3}, "firstperson_righthand": {"rotation": [0, -8, 4], "translation": [-1.5, 3.5, 0], "scale": [0.75] * 3}}})
 
 
+def usb_plug(box):
+    """What goes into a USB socket: metal with two square holes, and the white tongue inside. Three long together with a stick of 2.2."""
+    steel = (196, 200, 208)
+    box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], steel, skip=("north",), mat="flat")
+    for x in (0.27, 0.65): box([x, 0.36, 2.55], [x + 0.18, 0.37, 2.75], (52, 54, 62), skip=("down",), mat="flat")
+    box([0.23, 0.1, 3.0], [0.87, 0.32, 3.11], (40, 42, 50), skip=("north",), mat="flat"); box([0.23, 0.1, 3.0], [0.87, 0.2, 3.12], (236, 236, 232), skip=("north",), mat="flat")
+
+
 def drives():
     """What files go on, apart from CDs. The end that goes in first is at the south."""
-    def plug(box):  # Metal with two square holes, and the white tongue inside
-        steel = (196, 200, 208)
-        box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], steel, skip=("north",), mat="flat")
-        for x in (0.27, 0.65): box([x, 0.36, 2.55], [x + 0.18, 0.37, 2.75], (52, 54, 62), skip=("down",), mat="flat")
-        box([0.23, 0.1, 3.0], [0.87, 0.32, 3.11], (40, 42, 50), skip=("north",), mat="flat"); box([0.23, 0.1, 3.0], [0.87, 0.2, 3.12], (236, 236, 232), skip=("north",), mat="flat")
-
     def stick(box):
         """Black with a red slider for the thumb, and an eye for a string."""
         red, black = (196, 48, 40), (44, 45, 52)
@@ -2263,7 +2265,7 @@ def drives():
         box([0.1, 0.02, 0], [1.0, 0.38, 0.2], red, mat="flat"); box([0.18, 0.4, 0.4], [0.92, 0.48, 1.3], red, skip=("down",), mat="flat")
         for z in (0.55, 0.8, 1.05): box([0.3, 0.48, z], [0.8, 0.53, z + 0.12], tint(red, 30), skip=("down",), mat="flat")
         box([0.4, 0.4, 0.12], [0.7, 0.42, 0.28], (20, 20, 24), skip=("down",), mat="flat")
-        plug(box)
+        usb_plug(box)
     part("sandstone_stick", (1.1, 0.42, 3.1), 4.4, stick)
 
     def pebble(box):
@@ -2273,7 +2275,7 @@ def drives():
         box([0.2, 0.52, 1.35], [0.9, 0.53, 1.6], gold, skip=("down",), mat="flat"); box([0.75, 0.52, 1.68], [0.9, 0.56, 1.8], (102, 184, 255), skip=("down",), mat="flat")
         box([0.25, 0.52, 0.5], [0.85, 0.68, 1.1], (206, 170, 90), skip=("down",)); box([0.35, 0.68, 0.6], [0.75, 0.95, 1.0], (170, 134, 62), skip=("down",))
         box([0.4, 0.95, 0.65], [0.7, 2.9, 0.95], (44, 45, 52), skip=("down",)); box([0.45, 2.9, 0.7], [0.65, 3.0, 0.9], gold, skip=("down",), mat="flat")
-        plug(box)
+        usb_plug(box)
     part("netherelec_pebble", (1.1, 0.42, 3.1), 3.6, pebble)
 
     def pocket(box):
@@ -2287,7 +2289,7 @@ def drives():
             at = (x + 0.07, 0.7, 1.75)
             box([x, 0.7, 1.68], [x + 0.14, 2.3, 1.82], (206, 210, 216), turn=("z", lean, at), skip=("down",), mat="flat")
             box([x + 0.03, 2.3, 1.71], [x + 0.11, 3.5, 1.79], (176, 180, 188), turn=("z", lean, at), skip=("down",), mat="flat"); box([x, 3.5, 1.68], [x + 0.14, 3.62, 1.82], (44, 45, 52), turn=("z", lean, at), mat="flat")
-        plug(box)
+        usb_plug(box)
     part("hopperauge_pockettv", (1.1, 0.42, 3.1), 3.4, pocket)
 
     def floppy(box):
