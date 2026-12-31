@@ -1,5 +1,6 @@
 package kompsos.atrf.block;
 
+import it.unimi.dsi.fastutil.longs.LongSet;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.api.ComputerAddon;
 import kompsos.atrf.net.MousePayload;
@@ -56,7 +57,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** Everything a block with a computer in it has: parts, cables, the running machine and its screen. */
-public abstract class ComputerBlockEntity extends CabledBlockEntity {
+public abstract class ComputerBlockEntity extends CabledBlockEntity implements ChunkKeeper.Keeper {
     /** Cable numbers after the four com ports. */
     public static final int DISPLAY = Ports.COUNT, KEYBOARD = DISPLAY + 1, MOUSE = DISPLAY + 2, NETWORK = DISPLAY + 3, PHONE = DISPLAY + 4, AUDIO = DISPLAY + 5, USB = DISPLAY + 6, ANTENNA = DISPLAY + 7, VIDEO = DISPLAY + 8, USB2 = DISPLAY + 9, CABLES = DISPLAY + 10;
     public static final int LID_TICKS = 14, PART_TICKS = 14, SCREW_TICKS = 24, SCREWS = 2;
@@ -394,9 +395,15 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
 
     // ---------------------------------------------------------------- server
 
+    @Override
+    public LongSet chunks() {
+        return isOn() ? chunksToAntenna() : LongSet.of();
+    }
+
     /** Runs the computer for one tick. Returns false while it isn't ready. */
     boolean run(BlockState state) {
         checkCables();
+        if (isOn() && !(this instanceof HeldLaptop)) ChunkKeeper.look(this); // The player who holds a laptop keeps the chunk.
         if (level.getGameTime() % NETWORK_INTERVAL == 0) joinNetwork();
         if (refit && (machine == null || !machine.isOn())) {
             final boolean restart = machine == null && (startWhenReady || state.getValue(DeskBlock.ON)); // It was on when the world closed.

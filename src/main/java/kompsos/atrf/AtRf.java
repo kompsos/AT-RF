@@ -15,6 +15,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.Chassis;
+import kompsos.atrf.block.ChunkKeeper;
 import kompsos.atrf.block.Computers;
 import kompsos.atrf.block.Media;
 import kompsos.atrf.block.DeskBlock;
@@ -62,6 +63,7 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.world.chunk.RegisterTicketControllersEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -239,6 +241,9 @@ public final class AtRf {
         TABS.register(bus);
         COMPONENTS.register(bus);
         bus.addListener(Net::register);
+        bus.addListener((RegisterTicketControllersEvent event) -> event.register(ChunkKeeper.TICKETS));
+        NeoForge.EVENT_BUS.addListener(ChunkKeeper::onTick);
+        NeoForge.EVENT_BUS.addListener(ChunkKeeper::onServerStopped);
         NeoForge.EVENT_BUS.addListener(Computers::onServerStopping);
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             AntennaBlockEntity.forget();

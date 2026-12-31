@@ -155,7 +155,13 @@ supply. A computer that is picked up keeps its parts, and its item looks the way
 - Everyone who can use a disc can read what is on it. Files on a disc that is thrown away stay in `atrf/media`.
 - A copy of a disc made in creative mode is the same disc, with the same files.
 - The server settings are in `atrf-server.toml`: `uploads.enabled`, `uploads.permissionLevel` (2 is for operators only), `uploads.largestFileMb`,
-  `uploads.kilobytesPerSecond` for each player, and `discs.totalMb` for all discs together.
+  `uploads.kilobytesPerSecond` for each player, `discs.totalMb` for all discs together, and `chunks.keepLoaded`.
+
+## Running while nobody is there
+
+A computer that is on, a television transmitter that is on and a radio that is on and can send keep their chunk loaded,
+also right after the server starts, and with it the chunks of their antenna. They let go a few seconds after they are switched off, and
+right after they are taken away. A laptop in the hands of a player doesn't do this. `chunks.keepLoaded = false` turns it off for the whole server.
 
 ## Where things are
 

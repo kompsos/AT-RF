@@ -1,5 +1,6 @@
 package kompsos.atrf.block;
 
+import it.unimi.dsi.fastutil.longs.LongSet;
 import kompsos.atrf.radio.Air;
 import kompsos.atrf.radio.Tone;
 import kompsos.atrf.vm.RadioCard;
@@ -21,7 +22,7 @@ import java.util.Random;
  * A radio, see {@link Rig} for what each can do. One that sends takes whatever sound comes in through its audio cables,
  * and a beep while it gets a redstone signal. Everything it hears goes to its speaker and into the audio cables.
  */
-public final class RadioBlockEntity extends GearBlockEntity implements RadioCard.Tuner {
+public final class RadioBlockEntity extends GearBlockEntity implements RadioCard.Tuner, ChunkKeeper.Keeper {
     public static final int LOWEST = 540, SHORT_WAVE = 30_000, TWO_METERS = 144_000, HIGHEST = 148_000, MOST_VOLUME = 5, SCOPE = 128;
     private static final double REACH = 20;
     /** How long nobody has to look before the signals around aren't measured any more. */
@@ -136,8 +137,15 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         return out.at(tick - 1);
     }
 
+    /** One that can only listen has nobody to listen for when everyone is away. */
+    @Override
+    public LongSet chunks() {
+        return on && canSend() ? chunksToAntenna() : LongSet.of();
+    }
+
     @Override
     void serverTick(long now) {
+        if (on && canSend()) ChunkKeeper.look(this);
         final boolean wasSending = sending;
         sending = false;
         heard = -30;

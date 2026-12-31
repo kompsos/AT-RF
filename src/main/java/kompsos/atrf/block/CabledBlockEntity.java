@@ -1,5 +1,7 @@
 package kompsos.atrf.block;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import kompsos.atrf.radio.Air;
 import kompsos.atrf.radio.Frame;
 import kompsos.atrf.vm.Nic;
@@ -12,6 +14,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -223,6 +226,14 @@ public abstract class CabledBlockEntity extends BlockEntity {
             }
         }
         return found;
+    }
+
+    /** The chunk of this block, and those of everything on its antenna cable, which can be long. */
+    final LongSet chunksToAntenna() {
+        final LongSet chunks = new LongOpenHashSet();
+        chunks.add(ChunkPos.asLong(worldPosition));
+        for (int i = 0; i < cables.length; i++) if (cables[i] != null && kindOf(i) == CableItem.Kind.ANTENNA) Feed.chunks(level, worldPosition, cables[i], chunks);
+        return chunks;
     }
 
     /** What this put into an audio cable in the tick before, or null. */

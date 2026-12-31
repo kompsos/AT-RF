@@ -36,6 +36,8 @@ public final class Uploads {
     private static final ModConfigSpec.IntValue LARGEST = SPEC.comment("The largest file in megabytes.").defineInRange("uploads.largestFileMb", 100, 1, 650);
     private static final ModConfigSpec.IntValue SPEED = SPEC.comment("Kilobytes per second for each player. A world without other players is faster.").defineInRange("uploads.kilobytesPerSecond", 1024, 16, 65_536);
     private static final ModConfigSpec.IntValue TOTAL = SPEC.comment("Megabytes for all discs of the world together.").defineInRange("discs.totalMb", (int) (Media.MOST >> 20), 16, 1 << 20);
+    /** For {@link ChunkKeeper}. All settings are in one file. */
+    static final ModConfigSpec.BooleanValue KEEP_LOADED = SPEC.comment("Whether running computers, and radios and transmitters that are on, keep their chunk loaded while nobody is near.").define("chunks.keepLoaded", true);
     public static final ModConfigSpec CONFIG = SPEC.build();
 
     /** Ticks without a byte after which a file is given up. */

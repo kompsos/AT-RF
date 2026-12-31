@@ -1,5 +1,6 @@
 package kompsos.atrf.block;
 
+import it.unimi.dsi.fastutil.longs.LongSet;
 import kompsos.atrf.radio.Air;
 import kompsos.atrf.radio.Frame;
 import kompsos.atrf.radio.Tone;
@@ -14,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /** Sends video on a television channel, and the sound from its audio cable with it. Without a picture it sends a test card. */
-public final class TransmitterBlockEntity extends GearBlockEntity {
+public final class TransmitterBlockEntity extends GearBlockEntity implements ChunkKeeper.Keeper {
     private static final Air.Burst SILENCE = new Air.Burst(new short[Tone.TICK]);
 
     private boolean on, sending;
@@ -41,7 +42,13 @@ public final class TransmitterBlockEntity extends GearBlockEntity {
     }
 
     @Override
+    public LongSet chunks() {
+        return on ? chunksToAntenna() : LongSet.of();
+    }
+
+    @Override
     void serverTick(long now) {
+        if (on) ChunkKeeper.look(this);
         final Feed feed = on ? feed() : null;
         final Air.Antenna antenna = feed == null ? null : feed.antenna();
         if (antenna != null != sending) {

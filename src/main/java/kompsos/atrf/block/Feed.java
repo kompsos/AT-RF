@@ -1,7 +1,9 @@
 package kompsos.atrf.block;
 
+import it.unimi.dsi.fastutil.longs.LongSet;
 import kompsos.atrf.radio.Air;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
@@ -37,6 +39,17 @@ record Feed(Air.Antenna antenna, double boost, List<FeedBlockEntity> through) {
             at = next;
         }
         return null;
+    }
+
+    /** Adds the chunks that a cable to an antenna leads through. One that isn't loaded yet is the last, and shows the next ones once it is. */
+    static void chunks(Level level, BlockPos from, BlockPos at, LongSet chunks) {
+        for (int i = 0; i <= MOST && at != null; i++) {
+            chunks.add(ChunkPos.asLong(at));
+            if (!level.isLoaded(at) || !(level.getBlockEntity(at) instanceof FeedBlockEntity box)) return;
+            final BlockPos next = box.next(from);
+            from = at;
+            at = next;
+        }
     }
 
     void sent(long now) {
