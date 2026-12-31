@@ -1461,32 +1461,38 @@ def sprite(name, rows, pal, parent="item/generated"):
 
 
 def flat():
-    cable = ["................",
-             "...ssss.........",
-             "...sbbs.........",
-             "...ssss.........",
-             "....dd..........",
-             "....dk.dddd.....",
-             "....dkdkkkkd....",
-             "....ddk....kd...",
-             "....dk.dddd.kd..",
-             "....dkd....dkd..",
-             "....dkd....dkd..",
-             ".....kkddddk.d..",
-             "......kkkkk.dk..",
-             "...........ssss.",
-             "...........sbbs.",
-             "...........ssss."]
-    dark, light = {"d": (92, 94, 102), "k": (52, 53, 60)}, {"d": (206, 203, 188), "k": (160, 157, 144)}
-    sprite("serial_cable", cable, {"s": STEEL, "b": BLUE, **dark})
-    sprite("display_cable", cable, {"s": BLUE, "b": (220, 224, 230), **dark})
-    sprite("peripheral_cable", cable, {"s": (138, 95, 192), "b": (220, 224, 230), **light})
-    sprite("network_cable", cable, {"s": (215, 227, 238), "b": GOLD, "d": (110, 160, 220), "k": (66, 112, 176)})
-    sprite("phone_cable", cable, {"s": (150, 200, 206), "b": GOLD, **light})
-    sprite("antenna_cable", cable, {"s": (206, 176, 96), "b": (250, 236, 190), "d": (62, 63, 70), "k": (30, 31, 36)})
-    sprite("usb_cable", cable, {"s": (185, 189, 198), "b": (240, 240, 236), **light})
-    sprite("audio_cable", cable, {"s": (201, 85, 60), "b": (226, 228, 232), **dark})
-    sprite("video_cable", cable, {"s": (232, 200, 50), "b": (226, 228, 232), **dark})
+    coil = ["................", "................", "................", "................", "................",
+            "...h............",
+            "...d.hhhhh......",
+            "...hhdddddhh....",
+            "..hddhhhhhddh...",
+            "..ddkkkkkkhdd...",
+            "..dd......kdd...",
+            "..kdh....h......",
+            "..kddhhhhd......",
+            "...kkddddk......",
+            ".....kkkk.......",
+            "................"]
+
+    def cable(name, plug, pal, d):
+        """A coil with the plug on both of its ends. Five by five, and it points up."""
+        rows = [list(r) for r in coil]
+        for y, r in enumerate(plug):
+            for x, c in enumerate(r):
+                if c != ".": rows[y][1 + x] = c; rows[15 - y][10 + x] = c
+        sprite(name, ["".join(r) for r in rows], {"h": tint(d, 24), "d": d, "k": tint(d, -40), "s": (206, 210, 218), "m": (150, 155, 165), "x": (62, 65, 74), "g": GOLD, "w": (232, 240, 246), "l": (176, 194, 210), **pal})
+    dark, light = (78, 80, 89), (196, 192, 176)
+    hood = lambda c: {"A": tint(c, 30), "B": c, "C": tint(c, -36)}
+    screwed, small_ = ("mssmm", "ABBBC", "ABBBC", ".BBC.", "..C.."), (".....", ".ggl.", ".wwl.", ".wll.", "..d..")
+    cable("serial_cable", screwed, hood((120, 124, 134)), dark)
+    cable("display_cable", screwed, hood((52, 96, 178)), dark)
+    cable("peripheral_cable", ("..s..", ".smm.", ".ABC.", ".ABC.", "..C.."), hood((138, 95, 192)), light)
+    cable("network_cable", (".ggg.", ".wwl.", "xwwl.", ".wwl.", "..d.."), {}, (92, 146, 212))
+    cable("phone_cable", small_, {}, light)
+    cable("antenna_cable", ("..g..", ".ABC.", "AABCC", ".ABC.", "..C.."), hood((206, 170, 88)), (50, 51, 58))
+    cable("usb_cable", (".sss.", ".sxm.", "ABBBC", ".ABC.", "..C.."), hood((208, 204, 188)), light)
+    cable("audio_cable", ("..s..", "..x..", "..s..", ".ABC.", ".ABC."), hood((201, 85, 60)), dark)
+    cable("video_cable", ("..s..", ".smm.", ".ABC.", ".ABC.", "..C.."), hood((232, 196, 50)), dark)
     sprite("screwdriver", ["................",
                            "...........hh...",
                            "..........hrrh..",
