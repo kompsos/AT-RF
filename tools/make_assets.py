@@ -3,7 +3,7 @@
 Run from the project folder: python tools/make_assets.py [path to Spleen 8x16 bdf]
 The font is only rebuilt when the path is given. Needs Pillow.
 """
-import json, random, struct, sys
+import json, math, random, struct, sys
 from pathlib import Path
 from PIL import Image
 
@@ -662,9 +662,44 @@ def boards():
     board("minestar_ms5", (142, 44, 42), (182, 76, 68), (84, 86, 94), ["k..k", ".kk.", "kkkk", "k..k"], True)
 
 
+ROUND = set()  # Names of discs
+
+
+def fit(room=14.8, most=4):
+    """Makes every model fill its slot in the inventory and stand in the middle of it. The game allows no scale above 4."""
+    for path in sorted((ASSETS / "models/item").glob("*.json")):
+        own = whole = json.loads(path.read_text(encoding="utf-8"))
+        while "elements" not in whole and "/" in whole.get("parent", "") and ":" in whole["parent"]:
+            up = ASSETS / f"models/{whole['parent'].split(':')[1]}.json"
+            if not up.exists(): break
+            up = json.loads(up.read_text(encoding="utf-8"))
+            whole = {**up, "display": {**up.get("display", {}), **whole.get("display", {})}}
+        gui = whole.get("display", {}).get("gui")
+        if "elements" not in whole or not gui: continue
+        rx, ry, rz = (math.radians(a) for a in gui.get("rotation", (0, 0, 0)))
+        xs, ys = [], []
+        for e in whole["elements"]:
+            for i in range(8):
+                p, turn = [(e["from"], e["to"])[i >> k & 1][k] for k in range(3)], e.get("rotation")
+                if turn:
+                    k, a = "xyz".index(turn["axis"]), math.radians(turn["angle"])
+                    u, v = (k + 1) % 3, (k + 2) % 3
+                    du, dv = p[u] - turn["origin"][u], p[v] - turn["origin"][v]
+                    p[u], p[v] = turn["origin"][u] + du * math.cos(a) - dv * math.sin(a), turn["origin"][v] + du * math.sin(a) + dv * math.cos(a)
+                x, y, z = (c - 8 for c in p)
+                x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+                x, z = x * math.cos(ry) + z * math.sin(ry), z * math.cos(ry) - x * math.sin(ry)
+                xs.append(x); ys.append(y * math.cos(rx) - z * math.sin(rx))
+        wide, high = max(xs) - min(xs), max(ys) - min(ys)
+        scale = min(most, room / max(wide, high, 0.1))
+        if path.stem in ROUND: scale = min(most, scale * 1.18)  # Their corners are empty
+        own.setdefault("display", {})["gui"] = {**gui, "translation": [round(-scale * (max(c) + min(c)) / 2, 2) for c in (xs, ys)] + [0], "scale": [round(scale, 3)] * 3}
+        write(path, own)
+
+
 def disc(name="minestone_disc", label=(104, 186, 78), tone=(0, 0, 0), art=None):
     """Two round pictures with a rim between them."""
-    import math
+    ROUND.add(name)
     a = Atlas(name, 128, 8)
     R, mid = 1.875, 8
 
@@ -2716,5 +2751,5 @@ disc(label=(98, 160, 84), art=lambda g: (g.rect(0, 9, g.w, 15, (134, 98, 68)), g
 disc("verbatlith_cdrw", (54, 74, 146), (-26, -10, 14), lambda g: (g.rect(3, 3, 8, 4, WHITE), g.rect(0, 10, g.w, 15, (226, 224, 214)), g.rect(3, 12, 12, 13, (160, 164, 176))));  monitor(); keyboard(); mouse()
 laptop("toshibamboo_425", (84, 87, 94), (58, 60, 67), (208, 58, 46), (176, 180, 188), (92, 124, 172))
 laptop("compick_prismario", (44, 48, 54), (74, 78, 84), (46, 160, 150), (188, 66, 56), (46, 140, 134), True)
-desk(); parts(); drives(); port(); hub(); jack(); gear(); brands(); tab_logo(); flat(); data()
+desk(); parts(); drives(); port(); hub(); jack(); gear(); brands(); tab_logo(); flat(); data(); fit()
 if len(sys.argv) > 1: font(sys.argv[1])
