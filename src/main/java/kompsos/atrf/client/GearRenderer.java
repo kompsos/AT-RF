@@ -37,6 +37,7 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -120,7 +121,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
     private static void transceiver(RadioBlockEntity radio, float partial, PoseStack stack, MultiBufferSource buffers, int light) {
         mark(stack, buffers, 8, 2.15, 2.42, 0.62, radio.khz(), 0.35, 0xB8BCC4, light);
         if (!radio.on()) return;
-        final String digits = "%d.%03d".formatted(radio.khz() / 1000, radio.khz() % 1000);
+        final String digits = String.format(Locale.ROOT, "%d.%03d", radio.khz() / 1000, radio.khz() % 1000);
         final float wide = Minecraft.getInstance().font.width(digits) * 0.13F;
         text(stack, buffers, digits, 16 - 11.4 + wide, 5.95, 3.17, 0.13F, 0x7FF6FF, Shapes3d.GLOW);
         text(stack, buffers, radio.mode().name(), 16 - 4.6, 5.95, 3.17, 0.06F, 0xFFC860, Shapes3d.GLOW);
@@ -139,7 +140,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         final int color = radio.rig == Rig.MIDLANTERN ? 0xFF7A30 : radio.rig == Rig.ICOAL ? 0xFFB84A : 0x9CF07A;
         mark(stack, buffers, 16 - RadioBlockEntity.SMALL_KNOB_X, 2.1, 3.32, 0.6, radio.khz(), radio.rig == Rig.MIDLANTERN ? 0.035 : 0.35, 0xD8DADF, light);
         if (!radio.on()) return;
-        final String digits = "%d.%03d".formatted(radio.khz() / 1000, radio.khz() % 1000);
+        final String digits = String.format(Locale.ROOT, "%d.%03d", radio.khz() / 1000, radio.khz() % 1000);
         text(stack, buffers, digits, 16 - 3.9, 3.35, 3.95, 0.12F, color, Shapes3d.GLOW);
         text(stack, buffers, radio.sending() ? "TX" : radio.mode().name(), 16 - 8.0, 2.2, 3.95, 0.06F, radio.sending() ? 0xFF5040 : color, Shapes3d.GLOW);
         final int bars = Math.round(Mth.lerp(partial, radio.lastNeedle, radio.needle) / 60 * 9);

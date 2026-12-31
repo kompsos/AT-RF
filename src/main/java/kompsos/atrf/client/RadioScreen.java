@@ -18,6 +18,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 /** The front of a radio, close up: tuning, signal meter, and for the transceiver a picture of all signals nearby. */
@@ -176,7 +177,7 @@ final class RadioScreen extends Screen {
             g.pose().pushPose();
             g.pose().translate(left + 16, top + 12, 0);
             g.pose().scale(3, 3, 1);
-            g.drawString(font, "%d.%03d".formatted(radio.khz() / 1000, radio.khz() % 1000), 0, 0, 0xFF7FF6FF, false);
+            g.drawString(font, String.format(Locale.ROOT, "%d.%03d", radio.khz() / 1000, radio.khz() % 1000), 0, 0, 0xFF7FF6FF, false);
             g.pose().popPose();
             g.drawString(font, "MHz", left + 136, top + 28, 0xFF4FB4BE, false);
             g.drawString(font, radio.mode().name(), left + 170, top + 12, 0xFFFFC860, false);
@@ -201,7 +202,7 @@ final class RadioScreen extends Screen {
         }
         if (texture != null) g.blit(WATERFALL, x, y + 50, BINS * 2, 54, 0, 0, BINS, ROWS, BINS, ROWS);
         for (int i = 0; i <= 4; i++) {
-            final String at = "%.3f".formatted((radio.khz() - BINS / 2 + i * BINS / 4) / 1000.0);
+            final String at = String.format(Locale.ROOT, "%.3f", (radio.khz() - BINS / 2 + i * BINS / 4) / 1000.0);
             g.drawString(font, at, Math.clamp(x + i * BINS / 2 - font.width(at) / 2, x, x + BINS * 2 - font.width(at)), y + 106, 0xFF6FA8AE, false);
         }
         if (mouseX >= x && mouseX < x + BINS * 2 && mouseY >= y && mouseY < y + 104) {
@@ -233,7 +234,7 @@ final class RadioScreen extends Screen {
         for (int khz : new int[]{540, 1000, 1500, 2000, 3000, 4000, 5000, 7000, 10000, 14000, 20000, 30000}) {
             final int x = on(khz, x0, x1);
             g.fill(x, y0 + 32, x + 1, y0 + 41, ink);
-            final String name = khz < 1000 ? "" + khz : khz % 1000 == 0 ? khz / 1000 + "M" : "%.1fM".formatted(khz / 1000.0);
+            final String name = khz < 1000 ? "" + khz : khz % 1000 == 0 ? khz / 1000 + "M" : String.format(Locale.ROOT, "%.1fM", khz / 1000.0);
             g.drawString(font, name, x - font.width(name) / 2, y0 + 20, ink, false);
         }
         g.drawString(font, "HOLLOWCRAFTERS", x0 + 10, y1 - 14, 0xFF96321F, false);

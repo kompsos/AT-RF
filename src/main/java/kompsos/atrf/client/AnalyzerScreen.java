@@ -17,6 +17,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Supplier;
 
 /** The screen of the spectrum analyzer, close up: what is on the air now, the most there was, and how it went over time. */
@@ -148,7 +149,7 @@ public final class AnalyzerScreen extends Screen {
     // ---------------------------------------------------------------- drawing
 
     static String frequency(int khz) {
-        return khz < 1000 ? khz + " kHz" : khz % 1000 == 0 ? khz / 1000 + " MHz" : "%d.%03d MHz".formatted(khz / 1000, khz % 1000);
+        return khz < 1000 ? khz + " kHz" : khz % 1000 == 0 ? khz / 1000 + " MHz" : String.format(Locale.ROOT, "%d.%03d MHz", khz / 1000, khz % 1000);
     }
 
     @Override
@@ -208,7 +209,7 @@ public final class AnalyzerScreen extends Screen {
         for (String line : gear.signals.split("\n")) {
             final String[] parts = line.split(" ");
             if (parts.length < 3) continue;
-            g.drawString(font, "%.3f".formatted(Integer.parseInt(parts[0]) / 1000.0), listX, top + 118 + row * 10, 0xFF26262A, false);
+            g.drawString(font, String.format(Locale.ROOT, "%.3f", Integer.parseInt(parts[0]) / 1000.0), listX, top + 118 + row * 10, 0xFF26262A, false);
             final String strong = parts[2] + " dB";
             g.drawString(font, strong, listX + 78 - font.width(strong), top + 118 + row++ * 10, 0xFF7A3A20, false);
         }
