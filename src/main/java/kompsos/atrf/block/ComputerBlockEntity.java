@@ -819,7 +819,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         final boolean pocket = card == null && sdr == null && hasStick(Part.Role.TV);
         tv.kind = card != null ? card.label() : sdr != null ? "Redstone Shack SmartStone USB receiver" : pocket ? Part.HOPPERAUGE_POCKETTV.label() : "";
         final Feed feed = sdr == null && card != null ? Feed.from(level, worldPosition, cables[ANTENNA]) : null;
-        final Air.Antenna antenna = pocket ? stub() : sdr != null ? sdr.aerial() : feed != null ? feed.antenna() : null;
+        final Air.Antenna antenna = pocket ? stub() : sdr != null ? sdr.ears() : feed != null ? feed.antenna() : card != null ? GearBlockEntity.bare(level, place().getCenter()) : null;
         final boolean in = card != null && cables[VIDEO] != null;
         final Frame direct = in && tv.wantsVideo() ? videoIn() : null;
         final short[] sound = tv.tick(now, antenna, in, direct, AntennaBlockEntity::loss, noise);
@@ -841,7 +841,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         if (sdr != null) {
             radio.kind = "Redstone Shack SmartStone USB receiver";
             radio.fitted = true;
-            radio.cable = sdr.wired(CableItem.Kind.ANTENNA);
+            radio.cable = true;
             radio.tick(now, sdr.tuner.receive(now, worldPosition, worldPosition, hasCard(Part.Role.SOUND)), sdr.tuner);
             return;
         }

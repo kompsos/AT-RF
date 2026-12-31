@@ -144,7 +144,7 @@ public final class TvCard {
             }
             if (before.frame() != show.frame()) pictures++;
         }
-        state = channel + " " + (int) Math.max(0, show.strength()) + " " + (video ? "video" : "channel") + " " + (antenna == null ? "no" : "yes") + " " + (plugged ? "yes" : "no") + " " + pictures;
+        state = channel + " " + (int) Math.max(0, show.strength()) + " " + (video ? "video" : "channel") + " " + (antenna == null || antenna.gain() == Air.BARE ? "no" : "yes") + " " + (plugged ? "yes" : "no") + " " + pictures;
         return sound;
     }
 }

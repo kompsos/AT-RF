@@ -2,6 +2,7 @@ package kompsos.atrf.radio;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -182,6 +183,157 @@ class RadioTest {
         assertTrue(edge > 40 && edge < 200, "the edge is " + edge);
         final int red = glass[60 * Tv.GLASS_WIDTH + 240];
         assertTrue((red >> 16) > 2 * (red >> 8 & 255), "not red: " + Integer.toHexString(red));
+    }
+
+    // ---------------------------------------------------------------- the world
+
+    /** A world whose sun stands still, without hills. */
+    private static final class Sky implements Air.Conditions {
+        double day, crash = -100, reach = 1;
+        boolean hiss = true, dayAndNight = true;
+
+        Sky(double day) {
+            this.day = day;
+        }
+
+        @Override
+        public double day(Object world) {
+            return day;
+        }
+
+        @Override
+        public boolean dayAndNight() {
+            return dayAndNight;
+        }
+
+        @Override
+        public double sea(Object world) {
+            return 63;
+        }
+
+        @Override
+        public double roof(Air.Antenna antenna, int khz) {
+            return 0;
+        }
+
+        @Override
+        public double reach() {
+            return reach;
+        }
+
+        @Override
+        public boolean hiss() {
+            return hiss;
+        }
+
+        @Override
+        public double crash(Air.Antenna at, long tick) {
+            return crash;
+        }
+    }
+
+    /** The strength in the middle of its fading, or -100 when nothing is left. */
+    private static double strength(Air.Conditions sky, int khz, double watts, double y, double distance) {
+        final Air air = new Air();
+        air.conditions = sky;
+        final Air.Antenna from = new Air.Antenna("world", 0, y, 0, 0, Double.NaN), at = new Air.Antenna("world", distance, y, 0, 0, Double.NaN);
+        double sum = 0;
+        final int times = 17 * 41;
+        for (int i = 0; i < times; i++) {
+            air.send(i * 20L, new Air.Emission(from, khz, Air.Mode.AM, 10 * Math.log10(watts) + 100, new Air.Burst(new short[Tone.TICK]), null));
+            final var heard = air.receive(i * 20L + 1, at, khz, 1, OPEN);
+            sum += heard.isEmpty() ? -100 : heard.getFirst().strength() - 100;
+        }
+        return sum / times;
+    }
+
+    @Test
+    void shortWavesFollowTheSun() {
+        final int[] far = {1000, 2000, 4000, 10_000, 20_000};
+        final double[][] table = { // khz, day, and what is left of 100 watts
+                {3600, 1, 20, 7, -13, -49, -60}, {3600, 0, 22, 16, 14, 8, -2}, {7000, 1, 23, 9, -4, -10, -20}, {7000, 0, 23, 9, 17, 11, 1}, {14_000, 1, 26, 16, 13, 7, -3},
+                {14_000, 0, 26, 10, -16, -38, -48}, {21_000, 1, 28, 10, 18, 12, 2}, {28_000, 1, 30, 9, 21, 15, 5}, {28_000, 0, 30, 9, -26, -100, -100}};
+        for (double[] row : table) for (int i = 0; i < far.length; i++) {
+            final double is = strength(new Sky(row[1]), (int) row[0], 100, 80, far[i]);
+            if (row[i + 2] <= -100) assertTrue(is < -90);
+            else assertEquals(row[i + 2], is, 2, row[0] + " kHz, day " + row[1] + ", " + far[i] + " blocks");
+        }
+        // The ring where a station on 10 meters can't be heard, although farther ones hear it.
+        assertTrue(strength(new Sky(1), 28_000, 4, 80, 2500) < Air.AUDIBLE && strength(new Sky(1), 28_000, 4, 80, 4000) > Air.AUDIBLE);
+    }
+
+    @Test
+    void nothingIsLostNearby() {
+        for (double day : new double[]{0, 0.5, 1, Double.NaN}) for (int khz : new int[]{1800, 7000, 14_000, 28_000, 27_205, 145_000, 600_000}) for (int far : new int[]{5, 100, 500, 1000}) {
+            final Sky sky = new Sky(day);
+            sky.hiss = false;
+            assertTrue(strength(sky, khz, 10, 64, far) > strength(null, khz, 10, 64, far) - 0.01, khz + " kHz over " + far);
+        }
+        final Sky off = new Sky(1);
+        off.dayAndNight = off.hiss = false;
+        assertEquals(strength(null, 7000, 10, 64, 9000), strength(off, 7000, 10, 64, 9000), 0.01);
+        // Without a sky there is only the ground.
+        assertEquals(10 + 70 - Waves.ground(7, 5000) - Waves.hiss(7), strength(new Sky(Double.NaN), 7000, 10, 64, 5000), 0.01);
+    }
+
+    /** How far a signal of this strength reaches. */
+    private static int reach(int khz, double watts, double y, double least) {
+        int far = 100;
+        while (strength(new Sky(1), khz, watts, y, far) > least) far += 20;
+        return far;
+    }
+
+    @Test
+    void heightCountsAboveShortWave() {
+        assertEquals(1340, reach(145_000, 50, 63 + 8, 6), 25);
+        assertEquals(2340, reach(145_000, 50, 63 + 28, 6), 25);
+        assertEquals(4740, reach(145_000, 50, 200, 6), 25);
+        assertEquals(1170, reach(600_000, 100, 63 + 8, 20), 25);
+        final Sky far = new Sky(1);
+        far.reach = 10;
+        assertEquals(strength(new Sky(1), 145_000, 50, 71, 1000), strength(far, 145_000, 50, 71, 10_000), 0.01);
+    }
+
+    @Test
+    void hillsAreBentOver() {
+        final double edge = Waves.edge(50, 500, 500);
+        assertEquals(12, Waves.over(edge, 7), 1);
+        assertEquals(23, Waves.over(edge, 145), 1);
+        assertEquals(30, Waves.over(edge, 700), 1);
+        assertEquals(0, Waves.over(Waves.edge(-5, 500, 500), 145));
+    }
+
+    /** Wires inside a radio hear 50 watts on 2 meters about 180 blocks away, and a small CB 70. */
+    @Test
+    void strongStationsNeedNoAntenna() {
+        final Air air = new Air();
+        air.conditions = new Sky(1);
+        for (double[] row : new double[][]{{145_000, 50, 6, 178}, {27_205, 4, 3, 70}, {600_000, 100, 20, 50}, {600_000, 100, 3, 350}}) for (int side = -1; side <= 1; side += 2) {
+            air.send(1, new Air.Emission(HERE, (int) row[0], Air.Mode.FM, 10 * Math.log10(row[1]), new Air.Burst(new short[Tone.TICK]), null));
+            final var heard = air.receive(2, new Air.Antenna("world", row[3] * (1 + side * 0.12), 80, 0, Air.BARE, Double.NaN), (int) row[0], 1, OPEN);
+            assertEquals(side < 0, heard.getFirst().strength() > row[2], row[0] + " kHz at " + row[3]);
+            air.clear();
+        }
+    }
+
+    @Test
+    void lightningIsHeard() {
+        final Sky sky = new Sky(1);
+        final Air air = new Air();
+        air.conditions = sky;
+        final double[] loud = new double[4];
+        int arrived = 0;
+        for (int i = 0; i < 40; i++) {
+            sky.crash = i % 2 == 0 ? -100 : 45;
+            air.send(i * 2, new Air.Emission(HERE, 7000, Air.Mode.AM, 0, new Air.Burst(new short[Tone.TICK], this, List.of(new byte[1])), null));
+            final Air.Reception with = air.listen(i * 2 + 1, away(300), 7000, Air.Mode.AM, OPEN, new Random(i)), without = air.listen(i * 2 + 1, away(300), 9000, Air.Mode.AM, OPEN, new Random(i));
+            if (i % 2 == 1) arrived += with.frames().size();
+            for (short s : with.sound()) loud[i % 2] += Math.abs(s);
+            for (short s : without.sound()) loud[2 + i % 2] += Math.abs(s);
+            assertTrue(without.strength() < Air.AUDIBLE);
+        }
+        assertTrue(loud[1] > 3 * loud[0] && loud[3] > 1.3 * loud[2], java.util.Arrays.toString(loud));
+        assertTrue(arrived < 3);
     }
 
     private static double green(int[] glass, int x0, int x1, int y0, int y1) {

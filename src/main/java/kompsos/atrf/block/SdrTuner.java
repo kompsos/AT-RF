@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
 
-import java.util.List;
 import java.util.Random;
 
 /** A receiver without knobs that a computer tunes: the one on a USB cable, or a stick in the USB socket. */
@@ -37,7 +36,7 @@ abstract class SdrTuner implements RadioCard.Tuner {
 
     abstract Level level();
 
-    /** Its antenna, or null. */
+    /** Its antenna, or what it hears with when there is none. */
     abstract Air.Antenna aerial();
 
     /** It was tuned. */
@@ -46,8 +45,6 @@ abstract class SdrTuner implements RadioCard.Tuner {
     /** What it hears in this tick, or null. The first position is the name of what the sound comes from, the second one where that is. */
     Air.Burst receive(long now, BlockPos name, BlockPos at, boolean aloud) {
         final Air.Antenna antenna = aerial();
-        heard = -30;
-        if (antenna == null) return null;
         final Air.Reception r = Air.WORLD.listen(now, antenna, khz, mode, AntennaBlockEntity::loss, random, quality);
         heard = r.strength();
         if (aloud && volume > 0 && heard > (mode == Air.Mode.FM ? 6 : Air.AUDIBLE)) {
@@ -108,7 +105,7 @@ abstract class SdrTuner implements RadioCard.Tuner {
     @Override
     public void pick(int near) {
         final Air.Antenna antenna = aerial();
-        final var found = antenna == null ? List.<Air.Heard>of() : Air.WORLD.receive(level().getGameTime(), antenna, near, Math.max(3, span / 32), AntennaBlockEntity::loss);
+        final var found = Air.WORLD.receive(level().getGameTime(), antenna, near, Math.max(3, span / 32), AntennaBlockEntity::loss);
         for (Air.Heard h : found) {
             if (h.what().burst() == null || h.strength() < Air.AUDIBLE) continue;
             tune(h.what().khz());

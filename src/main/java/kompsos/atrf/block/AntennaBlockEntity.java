@@ -6,27 +6,20 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.HashMap;
-import java.util.Map;
 
 /** Any antenna. What it is good at is in its {@link Aerial}. The higher it stands, the better. */
 public final class AntennaBlockEntity extends GearBlockEntity {
     public static final int TURNS = 16;
     private static final double BEAM_GAIN = 9;
     private static final String[] NAMES = {"south", "south_west", "west", "north_west", "north", "north_east", "east", "south_east"};
-    /** How much every block in the way takes away, in decibels, and the most that all of them can. */
-    private static final double PER_BLOCK = 0.35, MOST = 40;
-    private static final int KEEP = 100, MOST_WAYS = 4000;
+    private static final int KEEP = 100;
 
     /** Sixteenths of a full turn, as Minecraft counts them. */
     private int turn;
@@ -115,43 +108,15 @@ public final class AntennaBlockEntity extends GearBlockEntity {
 
     // ---------------------------------------------------------------- what is in the way
 
-    private record Way(ResourceKey<Level> world, BlockPos from, BlockPos to) {}
-
-    private record Loss(double blocks, long until) {}
-
-    private static final Map<Way, Loss> WAYS = new HashMap<>();
-
     /** Forgets everything about a world that closes. */
     public static void forget() {
-        WAYS.clear();
+        Conditions.forget();
         Air.WORLD.clear();
     }
 
     /** The ground and buildings between two antennas. Low frequencies go around and through them much better. */
     public static double loss(Air.Antenna from, Air.Antenna to, int khz) {
-        final Level level = (Level) from.world();
-        final BlockPos a = BlockPos.containing(from.x(), from.y(), from.z()), b = BlockPos.containing(to.x(), to.y(), to.z());
-        final Way way = a.compareTo(b) < 0 ? new Way(level.dimension(), a, b) : new Way(level.dimension(), b, a);
-        final long now = level.getGameTime();
-        Loss loss = WAYS.get(way);
-        if (loss == null || loss.until < now) {
-            if (WAYS.size() > MOST_WAYS) WAYS.values().removeIf(old -> old.until < now);
-            if (WAYS.size() > MOST_WAYS) WAYS.clear();
-            WAYS.put(way, loss = new Loss(blocked(level, new Vec3(from.x(), from.y(), from.z()), new Vec3(to.x(), to.y(), to.z())), now + KEEP));
-        }
-        return Math.min(MOST, loss.blocks * PER_BLOCK * (khz < 30_000 ? 0.5 : 1.5));
-    }
-
-    /** How many blocks of the straight line are solid. Where nothing is loaded, the way counts as free. */
-    private static double blocked(Level level, Vec3 a, Vec3 b) {
-        final double far = a.distanceTo(b);
-        final int steps = Mth.clamp((int) far, 1, 96);
-        int solid = 0;
-        for (int i = 1; i < steps; i++) {
-            final BlockPos at = BlockPos.containing(a.lerp(b, (double) i / steps));
-            if (level.isLoaded(at) && level.getBlockState(at).isSolidRender(level, at)) solid++;
-        }
-        return solid * far / steps;
+        return Ground.loss(from, to, khz);
     }
 
     // ---------------------------------------------------------------- saving

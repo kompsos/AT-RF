@@ -8,6 +8,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import kompsos.atrf.block.Spot;
 import kompsos.atrf.block.SharedBlockEntity;
 import kompsos.atrf.block.AnalyzerBlockEntity;
+import kompsos.atrf.block.AntennaBlockEntity;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.CabledBlockEntity;
@@ -33,6 +34,7 @@ import kompsos.atrf.client.PageScreen;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.dev.TestWorldClient;
 import kompsos.atrf.vm.Part;
+import kompsos.atrf.radio.Air;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.Screenshot;
@@ -2042,6 +2044,41 @@ public final class SelfTest {
         picture("r7-old-radio");
         step("leave", () -> GAME.screen.onClose(), null, 5);
 
+        final net.minecraft.world.level.block.state.BlockState key = Blocks.REDSTONE_BLOCK.defaultBlockState(), air = Blocks.AIR.defaultBlockState();
+        step("the second radio loses its antenna", () -> server(level -> {
+            level.destroyBlock(((GearBlockEntity) level.getBlockEntity(b)).cable(0), false);
+            level.setBlockAndUpdate(a.above(), key);
+        }), () -> !((RadioBlockEntity) gear(b)).hasAntenna() && ((RadioBlockEntity) gear(a)).sending(), 40);
+        step("and still hears the first one", () -> {}, () -> ((RadioBlockEntity) gear(b)).meter() > 10, 40);
+        step("but can't send", () -> server(level -> {
+            level.setBlockAndUpdate(a.above(), air);
+            level.setBlockAndUpdate(b.above(), key);
+        }), null, 30);
+        step("nothing came", () -> RESULTS.add("without an antenna: " + ((RadioBlockEntity) gear(b)).meter() + " dB"), () -> !((RadioBlockEntity) gear(b)).sending() && ((RadioBlockEntity) gear(a)).meter() == 0, 5);
+        step("the key goes", () -> server(level -> {
+            level.setBlockAndUpdate(b.above(), air);
+        }), null, 5);
+        // A station in the End, whose land far away nobody has seen.
+        final double[] land = {0, 0, 0, 0};
+        final java.util.function.BiFunction<ServerLevel, Integer, Double> way = (level, x) -> AntennaBlockEntity.loss(
+                new Air.Antenna(level, x, 30, 0, 0, Double.NaN), new Air.Antenna(level, x + 600, 30, 0, 0, Double.NaN), 145_000);
+        step("land that isn't loaded", () -> server(level -> land[0] = way.apply(level.getServer().getLevel(net.minecraft.world.level.Level.END), 1800)), null, 100);
+        step("is known after a while", () -> server(level -> {
+            final ServerLevel end = level.getServer().getLevel(net.minecraft.world.level.Level.END);
+            land[1] = way.apply(end, 1800);
+            land[2] = end.getChunkSource().getLoadedChunksCount();
+            final List<Air.Antenna> all = new ArrayList<>();
+            for (int i = 0; i < 20; i++) all.add(new Air.Antenna(level, i * 5000, 80, i * 700, 0, Double.NaN));
+            final long time = level.getGameTime() + 1000;
+            for (Air.Antenna from : all) Air.WORLD.send(time, new Air.Emission(from, 7000, Air.Mode.AM, 20, new Air.Burst(new short[kompsos.atrf.radio.Tone.TICK]), null));
+            for (int round = 0; round < 50; round++) {
+                final long start = System.nanoTime();
+                for (Air.Antenna at : all) Air.WORLD.listen(time + 1, at, 7000, Air.Mode.AM, AntennaBlockEntity::loss, new java.util.Random(1));
+                land[3] = (System.nanoTime() - start) / 1e6;
+                if (round == 0) RESULTS.add("the first tick of 20 far stations and 20 receivers takes " + land[3] + " ms");
+            }
+            RESULTS.add("later ones " + land[3] + " ms, land before " + land[0] + " and after " + land[1] + " dB");
+        }), () -> land[3] > 0 && land[0] == 0 && land[1] > 5, 60);
     }
 
     /** What the speaker of the second radio played since the last look. */

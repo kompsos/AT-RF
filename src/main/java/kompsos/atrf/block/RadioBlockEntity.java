@@ -15,7 +15,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.List;
 import java.util.Random;
 
 /**
@@ -161,8 +160,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
                 feed.sent(now);
                 play(burst.sound(), burst.fine(), 0.25);
             } else {
-                final Air.Reception reception = antenna == null ? new Air.Reception(-30, noise(), null, List.of())
-                        : Air.WORLD.listen(now, antenna, khz, mode, AntennaBlockEntity::loss, random, rig.quality());
+                final Air.Reception reception = Air.WORLD.listen(now, antenna == null ? ears() : antenna, khz, mode, AntennaBlockEntity::loss, random, rig.quality());
                 heard = reception.strength();
                 // A repeater would never stop if the noise went on to the next radio.
                 if (heard > 0) out.send(now, new Air.Burst(reception.sound(), reception.sender(), reception.frames(), reception.fine(), rig.quality()));
@@ -179,12 +177,6 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             shown = strength;
             changed();
         }
-    }
-
-    private short[] noise() {
-        final short[] samples = new short[Tone.TICK];
-        for (int i = 0; i < samples.length; i++) samples[i] = (short) (random.nextGaussian() * 3500);
-        return samples;
     }
 
     private void play(short[] sound, short[] fine, double loud) {
@@ -232,8 +224,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     /** Goes to the next station above this one, and from the last back to the first. */
     private void scan() {
-        final Air.Antenna antenna = aerial();
-        if (antenna == null) return;
+        final Air.Antenna antenna = ears();
         Air.Emission next = null, first = null;
         for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, (rig.low + rig.high) / 2, (rig.high - rig.low) / 2.0, AntennaBlockEntity::loss)) {
             if (h.what().burst() == null || h.strength() < Air.AUDIBLE) continue;

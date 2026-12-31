@@ -13,6 +13,8 @@ import kompsos.atrf.block.PhotoItem;
 import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import kompsos.atrf.block.CableItem;
+import kompsos.atrf.block.Conditions;
+import kompsos.atrf.radio.Air;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.ChunkKeeper;
@@ -253,6 +255,9 @@ public final class AtRf {
         bus.addListener((RegisterTicketControllersEvent event) -> event.register(ChunkKeeper.TICKETS));
         NeoForge.EVENT_BUS.addListener(ChunkKeeper::onTick);
         NeoForge.EVENT_BUS.addListener(ChunkKeeper::onServerStopped);
+        Air.WORLD.conditions = new Conditions();
+        NeoForge.EVENT_BUS.addListener(Conditions::onTick);
+        NeoForge.EVENT_BUS.addListener(Conditions::onJoin);
         NeoForge.EVENT_BUS.addListener(Computers::onServerStopping);
         NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> {
             AntennaBlockEntity.forget();

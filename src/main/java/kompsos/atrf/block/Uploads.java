@@ -38,6 +38,11 @@ public final class Uploads {
     private static final ModConfigSpec.IntValue TOTAL = SPEC.comment("Megabytes for all discs of the world together.").defineInRange("discs.totalMb", (int) (Media.MOST >> 20), 16, 1 << 20);
     /** For {@link ChunkKeeper}. All settings are in one file. */
     static final ModConfigSpec.BooleanValue KEEP_LOADED = SPEC.comment("Whether running computers, and radios and transmitters that are on, keep their chunk loaded while nobody is near.").define("chunks.keepLoaded", true);
+    /** For {@link Conditions}. */
+    static final ModConfigSpec.DoubleValue REACH = SPEC.comment("How far radio and television reach. 2 is twice as far.").defineInRange("radio.reach", 1.0, 0.25, 20);
+    static final ModConfigSpec.BooleanValue DAY_AND_NIGHT = SPEC.comment("Whether short waves come back from the sky, low ones at night and high ones by day.").define("radio.dayAndNight", true);
+    static final ModConfigSpec.BooleanValue ESTIMATE_LAND = SPEC.comment("Whether hills count where nothing is loaded.").define("radio.estimateLand", true);
+    static final ModConfigSpec.BooleanValue WEATHER = SPEC.comment("Whether there is noise and lightning on short waves.").define("radio.weather", true);
     public static final ModConfigSpec CONFIG = SPEC.build();
 
     /** Ticks without a byte after which a file is given up. */

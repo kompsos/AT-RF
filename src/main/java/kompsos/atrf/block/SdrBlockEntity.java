@@ -23,7 +23,7 @@ public final class SdrBlockEntity extends GearBlockEntity {
 
         @Override
         Air.Antenna aerial() {
-            return SdrBlockEntity.this.aerial();
+            return ears();
         }
 
         @Override

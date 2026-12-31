@@ -90,7 +90,7 @@ final class RadioScenes {
 
         stage.show(here);
         raise(stage, mast, 2);
-        stage.say("A radio hears nothing without an antenna, and an antenna works better the higher it stands", util.vector().centerOf(mast));
+        stage.say("Without an antenna a radio only hears strong stations nearby, and can't send. The higher an antenna stands, the better it works", util.vector().centerOf(mast));
         stage.lay(AtRf.ANTENNA_CABLE.toStack(), back(here), util.vector().centerOf(mast), here, 0, mast);
         stage.say("Join them with an Antenna Cable", back(here));
         stage.click(button(here), 20);
@@ -282,7 +282,7 @@ final class RadioScenes {
         scene.idle(14);
         stage.click(Stage.point(set, 9, 11, 2), 24);
         stage.data(set, channel(true, 2, false));
-        stage.say("A television needs an antenna too. Click its screen to switch it on", Stage.point(set, 9, 8, 2));
+        stage.say("A television needs an antenna too, unless the station is very near. Click its screen to switch it on", Stage.point(set, 9, 8, 2));
         for (int i = 3; i <= 5; i++) {
             final int to = i;
             stage.click(Stage.point(set, 2, 9, 2), 10);

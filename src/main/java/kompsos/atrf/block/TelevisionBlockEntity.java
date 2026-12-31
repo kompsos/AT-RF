@@ -68,12 +68,11 @@ public final class TelevisionBlockEntity extends GearBlockEntity {
     @Override
     void serverTick(long now) {
         if (!on) return;
-        final Air.Antenna antenna = channel == 0 ? null : aerial();
+        final Air.Antenna antenna = channel == 0 ? null : ears();
         if (channel == 0) {
             final Frame in = videoIn();
             show = new Air.Show(in, in == null ? -30 : 60, 60);
-        } else if (antenna == null) show = new Air.Show(null, -30, 60);
-        else {
+        } else {
             show = Air.WORLD.watch(now, antenna, Tv.khz(channel), AntennaBlockEntity::loss);
             final Air.Reception sound = volume == 0 ? null : Air.WORLD.listen(now, antenna, Tv.khz(channel) + Tv.SOUND, Air.Mode.FM, AntennaBlockEntity::loss, random);
             if (sound != null && sound.strength() > Air.AUDIBLE) {

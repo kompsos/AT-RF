@@ -80,6 +80,30 @@ public final class Air {
         double loss(Antenna from, Antenna to, int khz);
     }
 
+    /** What the world does to signals. The game knows. */
+    public interface Conditions {
+        /** 1 by day, 0 at night, or NaN where there is no sky that sends anything back. */
+        double day(Object world);
+
+        /** Whether day and night count at all. Without them, short waves only go along the ground, and don't fade there. */
+        boolean dayAndNight();
+
+        /** How high the sea is. */
+        double sea(Object world);
+
+        /** What the ground above an antenna takes. */
+        double roof(Antenna antenna, int khz);
+
+        /** All distances are as many times shorter as they are. */
+        double reach();
+
+        /** Whether there is noise on short waves. */
+        boolean hiss();
+
+        /** How loud lightning is at an antenna in this tick, on 3.5 MHz, compared to the noise. Far below 0 when there is none. */
+        double crash(Antenna at, long tick);
+    }
+
     /**
      * What one transmitter sends in one tick.
      *
@@ -137,7 +161,13 @@ public final class Air {
     /** From here on there is something worth hearing. */
     public static final double AUDIBLE = 3;
 
+    /** What the wires inside a receiver hear when there is no antenna, compared to a whip. Only what is strong and near. */
+    public static final double BARE = -36;
+
     public static final Air WORLD = new Air();
+
+    /** Null for a world without weather, sky and horizon. */
+    public volatile Conditions conditions;
 
     private final List<List<Emission>> ticks = List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
     private final long[] when = {-1, -1, -1};
@@ -186,11 +216,35 @@ public final class Air {
         final List<Heard> found = new ArrayList<>();
         for (Emission e : of(tick - 1)) {
             if (!e.from.world().equals(at.world()) || Math.abs(e.khz - khz) > width || e.from.equals(at)) continue;
-            final double strength = e.power + START + e.from.toward(at, e.khz) + at.toward(e.from, e.khz) - 20 * Math.log10(Math.max(1, e.from.distance(at))) - land.loss(e.from, at, e.khz);
+            final double strength = e.power + START + e.from.toward(at, e.khz) + at.toward(e.from, e.khz) - way(tick, e.from, at, e.khz, land);
             if (strength > -20) found.add(new Heard(e, strength));
         }
         found.sort((a, b) -> Double.compare(b.strength, a.strength));
         return found;
+    }
+
+    /** What is lost between two antennas, and in the noise at the second one. */
+    private double way(long tick, Antenna from, Antenna at, int khz, Land land) {
+        final Conditions world = conditions;
+        final double ground = land.loss(from, at, khz), mhz = khz / 1000.0;
+        if (world == null) return Waves.spread(from.distance(at)) + ground;
+        final double d = from.distance(at) / world.reach();
+        if (khz >= Waves.SHORT) {
+            final double sea = world.sea(at.world());
+            return Waves.line(d, Waves.horizon(from.y - sea, at.y - sea)) + ground;
+        }
+        final double hiss = world.hiss() ? Waves.hiss(mhz) : 0;
+        if (!world.dayAndNight()) return Waves.spread(d) + ground + hiss;
+        final double along = Waves.ground(mhz, d) + ground, day = world.day(at.world());
+        if (Double.isNaN(day)) return along + hiss;
+        return hiss + Waves.both(along, Waves.sky(mhz, d, day) + Waves.fading(tick, from, at) + world.roof(from, khz) + world.roof(at, khz));
+    }
+
+    /** How loud lightning is on a frequency, in decibels compared to the noise. */
+    public double crash(long tick, Antenna at, int khz, Mode mode) {
+        final Conditions world = conditions;
+        if (world == null || mode == Mode.TV) return -100;
+        return world.crash(at, tick) - 20 * Math.log10(Math.max(1, khz / 3500.0)) - (mode == Mode.FM ? 25 : 0) + Math.min(0, at.gain);
     }
 
     private static double off(int a, int b, double width) {
@@ -216,7 +270,9 @@ public final class Air {
         // Two that are as strong ruin each other. The noise is what is left when both are taken away.
         final double clash = mode == Mode.FM ? Math.max(0, 8 - (strength - second)) * 3 : 0;
         final double clear = mode == Mode.FM ? (strength > 10 ? Math.min(strength + 15, 50) : 25 - (10 - strength) * 4) - clash : strength;
-        final double noise = Math.pow(10, -clear / 20), level = 1 / Math.max(1, 0.35 + noise * 0.8);
+        final double still = Math.pow(10, -clear / 20), level = 1 / Math.max(1, 0.35 + still * 0.8), crash = crash(tick, at, khz, mode);
+        // Lightning is louder than everything else, but the receiver only gets so loud.
+        final double noise = Math.max(still, Math.min(Math.hypot(still, Math.pow(10, (crash - strength) / 20)), 2 / level));
         final double[] mixed = new double[Tone.TICK];
         double[] fineMixed = null;
         if (quality == Quality.CLEAR) for (Heard h : all) if (h.what.burst.fine() != null) fineMixed = new double[Tone.TICK * 2];
@@ -237,7 +293,7 @@ public final class Air {
         }
         if (all.isEmpty() || all.getFirst().what.burst.frames().isEmpty() && all.getFirst().what.burst.sender() == null) return new Reception(strength, sound, null, List.of(), fine);
         final Burst burst = all.getFirst().what.burst;
-        final double certain = Math.min(strength, strength - second); // Data can't be told apart from another station either.
+        final double certain = Math.min(strength, strength - Math.max(second, crash)); // Data can't be told apart from another station either.
         final List<byte[]> frames = new ArrayList<>();
         for (byte[] frame : burst.frames()) if (random.nextDouble() < 1 / (1 + Math.exp((9 - certain) * 1.2))) frames.add(frame);
         return new Reception(strength, sound, certain > 9 ? burst.sender() : null, frames, fine);

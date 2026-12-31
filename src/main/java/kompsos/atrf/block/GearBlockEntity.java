@@ -86,6 +86,17 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
         return feed == null ? null : feed.antenna();
     }
 
+    /** What it hears with: the antenna on the cable, or else its own wires. */
+    final Air.Antenna ears() {
+        final Air.Antenna antenna = aerial();
+        return antenna == null ? bare(level, worldPosition.getCenter()) : antenna;
+    }
+
+    /** The wires inside a receiver, which only hear what is strong and near. */
+    static Air.Antenna bare(Level level, Vec3 at) {
+        return new Air.Antenna(level, at.x, at.y, at.z, Air.BARE, Double.NaN);
+    }
+
     /** The antenna on the cable and everything in between, or null. */
     final Feed feed() {
         return Feed.from(level, worldPosition, socketed(CableItem.Kind.ANTENNA));
@@ -96,15 +107,17 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
     }
 
     final byte[] scope(int khz, int span, int steps, java.util.Random random) {
-        return scope(level, aerial(), khz, span, steps, random);
+        return scope(level, ears(), khz, span, steps, random);
     }
 
-    /** Decibels in equal steps around a frequency. The span is in kHz. Without an antenna there is only noise. */
+    /** Decibels in equal steps around a frequency. The span is in kHz. */
     static byte[] scope(Level level, Air.Antenna antenna, int khz, int span, int steps, java.util.Random random) {
         final double step = (double) span / steps;
         final double[] power = new double[steps];
         for (int i = 0; i < steps; i++) power[i] = Math.pow(10, random.nextGaussian() * 0.15);
-        if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span / 2 + 4500, AntennaBlockEntity::loss)) {
+        final double crash = Math.pow(10, Air.WORLD.crash(level.getGameTime(), antenna, khz, Air.Mode.AM) / 10);
+        for (int i = 0; i < steps; i++) power[i] += crash * (0.5 + random.nextDouble());
+        for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span / 2 + 4500, AntennaBlockEntity::loss)) {
             if (h.what().burst() == null) { // Television: the carrier, everything else above it, and the color.
                 final double carrier = (h.what().khz() - khz) / step + steps / 2;
                 for (int i = 0; i < steps; i++) {
@@ -128,12 +141,12 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
 
     /** Everything that can be heard near a frequency, one per line, strongest first. */
     final String stations(int khz, int span) {
-        return stations(level, aerial(), khz, span);
+        return stations(level, ears(), khz, span);
     }
 
     static String stations(Level level, Air.Antenna antenna, int khz, int span) {
         final StringBuilder lines = new StringBuilder();
-        if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span, AntennaBlockEntity::loss)) {
+        for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span, AntennaBlockEntity::loss)) {
             if (h.strength() < Air.AUDIBLE || lines.length() > 1500) continue;
             lines.append(h.what().khz()).append(' ').append(h.what().mode().name().toLowerCase(java.util.Locale.ROOT)).append(' ').append((int) h.strength()).append('\n');
         }
