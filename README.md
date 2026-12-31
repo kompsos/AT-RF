@@ -36,7 +36,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   pointer in it, and a battery that lasts 40 minutes. A redstone signal at the laptop charges it. It keeps
   running when it is shut. Turn it over with a screwdriver to swap its memory, disk and battery.
 - **Blockway 2000 P5-75**: a pre-built tower with an Inblock Pentablock at 75 MHz.
-- **Animated explanations**: point at an item in an inventory and hold W to watch how it is used, in 16 short scenes. They
+- **Animated explanations**: point at an item in an inventory and hold W to watch how it is used, in 24 short scenes. They
   are shown by Ponder, the library from Create, which is inside the mod file.
 - **Laptops in your hands**: right-click in the air with a laptop to open it where you stand, and right-click a surface to
   put it down. Click its power button, type, and press Shift+Esc or click the top edge of the screen to close it. Shift-click
@@ -71,7 +71,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   leaves the game: the network only reaches computers in the same world.
 - **Phone**: a 3Cobble Dialstone or Courier modem and a **Phone Cable** (16 blocks) to a **Phone Jack** call the number of any other jack.
 - **Sound**: the Creeptive Noteblaster plays songs. `play` lists them. The card decides how good recordings sound: the Noteblaster 16 plays 22,050
-  samples in a second, the Noteblaster 32 plays 44,100 as a CD does, and the Adlith Music Card only plays songs. Computers with a
+  samples in a second, the Noteblaster 32 plays 44,100 as a CD does, and the Creeptive Music Card only plays songs. Computers with a
   system from before 0.18.0 play recordings at the old rate, with less noise.
 - **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM and FM. The Kenwoodland S-38 is an old tube
   receiver. Both need an antenna and an **Antenna Cable** (48 blocks). Click the knobs to use them, or sneak and click for the close-up, which

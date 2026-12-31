@@ -7,10 +7,12 @@
 - **Pre-built machines**: beige PCs, towers, laptops with batteries, and servers with drive bays you can slide disks out of.
 - **Build your own**: an empty case, motherboards with different sockets, processors, memory, disks, graphics cards, sound cards and power supplies. The parts decide the speed, the memory and the disk space.
 - **Work with your hands**: loosen the screws with a screwdriver, lift the lid and swap parts. A computer that is picked up keeps its parts and files.
-- **Microbloc Minestone**, the operating system, is a real Linux with a command line and a desktop. It opens pictures, sounds, texts and zip files, and you can write programs of your own in C, Lua or MicroPython.
+- **Laptops in your hands**: click in the air to open a laptop where you stand, type on it, and press Left Alt to walk around with it open.
+- **Microbloc Minestone**, the operating system, is a real Linux with a command line and a desktop. It opens pictures, sounds, texts and zip files, and you can write programs of your own in C, Lua or MicroPython. The install disc also upgrades an older computer and keeps its files.
 - **3D graphics cards** draw simple 3D worlds. The small block game *Caves* is included.
 - **Networks** by cable, phone line with a modem, or radio. They only reach computers in the same world, never the internet.
 - **Redstone**: a serial port reads and powers any block, with drivers for 24 kinds of things such as lamps, doors, rails, bells, chests and sensors. Rules such as `when chest above 80 lamp on` run by themselves.
+- **Sound cards** decide how good recordings sound.
 - **Printer**: put paper in and print texts and pictures. Pages can be read, given away or hung in an item frame.
 
 ![The inside of two computers](PICTURES/inside.png)
@@ -22,7 +24,8 @@
 - **See the signals**: the screen of a radio or a computer shows everything on the air around you, and a **spectrum analyzer** shows how strong each signal is from 100 kHz to 1800 MHz.
 - **Text** with a teletype, **photos** with a camera and a photo fax, **Morse code** with a paddle, and **sound** with a microphone that hears the game around it.
 - Amplifiers, antenna tuners and switches to go in between.
-- A **USB receiver** and radio cards join computers to the radio.
+- **Some radios sound better**: an old tube receiver is muffled and noisy, and the best transceiver is clear.
+- A **USB receiver** and radio cards join computers to the radio. A small **USB stick** turns a laptop in your hands into a radio, and another one into a television.
 
 ![Signals on a radio](PICTURES/radio-close-up.png)
 
@@ -51,6 +54,8 @@ The microphone in the game never uses your real microphone.
 4. Click the monitor to use it, or sneak and click for the full screen. **Shift+Esc** steps away.
 5. Type `minestone-help` for a list of commands.
 
+**To see how something works, point at it in your inventory and hold W.** 24 short animations show how to set up computers, cables, radios, antennas, television and more.
+
 Everything also has a recipe for survival.
 
 ![Everything in the mod](PICTURES/models.png)
@@ -64,4 +69,4 @@ Everything also has a recipe for survival.
 
 ## Credits
 
-Made by Kompsos. The computers run on [Sedna](https://github.com/fnuecke/sedna) and Ceres by Florian Nücke (MIT). Minestone is built from Linux, BusyBox and other free software (GPL-2.0 and others). The letters on the monitor are [Spleen](https://github.com/fcambus/spleen) by Frederic Cambus (BSD 2-Clause). The full list, with licenses, is in `THIRD-PARTY.md` in the source code and in the mod file.
+Made by Kompsos. The computers run on [Sedna](https://github.com/fnuecke/sedna) and Ceres by Florian Nücke (MIT). Minestone is built from Linux, BusyBox and other free software (GPL-2.0 and others). The animations are shown by [Ponder](https://github.com/Creators-of-Create/Ponder) by the Create Team and [Flywheel](https://github.com/Engine-Room/Flywheel) by Jozufozu (MIT), which are inside the mod file. The letters on the monitor are [Spleen](https://github.com/fcambus/spleen) by Frederic Cambus (BSD 2-Clause). The full list, with licenses, is in `THIRD-PARTY.md` in the source code and in the mod file.

@@ -8,5 +8,5 @@
 | Main category | Technology |
 | License | All Rights Reserved, as in `gradle.properties` |
 | Avatar | `docs/avatar.png` (400 x 400) |
-| File | `atrf-0.13.1.jar`, release type Beta, Minecraft 1.21.1, NeoForge, Java 21, client and server |
-| Changelog | First public version. |
+| File | `atrf-0.18.0.jar`, release type Beta, Minecraft 1.21.1, NeoForge, Java 21, client and server |
+| Changelog | The release notes of the same version on GitHub |
