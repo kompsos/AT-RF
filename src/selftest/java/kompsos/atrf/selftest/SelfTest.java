@@ -123,6 +123,23 @@ public final class SelfTest {
         step("world is ready", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null
                 && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT), 2400);
         step("every recipe works", () -> server(SelfTest::checkRecipes), () -> "ok".equals(recipes), 60);
+        if ("keep".equals(System.getenv("ATRF_ONLY"))) { // A world of an older version keeps everything that was placed in it.
+            step("write down what is there", () -> server(level -> writeDown(level, "exhibition.txt")), null, 40);
+            view(0.5, -60, -2.2, 0, 12);
+            emptyHand();
+            step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+            prompt("prompt", () -> {}, "minestone:~#", 1600);
+            command("clear; cat /root/kept.txt");
+            step("the file is still there", () -> {}, () -> text().contains("kept from before"), 20);
+            picture("k0-bench");
+            view(30, -60, 26, 0, 20);
+            picture("k1");
+            view(42, -60, 26, 0, 20);
+            picture("k2");
+            view(54, -60, 26, 0, 20);
+            picture("k3");
+            return;
+        }
         if ("quick".equals(System.getenv("ATRF_ONLY"))) { // Whether it starts at all: the creative tab, and a computer up to its prompt.
             shelves();
             view(0.5, -60, -2.2, 0, 12);
@@ -2407,5 +2424,41 @@ public final class SelfTest {
 
     private static String text() {
         return computer().screen.text();
+    }
+
+    /** Every block of the mod in a row, every item in chests, and what the blocks of the bench drop. */
+    private static void exhibition(ServerLevel level) {
+        final List<ItemStack> items = new ArrayList<>();
+        int x = 0;
+        for (var id : net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet().stream().filter(id -> id.getNamespace().equals(AtRf.ID)).sorted().toList()) {
+            level.setBlock(new BlockPos(24 + x % 18 * 2, -60, 30 + x / 18 * 3), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(id).defaultBlockState(), 2);
+            x++;
+        }
+        for (var id : net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream().filter(id -> id.getNamespace().equals(AtRf.ID)).sorted().toList()) items.add(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id)));
+        for (BlockPos pos : BlockPos.betweenClosed(-14, -61, -16, 16, -52, 14)) {
+            final var block = level.getBlockEntity(pos);
+            if (block != null && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).getNamespace().equals(AtRf.ID))
+                items.addAll(net.minecraft.world.level.block.Block.getDrops(level.getBlockState(pos), level, pos.immutable(), block));
+        }
+        for (int i = 0; i < items.size(); i++) {
+            final BlockPos chest = new BlockPos(24 + i / 27 * 2, -60, 45);
+            if (i % 27 == 0) level.setBlockAndUpdate(chest, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState());
+            ((net.minecraft.world.level.block.entity.BarrelBlockEntity) level.getBlockEntity(chest)).setItem(i % 27, items.get(i));
+        }
+    }
+
+    private static void writeDown(ServerLevel level, String file) {
+        final List<String> lines = new ArrayList<>();
+        for (BlockPos[] box : new BlockPos[][]{{new BlockPos(-14, -61, -16), new BlockPos(16, -52, 14)}, {new BlockPos(20, -61, 28), new BlockPos(64, -57, 46)}}) for (BlockPos pos : BlockPos.betweenClosed(box[0], box[1])) {
+            final var state = level.getBlockState(pos);
+            final var block = level.getBlockEntity(pos);
+            if (block == null && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(AtRf.ID)) continue;
+            lines.add(pos.toShortString() + "\t" + state + "\t" + (block == null ? "" : net.minecraft.nbt.NbtUtils.structureToSnbt(block.saveWithFullMetadata(level.registryAccess())).replaceAll("\\s*\n\\s*", " ")));
+        }
+        try {
+            Files.write(java.nio.file.Path.of(file), lines);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 }
