@@ -33,6 +33,11 @@ public final class Placing {
 
         /** The new piece has its block entity, and takes over what the item had in it. */
         void fill(BlockPos pos, Level level, Player player, ItemStack stack, BlockState state);
+
+        /** The room that it needs there, before it is moved. */
+        default VoxelShape room(BlockState state, Level level, BlockPos pos) {
+            return ((Spot.Shareable) state.getBlock()).room(state, level, pos);
+        }
     }
 
     /** What would happen with an item, for the item itself and for the outline that the player sees. */
@@ -92,7 +97,7 @@ public final class Placing {
         if (!gear.moves(state) && !isGear(level, space)) return null; // There is only one way.
 
         final BlockPos at = Spot.inside(space, Spot.MOST); // Nothing is there yet.
-        final VoxelShape shape = gear.room(state, level, at);
+        final VoxelShape shape = item.room(state, level, at);
         final Vec3 point = usual.getClickLocation().subtract(Vec3.atLowerCornerOf(space)).scale(16);
         final Placement[] turns = gear.moves(state) && gear.turns(state) && gear.wall(state) == null
                 ? new Placement[]{new Placement(0, 0, 0, turn(player)), Placement.NONE} : new Placement[]{Placement.NONE};

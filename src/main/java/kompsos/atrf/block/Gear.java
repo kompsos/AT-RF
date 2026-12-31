@@ -47,7 +47,11 @@ public enum Gear {
     PICKAXE_8591(new AABB(1, 0, 2, 15, 9, 14), List.of(new Socket(CableItem.Kind.ANTENNA, 4, 3)), AnalyzerBlockEntity::new),
     EPSTONE_LX300(new AABB(1, 0, 3, 15, 7, 13), List.of(new Socket(CableItem.Kind.SERIAL, 5, 2)), PrinterBlockEntity::new),
     STONY_FM98(new AABB(1, 0, 3, 15, 6, 14), List.of(new Socket(CableItem.Kind.ANTENNA, 3.5, 3.4), new Socket(CableItem.Kind.AUDIO, 12, 2)), BroadcasterBlockEntity::new),
-    STONY_BOOMBOX(new AABB(1, 0, 5, 15, 10, 10.5), List.of(), BoomboxBlockEntity::new);
+    STONY_BOOMBOX(new AABB(1, 0, 5, 15, 10, 10.5), List.of(), BoomboxBlockEntity::new),
+    STONY_VEGAROCK(new AABB(0.2, 0, 1.5, 15.8, 14.6, 14.5), List.of(new Socket(CableItem.Kind.ANTENNA, 4, 3), new Socket(CableItem.Kind.VIDEO, 8, 3), new Socket(CableItem.Kind.VIDEO, 11, 3)), TelevisionBlockEntity::new),
+    DAEWOOD_COMBO(new AABB(1, 0, 2, 15, 14, 14), List.of(new Socket(CableItem.Kind.ANTENNA, 4, 3), new Socket(CableItem.Kind.VIDEO, 8, 3), new Socket(CableItem.Kind.VIDEO, 11, 3)), TelevisionBlockEntity::new),
+    MEMOROCK_PORTAVISION(new AABB(3.5, 0, 5, 12.5, 7.5, 11), List.of(new Socket(CableItem.Kind.ANTENNA, 6, 2)), TelevisionBlockEntity::new),
+    MULESTANG_DELUXE(new AABB(2, 0, 5, 14, 7.6, 11.5), List.of(new Socket(CableItem.Kind.ANTENNA, 5, 2)), TelevisionBlockEntity::new);
 
     /** A socket in the back. */
     public record Socket(CableItem.Kind kind, double x, double y) {}

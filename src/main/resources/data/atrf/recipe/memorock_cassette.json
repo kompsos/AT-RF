@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "VNV",
+    "S4S",
+    "VCV"
+  ],
+  "key": {
+    "4": {
+      "item": "minecraft:paper"
+    },
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "N": {
+      "tag": "c:nuggets/iron"
+    },
+    "S": {
+      "tag": "c:strings"
+    },
+    "V": {
+      "item": "minecraft:basalt"
+    }
+  },
+  "result": {
+    "id": "atrf:memorock_cassette",
+    "count": 1
+  }
+}

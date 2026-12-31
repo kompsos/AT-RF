@@ -53,10 +53,10 @@ final class TvPictures {
         final Air.Show show = tv.seen;
         if (now - set.drawn >= PACE) {
             set.drawn = now;
-            // Without anything plugged in, the video channel is only blue.
-            if (tv.channel() == 0 && show.frame() == null) for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) set.picture.set(x, y, 0x1420A0);
+            // Without anything plugged in, the video channel is only blue. Better sets hide the noise of an empty one that way too.
+            if ((tv.channel() == 0 || tv.set.blue()) && (show.frame() == null || show.strength() < Air.AUDIBLE)) for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) set.picture.set(x, y, 0x1420A0);
             else Tv.show(show.frame(), show.strength(), show.clash(), RANDOM, set.picture);
-            Tv.glass(set.picture, now % 5200 / 5200.0, RANDOM, set.glass);
+            Tv.glass(tv.set.tube, set.picture, now % 5200 / 5200.0, RANDOM, set.glass);
             for (int i = 0; i < set.glass.length; i++) {
                 final int c = set.glass[i];
                 set.image.setPixelRGBA(i % Tv.GLASS_WIDTH, i / Tv.GLASS_WIDTH, 0xFF000000 | (c & 255) << 16 | c & 0xFF00 | c >> 16 & 255);

@@ -13,7 +13,7 @@ import java.util.Locale;
  */
 public enum Brand {
     // Computers
-    DELLSLATE("Dellslate", "Computers that just work", 0x2F5C9E, 0xFFFFFF, "dellslate", "viewsculk"),
+    DELLSLATE("Dellslate", "Computers that just work", 0x2F5C9E, 0xFFFFFF, "dellslate", "viewsculk", "wysestone", "necrite"),
     BLOCKWAY("Blockway 2000", "The friendly computer company", 0xF2F0EA, 0x1E1E22, "blockway"),
     TOSHIBAMBOO("Toshibamboo", "Computers that travel", 0xC42B28, 0xFFFFFF, "toshibamboo"),
     COMPICK("Compick", "Dig deeper", 0x1D8A80, 0xFFFFFF, "compick"),
@@ -40,7 +40,7 @@ public enum Brand {
     CACTUSCRAFT("Cactuscraft", "Antennas with a point", 0x3C7A3A, 0xFFFFFF, "cactuscraft", "skyhopper"),
     REDSTONE_SHACK("Redstone Shack", "You have questions, we have wires", 0xB3261E, 0xFFFFFF, "redstone_shack", "quartztronics", "netherelec"),
     // Pictures and paper
-    STONY("Stony", "It rocks in color", 0x2B3A57, 0xFFFFFF, "stony", "polarock", "photo", "harrisite", "hopperauge", "shurestone"),
+    STONY("Stony", "It rocks in color", 0x2B3A57, 0xFFFFFF, "stony", "polarock", "photo", "harrisite", "hopperauge", "shurestone", "daewood", "memorock", "mulestang"),
     XEROCKS("Xerocks", "Every rock looks the same", 0xC23B2E, 0xFFFFFF, "xerocks", "tellystone", "epstone", "page"),
     NONE("Cables and tools", "", 0x6B6E76, 0xFFFFFF, "serial", "display", "peripheral", "antenna", "audio", "usb", "video", "screwdriver");
 

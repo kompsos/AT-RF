@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/memorock_portavision"
+    },
+    "facing=east": {
+      "model": "atrf:block/memorock_portavision",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/memorock_portavision",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/memorock_portavision",
+      "y": 270
+    }
+  }
+}

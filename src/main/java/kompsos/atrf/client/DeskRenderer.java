@@ -9,6 +9,7 @@ import kompsos.atrf.block.Chassis;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.Monitor;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.Slot;
@@ -47,11 +48,10 @@ import java.util.stream.Collectors;
 /** Everything on a computer that moves or glows: picture, power button, lights and cables. */
 public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> {
     static final ResourceLocation WHITE = AtRf.id("textures/white.png");
-    // The glass in model units, for a computer facing north. Seen from the front, x runs right to left.
-    private static final float LEFT = 13, RIGHT = 3, TOP = 10, BOTTOM = 3, GLASS = 5.97F;
     static final Map<Chassis, ModelResourceLocation> LIDS = Arrays.stream(Chassis.values()).collect(Collectors.toMap(
             Function.identity(), kind -> ModelResourceLocation.standalone(AtRf.id("block/" + kind.getSerializedName() + "_lid"))));
-    static final ModelResourceLocation MONITOR = ModelResourceLocation.standalone(AtRf.id("block/viewsculk_14"));
+    static final Map<Monitor, ModelResourceLocation> MONITORS = Arrays.stream(Monitor.values()).collect(Collectors.toMap(
+            Function.identity(), kind -> ModelResourceLocation.standalone(AtRf.id("block/" + kind.id()))));
     private static final int STEEL = 0xD9DCE0;
 
     static final Function<ResourceLocation, RenderType> PICTURE = Util.memoize(id -> RenderType.create("atrf_picture",
@@ -89,9 +89,10 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
             stack.translate(8, Piece.CASE.in(state) ? Piece.RAISED : 0, Piece.pivot(state, desk.turn()));
             stack.mulPose(Axis.YP.rotationDegrees(-22.5F * desk.turn()));
             stack.translate(-8, 0, -Piece.MIDDLE);
-            model(MONITOR, stack, buffers, light);
+            final Monitor kind = desk.monitor();
+            model(MONITORS.get(kind), stack, buffers, light);
             final VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(WHITE));
-            Shapes3d.box(stack.last(), solid, 3, 1.6F, 5.2F, 3.8F, 2.1F, 5.5F, desk.lit ? 0x9DFF5A : 0x24401A, desk.lit ? Shapes3d.GLOW : frontLight);
+            Shapes3d.box(stack.last(), solid, kind.lampX, kind.lampY, kind.lampZ, kind.lampX + 0.8F, kind.lampY + 0.5F, kind.lampZ + 0.3F, desk.lit ? 0x9DFF5A : 0x24401A, desk.lit ? Shapes3d.GLOW : frontLight);
             picture(desk, partial, stack.last(), buffers);
             stack.popPose();
         }
@@ -352,40 +353,43 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
     /** The picture opens from a bright line when the tube warms up and collapses into one when it goes off. */
     private static void picture(DeskBlockEntity desk, float partial, PoseStack.Pose pose, MultiBufferSource buffers) {
         final float t = desk.tubeTicks + partial;
-        final float middle = (TOP + BOTTOM) / 2, half = (TOP - BOTTOM) / 2;
+        final Monitor kind = desk.monitor();
+        // In model units, for a computer facing north. Seen from the front, x runs right to left.
+        final float left = kind.left, right = left - kind.wide, high = kind.high, middle = kind.top - high / 2, half = high / 2, glass = kind.glass;
         if (!desk.lit) {
-            if (t >= 9) return;
+            if (t >= 9 || kind.flat()) return;
             final float height = Math.max(0.12F, half * (1 - t / 3)), width = t < 4 ? 1 : Math.max(0.03F, 1 - (t - 4) / 3);
-            final float center = (LEFT + RIGHT) / 2, reach = (LEFT - RIGHT) / 2 * width;
+            final float center = (left + right) / 2, reach = kind.wide / 2 * width;
             final int v = (int) (255 * Mth.clamp((9 - t) / 4, 0, 1));
-            glow(pose, buffers, center + reach, middle + height, center - reach, middle - height, 0xFF000000 | v << 16 | v << 8 | v);
+            glow(pose, buffers, glass, center + reach, middle + height, center - reach, middle - height, 0xFF000000 | v << 16 | v << 8 | v);
             return;
         }
         final ComputerBlockEntity computer = desk.computerOf(Piece.MONITOR);
         if (computer == null) return;
-        final float open = Mth.clamp((t - 3) / 5, 0.02F, 1), bright = Mth.clamp((t - 3) / 22, 0, 1);
+        computer.screen.setAmber(kind.amber());
+        final float open = kind.flat() ? 1 : Mth.clamp((t - 3) / 5, 0.02F, 1), bright = Mth.clamp((t - 3) / 22, 0, 1);
         final int v = (int) (255 * (0.25F + 0.75F * bright)), color = 0xFF000000 | v << 16 | v << 8 | v;
         final float top = middle + half * open, bottom = middle - half * open;
         final VertexConsumer out = buffers.getBuffer(PICTURE.apply(ScreenPicture.of(computer.screen).id));
-        out.addVertex(pose, LEFT, top, GLASS).setUv(0, 0).setColor(color);
-        out.addVertex(pose, LEFT, bottom, GLASS).setUv(0, 1).setColor(color);
-        out.addVertex(pose, RIGHT, bottom, GLASS).setUv(1, 1).setColor(color);
-        out.addVertex(pose, RIGHT, top, GLASS).setUv(1, 0).setColor(color);
+        out.addVertex(pose, left, top, glass).setUv(0, 0).setColor(color);
+        out.addVertex(pose, left, bottom, glass).setUv(0, 1).setColor(color);
+        out.addVertex(pose, right, bottom, glass).setUv(1, 1).setColor(color);
+        out.addVertex(pose, right, top, glass).setUv(1, 0).setColor(color);
 
         final int cursor = computer.screen.graphics() ? -1 : computer.screen.cursor;
         if (cursor < 0 || open < 1 || !cursorVisible()) return;
-        final float w = (LEFT - RIGHT) / Terminal.COLS, h = (TOP - BOTTOM) / Terminal.ROWS;
-        final float x = LEFT - cursor % Terminal.COLS * w, y = TOP - cursor / Terminal.COLS * h;
-        glow(pose, buffers, x, y - h * 0.8F, x - w, y - h, 0xFF000000 | ScreenPicture.rgb(7, computer.screen.mono));
+        final float w = kind.wide / Terminal.COLS, h = high / Terminal.ROWS;
+        final float x = left - cursor % Terminal.COLS * w, y = kind.top - cursor / Terminal.COLS * h;
+        glow(pose, buffers, glass, x, y - h * 0.8F, x - w, y - h, 0xFF000000 | ScreenPicture.rgb(7, computer.screen));
     }
 
     static boolean cursorVisible() {
         return Util.getMillis() / 266 % 2 == 0;
     }
 
-    private static void glow(PoseStack.Pose pose, MultiBufferSource buffers, float left, float top, float right, float bottom, int argb) {
+    private static void glow(PoseStack.Pose pose, MultiBufferSource buffers, float glass, float left, float top, float right, float bottom, int argb) {
         final VertexConsumer out = buffers.getBuffer(PLAIN_GLOW);
-        final float z = GLASS - 0.02F;
+        final float z = glass - 0.02F;
         out.addVertex(pose, left, top, z).setColor(argb);
         out.addVertex(pose, left, bottom, z).setColor(argb);
         out.addVertex(pose, right, bottom, z).setColor(argb);

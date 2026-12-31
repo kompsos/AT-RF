@@ -15,12 +15,13 @@ import java.util.function.Supplier;
 /** The separate things that can stand in one block space. Boxes are in sixteenths, with the front to the north. */
 public enum Piece {
     CASE(new AABB(1, 0, 4, 15, 4, 15), () -> AtRf.COMPUTER_ITEM.get()),
-    MONITOR(new AABB(2, 0, 5.4, 14, 12, 15), () -> AtRf.MONITOR_ITEM.get()),
+    MONITOR(Monitor.VIEWSCULK_14.box, () -> AtRf.MONITOR_ITEM.get()),
     KEYBOARD(new AABB(4.5, 0, 0.2, 15, 1.4, 4), () -> AtRf.KEYBOARD_ITEM.get()),
     MOUSE(new AABB(1.2, 0, 1, 3.2, 1.1, 3.8), () -> AtRf.MOUSE_ITEM.get());
 
-    /** The two can share a space. A monitor only fits on a case that lies flat. */
-    static boolean together(Piece piece, Chassis chassis, BlockState desk) {
+    /** The two can share a space. A monitor only fits on a case that lies flat, and only when it isn't too large. */
+    static boolean together(Piece piece, Chassis chassis, BlockState desk, Monitor monitor) {
+        if ((piece == MONITOR && CASE.in(desk) || piece == CASE && MONITOR.in(desk)) && !monitor.stacks()) return false;
         return piece != MONITOR && piece != CASE || !(piece == MONITOR ? CASE.in(desk) && !desk.getValue(DeskBlock.CHASSIS).flat() : MONITOR.in(desk) && !chassis.flat());
     }
 
@@ -44,18 +45,20 @@ public enum Piece {
         return desk.getValue(property);
     }
 
-    public AABB box(BlockState desk) {
+    /** @param monitor which one it is. Only means something for a {@link #MONITOR} */
+    public AABB box(BlockState desk, Monitor monitor) {
         if (this == CASE) return desk.getValue(DeskBlock.CHASSIS).box;
-        return this == MONITOR && CASE.in(desk) ? box.move(0, RAISED, 0) : box;
+        if (this != MONITOR) return box;
+        return CASE.in(desk) ? monitor.box.move(0, RAISED, 0) : monitor.box;
     }
 
     /** The piece at a point in model units, or null. */
     public static Piece at(DeskBlockEntity desk, Vec3 point) {
         final BlockState state = desk.getBlockState();
         final Vec3 turned = toMonitor(state, desk.turn(), point);
-        for (Piece piece : values()) if (piece.in(state) && piece.box(state).inflate(0.1).contains(piece == MONITOR ? turned : point)) return piece;
+        for (Piece piece : values()) if (piece.in(state) && piece.box(state, desk.monitor()).inflate(0.1).contains(piece == MONITOR ? turned : point)) return piece;
         // The outline of a turned monitor has small steps in it, so its corners reach a little further.
-        return MONITOR.in(state) && MONITOR.box(state).inflate(0.8, 0.1, 0.8).contains(turned) ? MONITOR : null;
+        return MONITOR.in(state) && MONITOR.box(state, desk.monitor()).inflate(0.8, 0.1, 0.8).contains(turned) ? MONITOR : null;
     }
 
     // ---------------------------------------------------------------- turned monitors
@@ -81,8 +84,8 @@ public enum Piece {
     }
 
     /** Upright boxes that together follow the outline of a turned monitor. */
-    static List<AABB> monitorBoxes(BlockState desk, int turn) {
-        final AABB box = MONITOR.box(desk);
+    static List<AABB> monitorBoxes(BlockState desk, Monitor monitor, int turn) {
+        final AABB box = MONITOR.box(desk, monitor);
         if (turn % 4 == 0) return List.of(new AABB(fromMonitor(desk, turn, box.getMinPosition()), fromMonitor(desk, turn, box.getMaxPosition())));
         final double a = Math.toRadians(turn * 22.5), cos = Math.cos(a), sin = Math.sin(a), w = box.getXsize() / 2, d = box.getZsize() / 2, z = pivot(desk, turn);
         final double reach = w * Math.abs(cos) + d * Math.abs(sin);

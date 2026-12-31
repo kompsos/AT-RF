@@ -34,7 +34,10 @@ import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.Microphones;
 import kompsos.atrf.block.Photos;
 import kompsos.atrf.block.Piece;
+import kompsos.atrf.block.Monitor;
 import kompsos.atrf.block.PieceItem;
+import kompsos.atrf.block.TapeItem;
+import kompsos.atrf.block.Tapes;
 import kompsos.atrf.block.PlacedItem;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.SerialPortBlockEntity;
@@ -134,7 +137,7 @@ public final class AtRf {
             LAPTOP_ITEMS.put(kind, ITEMS.registerItem(kind.id(), p -> new LaptopItem(block.get(), p), new Item.Properties().stacksTo(1)));
         }
         for (Chassis chassis : Chassis.values()) {
-            CASES.put(chassis, ITEMS.registerItem(chassis.getSerializedName(), p -> new PieceItem(Piece.CASE, chassis, p), new Item.Properties().stacksTo(1)));
+            CASES.put(chassis, ITEMS.registerItem(chassis.getSerializedName(), p -> new PieceItem(Piece.CASE, chassis, Monitor.VIEWSCULK_14, p), new Item.Properties().stacksTo(1)));
         }
     }
 
@@ -142,7 +145,13 @@ public final class AtRf {
     public static final DeferredItem<PieceItem> COMPUTER_ITEM = CASES.get(Chassis.DELLSLATE_433D);
     public static final DeferredItem<LaptopItem> LAPTOP_ITEM = LAPTOP_ITEMS.get(LaptopKind.TOSHIBAMBOO_425);
     public static final DeferredBlock<LaptopBlock> LAPTOP = LAPTOPS.get(LaptopKind.TOSHIBAMBOO_425);
-    public static final DeferredItem<PieceItem> MONITOR_ITEM = piece("viewsculk_14", Piece.MONITOR);
+    public static final Map<Monitor, DeferredItem<PieceItem>> MONITORS = new EnumMap<>(Monitor.class);
+
+    static {
+        for (Monitor monitor : Monitor.values()) MONITORS.put(monitor, ITEMS.registerItem(monitor.id(), p -> new PieceItem(Piece.MONITOR, Chassis.DELLSLATE_433D, monitor, p), new Item.Properties().stacksTo(1)));
+    }
+
+    public static final DeferredItem<PieceItem> MONITOR_ITEM = MONITORS.get(Monitor.VIEWSCULK_14);
     public static final DeferredItem<PieceItem> KEYBOARD_ITEM = piece("dellslate_keyboard", Piece.KEYBOARD);
     public static final DeferredItem<PieceItem> MOUSE_ITEM = piece("dellslate_mouse", Piece.MOUSE);
     public static final DeferredItem<BlockItem> SERIAL_PORT_ITEM = placed(SERIAL_PORT);
@@ -157,6 +166,7 @@ public final class AtRf {
     public static final DeferredItem<CableItem> VIDEO_CABLE = cable("video_cable", CableItem.Kind.VIDEO);
     public static final DeferredItem<CamcorderItem> CAMCORDER = ITEMS.registerItem("stony_handycart", CamcorderItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<CameraItem> CAMERA = ITEMS.registerItem("polarock_600", CameraItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredItem<TapeItem> TAPE_ITEM = ITEMS.registerItem("memorock_cassette", TapeItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<PageItem> PAGE_ITEM = ITEMS.registerItem("page", PageItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<PhotoItem> PHOTO_ITEM = ITEMS.registerItem("photo", PhotoItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<BlockItem> HUB_ITEM = placed(HUB);
@@ -212,6 +222,9 @@ public final class AtRf {
     /** Which files are on a CD, a USB drive or a floppy disc. See {@link kompsos.atrf.block.Media}. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<UUID>> MEDIUM = COMPONENTS.registerComponentType(
             "medium", b -> b.persistent(UUIDUtil.CODEC).networkSynchronized(UUIDUtil.STREAM_CODEC));
+    /** What is on a video cassette. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<TapeItem.Recording>> TAPE = COMPONENTS.registerComponentType(
+            "tape", b -> b.persistent(TapeItem.Recording.CODEC).networkSynchronized(TapeItem.Recording.STREAM_CODEC));
     /** The channel of a camcorder. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CHANNEL = COMPONENTS.registerComponentType(
             "channel", b -> b.persistent(ExtraCodecs.NON_NEGATIVE_INT).networkSynchronized(ByteBufCodecs.VAR_INT));
@@ -233,8 +246,9 @@ public final class AtRf {
                     final List<ItemStack> all = new ArrayList<>();
                     CASES.values().forEach(item -> all.add(item.toStack()));
                     LAPTOP_ITEMS.values().forEach(item -> all.add(item.toStack()));
-                    for (var item : List.of(MONITOR_ITEM, KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
-                            SERIAL_PORT_ITEM, SERIAL_CABLE, HUB_ITEM, NETWORK_CABLE, JACK_ITEM, PHONE_CABLE, ANTENNA_CABLE, AUDIO_CABLE, USB_CABLE, VIDEO_CABLE, CAMERA, CAMCORDER, SCREWDRIVER)) all.add(new ItemStack(item.get()));
+                    MONITORS.values().forEach(item -> all.add(item.toStack()));
+                    for (var item : List.of(KEYBOARD_ITEM, MOUSE_ITEM, DISPLAY_CABLE, PERIPHERAL_CABLE,
+                            SERIAL_PORT_ITEM, SERIAL_CABLE, HUB_ITEM, NETWORK_CABLE, JACK_ITEM, PHONE_CABLE, ANTENNA_CABLE, AUDIO_CABLE, USB_CABLE, VIDEO_CABLE, CAMERA, CAMCORDER, TAPE_ITEM, SCREWDRIVER)) all.add(new ItemStack(item.get()));
                     GEAR_ITEMS.values().forEach(item -> all.add(item.toStack()));
                     PARTS.values().forEach(item -> all.add(item.toStack()));
                     final ItemStack system = stack(Part.SEAGRAVEL_ROCK_40);
@@ -263,6 +277,7 @@ public final class AtRf {
             AntennaBlockEntity.forget();
             Microphones.forget();
             Photos.forget();
+            Tapes.forget();
         });
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (PlayLevelSoundEvent.AtPosition event) -> Microphones.onSound(event));
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (PlayLevelSoundEvent.AtEntity event) -> Microphones.onSound(event));
@@ -286,7 +301,7 @@ public final class AtRf {
     }
 
     private static DeferredItem<PieceItem> piece(String name, Piece piece) {
-        return ITEMS.registerItem(name, p -> new PieceItem(piece, Chassis.DELLSLATE_433D, p), new Item.Properties().stacksTo(1));
+        return ITEMS.registerItem(name, p -> new PieceItem(piece, Chassis.DELLSLATE_433D, Monitor.VIEWSCULK_14, p), new Item.Properties().stacksTo(1));
     }
 
     private static DeferredItem<CableItem> cable(String name, CableItem.Kind kind) {

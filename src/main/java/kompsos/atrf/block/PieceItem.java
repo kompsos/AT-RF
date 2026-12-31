@@ -13,6 +13,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -22,11 +23,14 @@ public final class PieceItem extends PlacedItem {
     public final Piece piece;
     /** Which case this is. Only means something for a {@link Piece#CASE}. */
     public final Chassis chassis;
+    /** Which monitor this is. Only means something for a {@link Piece#MONITOR}. */
+    public final Monitor monitor;
 
-    public PieceItem(Piece piece, Chassis chassis, Properties properties) {
+    public PieceItem(Piece piece, Chassis chassis, Monitor monitor, Properties properties) {
         super(AtRf.DESK.get(), properties);
         this.piece = piece;
         this.chassis = chassis;
+        this.monitor = monitor;
     }
 
     @Override
@@ -43,6 +47,11 @@ public final class PieceItem extends PlacedItem {
     @Override
     public BlockState gear(BlockPlaceContext context) {
         return only(super.gear(context));
+    }
+
+    @Override
+    public VoxelShape room(BlockState state, Level level, BlockPos pos) {
+        return DeskBlock.outline(state, monitor);
     }
 
     private BlockState only(BlockState state) {
@@ -64,7 +73,10 @@ public final class PieceItem extends PlacedItem {
             parts.map(PartItem::of).filter(java.util.Objects::nonNull).map(Part::label)
                     .forEach(label -> lines.add(Component.literal(label).withStyle(ChatFormatting.GRAY)));
             if (inside == null && !chassis.spec.preBuilt()) lines.add(Component.translatable("tooltip.atrf.case.empty").withStyle(ChatFormatting.GRAY));
-        } else lines.add(Component.translatable("tooltip.atrf." + piece.property.getName()).withStyle(ChatFormatting.GRAY));
+        } else {
+            if (piece == Piece.MONITOR) lines.add(Component.translatable("tooltip.atrf.monitor." + monitor.id()).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.atrf." + piece.property.getName()).withStyle(piece == Piece.MONITOR ? ChatFormatting.DARK_GRAY : ChatFormatting.GRAY));
+        }
     }
 
     /** Lets several items share one block. */

@@ -909,6 +909,95 @@ def monitor():
         "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
 
 
+def tube(name, x0, x1, high, z0, z1, glass, color, chin, behind=None, size=512, roof=1.4, inset=1.0, stand=(0.2, 0.42)):
+    """
+    A monitor with a picture tube, built like the first one: a frame that falls away towards the glass, and a back that gets narrower around the tube.
+
+    glass is left, bottom, right, top and how far back it is, as in Monitor.java. chin paints the strip below the glass.
+    """
+    a = Atlas(name, size, 4)
+    gx0, gy0, gx1, gy1, gz = glass
+    gz += 0.03
+    back, slot, middle = tint(color, -8), tint(color, -78), (z0 + z1) / 2 - 0.3
+    wide = x1 - x0
+
+    def pane(g):
+        g.rect(1, 1, g.w - 1, g.h - 1, (30, 34, 36))
+        for y in range(2, g.h - 2):
+            for x in range(2, g.w - 2):
+                d = (x - 2) + (y - 2)
+                if d < 6 and d != 4: g.dot(x, y, (54, 62, 64) if d < 4 else (44, 51, 53))
+
+    def grooves(g): [g.rect(x, 3, x + 1, max(4, g.h - 7), slot) for x in range(2, g.w - 2, 2)]
+    c = (x0 + x1) / 2
+    a.box([c - wide * stand[1], 0, z0 + 1.4], [c + wide * stand[1], 0.45, z1 - 1.4], tint(color, -16), skip=("down",))
+    a.box([c - wide * stand[0], 0.45, z0 + 2.6], [c + wide * stand[0], 1.1, z1 - 2.6], tint(color, -30), skip=("up", "down"))
+    a.box([gx0 - 0.3, gy0 - 0.3, gz], [gx1 + 0.3, gy1 + 0.3, gz + 0.6], (30, 34, 36), paint={"north": px(pane)}, skip=("south", "east", "west", "up", "down"), mat="flat")
+    a.box([x0 + 0.3, 1.2, z0 + 1.7], [x1 - 0.3, high - 0.3, middle], back, skip=("north",))
+    a.box([x0, gy1 + 0.2, z0], [x1, high, z0 + 1.7], color)
+    a.box([x0, 1, z0], [x1, gy0 - 0.2, z0 + 1.7], color, paint={"north": px(chin)})
+    a.box([x0, gy0 - 0.2, z0], [gx0 - 0.2, gy1 + 0.2, z0 + 1.7], color, skip=("up", "down")); a.box([gx1 + 0.2, gy0 - 0.2, z0], [x1, gy1 + 0.2, z0 + 1.7], color, skip=("up", "down"))
+    # The frame falls away towards the glass
+    a.box([gx0 - 0.2, gy1, z0 + 0.25], [gx1 + 0.2, gy1 + 0.2, gz], tint(color, -72), skip=("south", "up"), mat="flat")
+    a.box([gx0 - 0.2, gy0 - 0.2, z0 + 0.25], [gx1 + 0.2, gy0, gz], tint(color, -26), skip=("south", "down"), mat="flat")
+    for x in (gx0 - 0.2, gx1): a.box([x, gy0, z0 + 0.25], [x + 0.2, gy1, gz], tint(color, -50), skip=("south", "up", "down"), mat="flat")
+    long = z1 - middle - 0.1
+    drop = long * math.sin(math.radians(22.5))
+    a.box([x0 + inset, 1.7, middle], [x1 - inset, high - 0.6 - drop, z1 - 0.25], back, paint={"south": px(behind or (lambda g: None)), "east": px(grooves), "west": px(grooves)}, skip=("north",))
+    a.box([x0 + inset, high - 0.6 - roof, middle], [x1 - inset, high - 0.6, middle + long], back, paint={"up": px(lambda g: [g.rect(x, 2, x + 1, g.h - 2, slot) for x in range(3, g.w - 3, 2)])}, skip=("down", "north"), turn=("x", 22.5, (8, high - 0.6, middle)))
+    a.save()
+    a.model(f"item/{name}", (0, 1, -2), display={"gui": {"rotation": [30, 225, 0], "scale": [0.68] * 3}, "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
+
+
+def monitors():
+    """The other ones, see Monitor.java"""
+    def plate(maker):  # The label with numbers nobody reads, and the socket for the mains
+        def draw(g):
+            g.rect(2, g.h - 8, 10, g.h - 2, (224, 222, 212)); g.rect(2, g.h - 8, 10, g.h - 7, maker); g.rect(3, g.h - 6, 9, g.h - 5, (150, 150, 146)); g.rect(3, g.h - 4, 7, g.h - 3, (150, 150, 146))
+            g.rect(g.w - 7, g.h - 6, g.w - 3, g.h - 3, INK); g.dot(g.w - 6, g.h - 5, STEEL); g.dot(g.w - 5, g.h - 5, STEEL)
+        return draw
+
+    # Wysestone: an amber one of the eighties, warm beige, with a brown badge and two wheels
+    old = (216, 210, 190)
+
+    def chin(g):
+        g.rect(1, 1, 7, 2, (122, 90, 48)); g.dot(1, 1, (232, 160, 40))
+        for x in (10, 13): g.rect(x, 0, x + 2, 2, tint(old, -84)); g.dot(x, 0, tint(old, -30))
+    tube("wysestone_amber_12", 2.7, 13.3, 10.6, 5.6, 14.8, (3.7, 3, 12.3, 9, 6.17), old, chin, plate((122, 90, 48)), 256, 1.3, 0.8, (0.16, 0.36))
+
+    # Stony Multiscan: cool gray, a thin frame and a row of small buttons
+    gray = (191, 192, 194)
+
+    def chin(g):
+        g.rect(2, 1, 6, 2, (43, 58, 87))
+        for x in range(12, 20, 2): g.dot(x, 1, tint(gray, -70))
+        g.rect(22, 0, 24, 2, tint(gray, -30)); g.rect(22, 0, 24, 1, tint(gray, 22))
+    tube("stony_multiscan_17", 1.2, 14.8, 12, 4.8, 15.6, (2.1, 2.85, 13.9, 11.1, 5.37), gray, chin, plate((43, 58, 87)))
+
+    # Necrite MultiSync: dark and heavy, with a flap for the settings, for people who draw all day
+    dark = (74, 76, 84)
+
+    def chin(g):
+        g.rect(2, 2, 8, 3, (216, 218, 224)); g.rect(2, 2, 3, 3, (196, 66, 50))
+        g.rect(11, 1, 21, 4, tint(dark, -30)); g.rect(11, 1, 21, 2, tint(dark, 22))
+        for x in (23, 25): g.dot(x, 2, (150, 153, 162))
+    tube("necrite_multisync_21", 0, 16, 14.6, 4.4, 16, (1, 3.8, 15, 13.6, 4.97), dark, chin, plate((196, 66, 50)), roof=1.6, inset=1.2, stand=(0.18, 0.4))
+
+    # Viewsculk flat panel: thin, on one arm
+    a = Atlas("viewsculk_flat_15", 256, 4)
+    dark, silver = (60, 62, 69), (176, 180, 188)
+    a.box([4, 0, 8.1], [12, 0.5, 12.3], dark, paint={"up": px(lambda g: g.rect(1, 1, g.w - 1, 2, tint(dark, 18)), True)}, skip=("down",))
+    a.box([6.9, 0.5, 10], [9.1, 6, 10.9], silver, mat="metal")
+    a.box([6.3, 4.6, 9.8], [9.7, 7.4, 10.5], tint(dark, -12))
+    a.box([1.9, 2.3, 8.3], [14.1, 11.7, 9.8], tint(dark, -6), skip=("north",), paint={"south": px(lambda g: ([g.rect(4, y, g.w - 4, y + 1, tint(dark, -40)) for y in (3, 5)], g.rect(2, g.h - 5, 7, g.h - 2, (206, 206, 200))))})
+    a.box([2.1, 3.1, 8.3], [13.9, 11.5, 8.5], (34, 38, 42), paint={"north": px(lambda g: [g.dot(x, y, (48, 54, 60)) for y in range(1, g.h - 1) for x in range(1, g.w - 1) if x + y in (5, 6, 7, 9)])}, skip=("south", "east", "west", "up", "down"), mat="flat")
+    a.box([1.6, 11.3, 8.1], [14.4, 12, 9], dark)
+    a.box([1.6, 2, 8.1], [14.4, 3.32, 9], dark, paint={"north": px(lambda g: (g.rect(9, 1, 16, 2, (201, 204, 210)), [g.dot(x, 1, (120, 124, 134)) for x in (18, 20)]))})
+    a.box([1.6, 3.32, 8.1], [2.3, 11.3, 9], dark, skip=("up", "down")); a.box([13.7, 3.32, 8.1], [14.4, 11.3, 9], dark, skip=("up", "down"))
+    a.save()
+    a.model("item/viewsculk_flat_15", (0, 2, -2), display={"gui": {"rotation": [30, 225, 0], "scale": [0.68] * 3}, "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
+
+
 def keys(row, color, marks=None):
     """Paints one row of keys as somebody in front of them sees it: two pixels high, with the light on the top of every key and
     its front in the shade. The row is a list of widths in pixels, below zero for a gap."""
@@ -2339,6 +2428,123 @@ def gear():
     feet(a, (2, 13), (3,)); feet(a, (3, 12), (9.6,), 0.8)
     a.save(); placed("stony_trinibrick", at(0.74, 0))
 
+    # Stony Vegarock: the large, flat and very expensive one. Silver, with a speaker on each side of the buttons.
+    a = Atlas("stony_vegarock", 512, 4)
+    body, silver = (58, 60, 68), (172, 176, 184)
+
+    def front(g):  # 31 by 29
+        g.rect(2, 1, g.w - 2, 21, (18, 19, 23))
+        g.rect(12, 22, 20, 23, (52, 54, 62))
+        for x in range(2, 14, 2): g.rect(x, 24, x + 1, 28, (92, 95, 104))
+    a.box([0.2, 0.3, 1.5], [15.8, 14.6, 4], silver, paint={"north": px(front)}, mat="metal")
+    a.box([0.6, 0.5, 4], [15.4, 14.2, 7.4], body, paint={"up": vents((32, 33, 38), 2)}, skip=("north",))
+    side = vents((32, 33, 38), 2, 2, True)
+    a.box([2, 0.6, 7.4], [14, 12, 11.6], tint(body, -6), paint={"east": side, "west": side}, skip=("north",))
+    a.box([2.2, 11.4, 7.2], [13.8, 13.2, 11.7], tint(body, -2), turn=("x", 22.5, (8, 13.2, 7.2)), paint={"up": vents((32, 33, 38), 2)}, skip=("north", "down"))
+    a.box([4.4, 5.2, 11.4], [11.6, 10, 13.9], tint(body, -12), paint={"south": vents((26, 27, 32), 2)}, skip=("north",))
+    a.box([2.6, 1.2, 11.4], [13.2, 5, 14.1], tint(body, -4), paint={"south": px(lambda g: g.rect(1, 1, 6, 2, (150, 152, 158)))})
+    frame(a, 1.6, 4.15, 14.4, 13.8, 1.5, (44, 46, 53), 0.3, 0.2)
+    for v in (9.95, 11.15, 12.35, 13.55): a.box([15.05 - v, 1.4, 1.2], [16 - v, 2.6, 1.5], (206, 210, 216), paint={"north": px(lambda g: g.dot(0, 1, (84, 88, 98)))}, skip=("south",), mat="flat")
+    a.box([7.55, 0.9, 1.35], [8.45, 1.8, 1.5], (44, 46, 53), skip=("south",), mat="flat")
+    socket(a, 4, 3, 14.1, brass); socket(a, 8, 3, 14.1, video); socket(a, 11, 3, 14.1, video)
+    feet(a, (1, 14), (2.4,), 0.3); feet(a, (3, 12), (10,), 0.6)
+    a.save(); placed("stony_vegarock", at(0.68, 0))
+
+    # Daewood: a television with a video recorder under the tube
+    a = Atlas("daewood_combo", 512, 4)
+    body = (42, 43, 49)
+
+    def front(g):  # 28 by 27
+        g.rect(2, 1, 26, 19, (16, 17, 21))
+        for y in range(19, 23, 2):
+            for x in range(24, 27, 2): g.dot(x, y, (20, 21, 25))
+        g.rect(11, 18, 17, 19, (190, 192, 198))
+        g.rect(1, 20, 19, 23, (24, 25, 30))
+        g.rect(1, 23, 27, 24, tint(body, 14))
+    a.box([1, 0.4, 2], [15, 14, 5.4], body, paint={"north": px(front)})
+    a.box([1.3, 0.6, 5.4], [14.7, 13.5, 8], tint(body, -6), paint={"up": vents((22, 23, 27), 2)}, skip=("north",))
+    side = vents((22, 23, 27), 2, 2, True)
+    a.box([2.4, 4.4, 8], [13.6, 11.7, 11.6], tint(body, -6), paint={"east": side, "west": side}, skip=("north",))
+    a.box([2.6, 11, 7.8], [13.4, 12.8, 11.7], tint(body, -2), turn=("x", 22.5, (8, 12.8, 7.8)), paint={"up": vents((22, 23, 27), 2)}, skip=("north", "down"))
+    a.box([1.5, 0.6, 8], [14.5, 4.6, 13.6], tint(body, -4), paint={"south": px(lambda g: (g.rect(1, 1, 6, 2, (150, 152, 158)), [g.rect(x, 1, x + 1, 3, (22, 23, 27)) for x in range(12, g.w - 2, 2)]))}, skip=("north",))
+    frame(a, 2.5, 5.0, 13.5, 13.3, 2, tint(body, 12), 0.35, 0.3)
+    # The flap of the slot, with the mark of the tapes that fit
+    a.box([6.6, 2.9, 1.85], [14.2, 4.2, 2], (30, 31, 37), paint={"north": px(lambda g: (g.rect(0, 0, g.w, 1, (54, 56, 64)), g.rect(1, 1, 4, 2, (196, 198, 204))))}, skip=("south",), mat="flat")
+    key = (84, 87, 96)
+    marks = {4.25: [(1, 0), (1, 1)], 5.55: [(0, 1), (1, 0)], 6.85: [(0, 0), (1, 1)], 8.15: [(1, 0), (0, 1)], 9.45: []}
+    for v, dots in marks.items():
+        a.box([16 - v - 1.15, 0.8, 1.7], [16 - v, 1.9, 2], (178, 58, 46) if v == 9.45 else key, paint={"north": px(lambda g, dots=dots: [g.dot(x, y, (212, 214, 220)) for x, y in dots])}, skip=("south",), mat="flat")
+    a.box([12.7, 0.8, 1.7], [14.5, 1.9, 2], key, paint={"north": px(lambda g: (g.rect(1, 0, 3, 1, (212, 214, 220))))}, skip=("south",), mat="flat")  # Eject
+    for v in (11.2, 12.8):
+        for y in (0.7, 1.4): a.box([16 - v - 1.4, y, 1.7], [16 - v, y + 0.6, 2], key, skip=("south",), mat="flat")
+    socket(a, 4, 3, 13.6, brass); socket(a, 8, 3, 13.6, video); socket(a, 11, 3, 13.6, video)
+    feet(a, (1.8, 13.2), (3, 11.4))
+    a.save(); placed("daewood_combo", at(0.7, 0))
+
+    # Memorock Portavision: a little one for the day when nothing else works. The hand of its dial is drawn by GearRenderer.
+    a = Atlas("memorock_portavision", 256, 4)
+    body, pale, black = (66, 68, 76), (214, 216, 220), (30, 31, 36)
+
+    def front(g):  # 18 by 15. The white line of the real one goes around everything
+        g.rect(0, 0, g.w, 1, pale); g.rect(0, g.h - 1, g.w, g.h, pale); g.rect(0, 0, 1, g.h, pale); g.rect(g.w - 1, 0, g.w, g.h, pale)
+        g.rect(1, 1, 13, 10, black)
+        g.rect(14, 6, 17, 7, pale); g.rect(14, 8, 16, 9, (128, 131, 140))
+        g.rect(1, 10, 17, 11, (92, 95, 104))
+        g.rect(5, 11, 12, 14, black)
+        for i, y in enumerate((11, 12, 13)):
+            for x in range(6 - i % 2, 12, 2): g.dot(x, y, ((206, 208, 212), (150, 196, 150), (206, 176, 110))[i])
+    side = vents((38, 39, 45), 3, 2, True)
+    a.box([3.5, 0.2, 5], [12.5, 7.5, 6], body, paint={"north": px(front)})
+    a.box([3.7, 0.3, 6], [12.3, 7.3, 9.6], tint(body, -4), paint={"east": side, "west": side, "up": px(lambda g: g.rect(2, 3, g.w - 5, 4, tint(body, -40)))}, skip=("north",))
+    a.box([4.6, 0.9, 9.6], [11.4, 6.5, 11], tint(body, -10), paint={"south": vents((38, 39, 45), 3)}, skip=("north",))
+    frame(a, 6.2, 2.6, 12, 7.0, 5, (44, 46, 52), 0.2, 0.25)
+    knob(a, 4.75, 1.4, 0.75, 5, black, None, 0.4); knob(a, 11.15, 5.8, 0.75, 5, black, None, 0.4)
+    a.box([4.1, 1.05, 4.85], [5.95, 1.35, 5], black, skip=("south",), mat="flat")  # The band slides in it
+    a.box([11.1, 7.3, 8.4], [12, 8, 9.3], black)
+    turn = ("z", -22.5, (11.55, 7.8, 8.85))
+    a.box([11.4, 7.9, 8.7], [11.7, 11.4, 9], (206, 208, 214), turn=turn, mat="flat"); a.box([11.47, 11.4, 8.77], [11.63, 15, 8.93], (226, 228, 232), turn=turn, mat="flat"); a.box([11.37, 15, 8.67], [11.73, 15.4, 9.03], black, turn=turn, mat="flat")
+    socket(a, 6, 2, 11, brass, 0.45)
+    feet(a, (4, 11), (5.6, 9), 0.2)
+    a.save(); placed("memorock_portavision", at(0.95, 1))
+
+    # Mulestang Deluxe: the larger portable, with a radio in it, a handle, and its antenna folded along the back
+    a = Atlas("mulestang_deluxe", 256, 4)
+    body, silver = (40, 41, 47), (196, 200, 208)
+
+    def front(g):  # 24 by 14
+        g.rect(1, 1, 14, 12, (18, 19, 23))
+        g.rect(15, 1, 23, 5, (228, 222, 200)); g.rect(15, 1, 23, 2, (190, 184, 160))
+        for x in range(16, 23, 2): g.dot(x, 2, (54, 52, 48)); g.dot(x, 4, (170, 60, 44))
+        g.rect(15, 6, 23, 7, (120, 123, 132))
+        for x0, x1 in ((15, 18), (20, 23)): g.rect(x0, 7, x1 + 0, 8, (18, 19, 23))
+        g.rect(15, 10, 23, 12, silver); g.rect(16, 11, 21, 12, (70, 72, 80))
+    side = vents((20, 21, 25), 3, 2, True)
+    a.box([2, 0.2, 5], [14, 7.1, 6], body, paint={"north": px(front)})
+    a.box([2.2, 0.3, 6], [13.8, 6.3, 11], tint(body, -4), paint={"east": side, "west": side}, skip=("north",))
+    a.box([2.2, 6.3, 6], [13.8, 7, 7], tint(body, -4), skip=("north", "down")); a.box([2.2, 6.3, 10], [13.8, 7, 11], tint(body, -4), skip=("down",))
+    for x in (2.2, 12.8): a.box([x, 6.3, 7], [x + 1, 7, 10], tint(body, -4), skip=("north", "south", "down"))
+    a.box([3.2, 6.9, 8], [12.8, 7.5, 9], tint(body, 16), paint={"up": px(lambda g: [g.rect(x, 0, x + 1, g.h, tint(body, -8)) for x in range(3, g.w - 3, 2)])})  # The handle over the hollow
+    a.box([4, 0.9, 11], [12, 5.4, 11.4], tint(body, -10), paint={"south": vents((20, 21, 25), 2)}, skip=("north",))
+    frame(a, 6.85, 1.8, 13.45, 6.8, 5, (62, 64, 72), 0.25, 0.4); frame(a, 6.85, 1.8, 13.45, 6.8, 5, (30, 31, 36), 0.08, 0.2)
+    a.box([1.7, 4.9, 5.4], [2.1, 6.7, 7.2], (92, 95, 104), paint={"west": px(lambda g: [g.rect(x, 0, x + 1, g.h, (54, 56, 64)) for x in range(0, g.w, 2)])}, mat="flat")  # The wheel for tuning
+    a.box([12.7, 6.9, 10.4], [13.5, 7.5, 11.2], (24, 25, 29))
+    a.box([6.4, 7.1, 10.65], [12.7, 7.4, 10.95], (206, 208, 214), mat="flat"); a.box([3, 7.17, 10.72], [6.4, 7.33, 10.88], (226, 228, 232), mat="flat"); a.box([2.7, 7.07, 10.62], [3, 7.43, 10.98], (24, 25, 29), mat="flat")
+    socket(a, 5, 2, 11.4, brass, 0.45)
+    feet(a, (2.5, 12.5), (5.6, 9.6), 0.2)
+    a.save(); placed("mulestang_deluxe", at(0.85, 1))
+
+    # Memorock cassette: two windows with the reels, and a label somebody can write on
+    def cassette(box):
+        black = (38, 39, 45)
+
+        def top(g):  # 18 by 10
+            g.rect(4, 2, g.w - 4, 7, (226, 222, 208)); g.rect(4, 2, g.w - 4, 3, (206, 70, 50)); g.rect(6, 4, g.w - 7, 5, (170, 166, 154))
+            for x in (1, g.w - 3): g.rect(x, 3, x + 2, 6, (92, 72, 60)); g.dot(x, 4, (214, 216, 220))
+            g.rect(0, g.h - 1, g.w, g.h, (24, 25, 30))
+        box([0, 0, 0], [4.6, 0.65, 2.6], black, paint={"up": px(top, True), "south": px(lambda g: g.rect(3, 0, g.w - 3, 1, (226, 222, 208)))})
+        box([0.1, 0.1, -0.08], [4.5, 0.6, 0], (24, 25, 30), skip=("south",), mat="flat")  # The flap in front of the tape
+    part("memorock_cassette", (4.6, 0.65, 2.6), 2.4, cassette)
+
     # Stony transmitter: gray steel with two meters. Needles, lamps and the number are drawn by GearRenderer.
     a = Atlas("harrisite_transmitter", 256, 4)
     body, face, line = (120, 128, 132), (166, 172, 174), (84, 88, 92)
@@ -2709,7 +2915,7 @@ def data():
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
     gear = ("hollowcrafters_s38", "kenwoodland_ts440", "midlantern_cb", "icoal_mobile", "redstone_shack_scanner", "amethytron_amplifier", "amethytron_tuner", "amethytron_switch", "vibroblock_paddle", "redstone_shack_speaker", "cactuscraft_whip", "cactuscraft_beam", *(f"cactuscraft_{n}" for n in ("dipole", "folded_dipole", "inverted_v", "loop", "ground_plane", "j_pole", "discone", "turnstile")),
-            *(f"skyhopper_{n}" for n in ("log_periodic", "quad", "helix", "dish")), "redstone_shack_telescope", "redstone_shack_rabbit_ears", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab", "pickaxe_8591", "epstone_lx300", "stony_fm98", "stony_boombox")
+            *(f"skyhopper_{n}" for n in ("log_periodic", "quad", "helix", "dish")), "redstone_shack_telescope", "redstone_shack_rabbit_ears", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab", "pickaxe_8591", "epstone_lx300", "stony_fm98", "stony_boombox", "stony_vegarock", "daewood_combo", "memorock_portavision", "mulestang_deluxe")
     for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
@@ -2729,6 +2935,10 @@ def data():
 
     shaped("dellslate_433d", 1, "III", "RMR", "IQI")
     shaped("viewsculk_14", 1, "IGI", "GZG", "IRI")
+    shaped("wysestone_amber_12", 1, "PGP", "GZG", "PRP")
+    shaped("stony_multiscan_17", 1, "IGI", "GZG", "QRQ")
+    shaped("necrite_multisync_21", 1, "IGI", "GZG", "DRD")
+    shaped("viewsculk_flat_15", 1, "OGO", "GAG", "DRD")
     shaped("dellslate_keyboard", 1, "BBB", "IRI")
     shaped("dellslate_mouse", 1, "BB", "IR", "I ")
     shaped("serial_port", 2, " N ", "NRN", "TTT")
@@ -2775,6 +2985,11 @@ def data():
     shaped("video_cable", 2, "N3N", "CCC", "NSN")
     shaped("stony_studiocam", 1, "IGI", "R3Q", "HHH")
     shaped("stony_trinibrick", 1, "PGP", "3QR", "PIP")
+    shaped("stony_vegarock", 1, "DGD", "3QR", "OAO")
+    shaped("daewood_combo", 1, "IGI", "3QR", "MCM")
+    shaped("memorock_portavision", 1, "1G ", "NQR", "BIB")
+    shaped("mulestang_deluxe", 1, "1HI", "GQ2", "BIB")
+    shaped("memorock_cassette", 1, "VNV", "S4S", "VCV")
     shaped("harrisite_transmitter", 1, "I3I", "QDR", "IAI")
     shaped("stony_fm98", 1, "I3I", "QMR", "IAI")
     shaped("stony_boombox", 1, "1HI", "2R2", "I3I")
@@ -2902,7 +3117,7 @@ def font(bdf):
 
 cases(); boards(); 
 disc(label=(98, 160, 84), art=lambda g: (g.rect(0, 9, g.w, 15, (134, 98, 68)), g.rect(0, 9, g.w, 10, (74, 126, 62)), g.rect(2, 3, 7, 4, WHITE), g.rect(2, 5, 5, 6, (190, 224, 180)), g.rect(10, 11, 12, 13, (150, 154, 158))))
-disc("verbatlith_cdrw", (54, 74, 146), (-26, -10, 14), lambda g: (g.rect(3, 3, 8, 4, WHITE), g.rect(0, 10, g.w, 15, (226, 224, 214)), g.rect(3, 12, 12, 13, (160, 164, 176))));  monitor(); keyboard(); mouse()
+disc("verbatlith_cdrw", (54, 74, 146), (-26, -10, 14), lambda g: (g.rect(3, 3, 8, 4, WHITE), g.rect(0, 10, g.w, 15, (226, 224, 214)), g.rect(3, 12, 12, 13, (160, 164, 176))));  monitor(); monitors(); keyboard(); mouse()
 laptop("toshibamboo_425", (84, 87, 94), (58, 60, 67), (208, 58, 46), (176, 180, 188), (92, 124, 172))
 laptop("compick_prismario", (44, 48, 54), (74, 78, 84), (46, 160, 150), (188, 66, 56), (46, 140, 134), True)
 desk(); parts(); drives(); port(); hub(); jack(); gear(); brands(); tab_logo(); flat(); data(); fit()

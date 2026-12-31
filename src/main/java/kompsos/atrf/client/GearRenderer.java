@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.AdapterBlockEntity;
 import kompsos.atrf.block.Aerial;
+import kompsos.atrf.block.Deck;
 import kompsos.atrf.block.AnalyzerBlockEntity;
 import kompsos.atrf.block.AntennaBlockEntity;
 import kompsos.atrf.block.FloppyDriveBlockEntity;
@@ -21,6 +22,7 @@ import kompsos.atrf.block.SdrBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
 import kompsos.atrf.block.TelevisionBlockEntity;
 import kompsos.atrf.block.TransmitterBlockEntity;
+import kompsos.atrf.block.TvSet;
 import kompsos.atrf.block.BoomboxBlockEntity;
 import kompsos.atrf.block.BroadcasterBlockEntity;
 import kompsos.atrf.radio.Broadcast;
@@ -272,16 +274,54 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
 
     /** What a television writes over the picture for a while, or null. */
     static String label(TelevisionBlockEntity tv) {
-        if (tv.ticks - tv.changedAt > 60) return null;
+        if (tv.set.portable() || tv.ticks - tv.changedAt > 60) return null;
         return (tv.channel() == 0 ? "VIDEO" : "CH " + tv.channel()) + "  VOL " + tv.volume();
     }
 
+    /** The same for its video recorder. */
+    static String deckLabel(TelevisionBlockEntity tv) {
+        final String label = tv.deckLabel;
+        return label.isEmpty() || (label.startsWith("STOP") || label.startsWith("PLAY")) && tv.ticks - tv.deckAt > 80 ? null : label;
+    }
+
+    /** The color of what it writes. */
+    static int ink(TelevisionBlockEntity tv) {
+        return tv.set == TvSet.TRINIBRICK ? 0x5CFF5C : 0xF4F4F4;
+    }
+
     private static void television(TelevisionBlockEntity tv, PoseStack stack, MultiBufferSource buffers, int light) {
-        lamp(stack, buffers, 2.0F, 10.85F, 2, 0.5F, true, tv.on() ? 0x6CE86C : 0x801C14, light);
-        if (!tv.on()) return;
-        TvPictures.quad(stack.last(), buffers, TvPictures.of(tv), 13.75F, 11F, 1.96F, 10F, 7.5F);
-        final String label = label(tv);
-        if (label != null) text(stack, buffers, label, 13.3, 10.6, 1.75, 0.085F, 0x5CFF5C, Shapes3d.GLOW);
+        final TvSet set = tv.set;
+        switch (set) {
+            case TRINIBRICK -> lamp(stack, buffers, 2.0F, 10.85F, 2, 0.5F, true, tv.on() ? 0x6CE86C : 0x801C14, light);
+            case VEGAROCK -> lamp(stack, buffers, 7.75F, 1.1F, 1.5F, 0.5F, true, tv.on() ? 0x6CE86C : 0x801C14, light);
+            case DAEWOOD -> {
+                lamp(stack, buffers, 12.0F, 1.2F, 2, 0.5F, tv.on(), 0x6CE86C, light);
+                lamp(stack, buffers, 4.4F, 3.2F, 2, 0.5F, tv.deck().mode() == Deck.Mode.REC, 0xFF3828, light);
+                lamp(stack, buffers, 3.5F, 3.2F, 2, 0.5F, !tv.deck().tape().isEmpty(), 0xFFB840, light);
+            }
+            case PORTAVISION -> { // The hand is on the scale of the band.
+                final int row = tv.channel() < 7 ? 0 : tv.channel() < 14 ? 1 : 2;
+                final float hand = 9.65F - (float) tv.dial() * 3.05F, y = 1.72F - row * 0.5F;
+                Shapes3d.box(stack.last(), white(buffers), hand - 0.09F, y - 0.05F, 4.9F, hand + 0.09F, y + 0.4F, 4.97F, tv.on() ? 0xFF6A3A : 0xB03A24, tv.on() ? Shapes3d.GLOW : light);
+                Shapes3d.box(stack.last(), white(buffers), 5.45F - row * 0.55F, 0.95F, 4.7F, 5.75F - row * 0.55F, 1.45F, 5, 0xC4C9D0, light);
+                mark(stack, buffers, 4.85, 5.8, 4.6, 0.55, tv.volume(), 1.1, 0xE8EAF0, light);
+                mark(stack, buffers, 11.25, 1.4, 4.6, 0.55, tv.channel(), 0.4, 0xE8EAF0, light);
+            }
+            case MULESTANG -> {
+                final float hand = 6.2F - (float) tv.dial() * 3.5F;
+                Shapes3d.box(stack.last(), white(buffers), hand - 0.09F, 4.95F, 4.88F, hand + 0.09F, 6.65F, 4.95F, tv.on() ? 0xFF6A3A : 0xB03A24, tv.on() ? Shapes3d.GLOW : light);
+                final float slide = 6.2F - tv.volume() * 0.28F, band = (tv.band() == TelevisionBlockEntity.Band.TV ? tv.channel() < 14 ? 0 : 1 : tv.band() == TelevisionBlockEntity.Band.FM ? 2 : 3) * 0.42F;
+                Shapes3d.box(stack.last(), white(buffers), slide - 0.2F, 3.0F, 4.55F, slide + 0.2F, 3.7F, 5, 0xD4D8DE, light);
+                Shapes3d.box(stack.last(), white(buffers), 3.75F - band, 3.0F, 4.55F, 4.1F - band, 3.7F, 5, 0xD4D8DE, light);
+            }
+        }
+        if (!tv.shows()) return;
+        TvPictures.quad(stack.last(), buffers, TvPictures.of(tv), set.left, set.top, set.front, set.wide, set.high);
+        final String label = label(tv), deck = deckLabel(tv);
+        final double x = set.left - 0.045 * set.wide, y = set.top - 0.4, z = set.front - 0.21;
+        final float dot = set.wide * 0.0085F;
+        if (label != null) text(stack, buffers, label, x, y, z, dot, ink(tv), Shapes3d.GLOW);
+        if (deck != null) text(stack, buffers, deck, x, y - 11 * dot, z, dot, ink(tv), Shapes3d.GLOW);
     }
 
     private static void teletype(TeletypeBlockEntity teletype, float partial, PoseStack stack, MultiBufferSource buffers, int light) {

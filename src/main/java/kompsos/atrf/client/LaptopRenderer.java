@@ -163,7 +163,7 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         if (cursor < 0 || bright < 1 || !DeskRenderer.cursorVisible()) return;
         final float w = (LEFT - RIGHT) / Terminal.COLS, h = (TOP - BOTTOM) / Terminal.ROWS;
         final float x = LEFT - cursor % Terminal.COLS * w, z = -TOP + cursor / Terminal.COLS * h;
-        final int ink = 0xFF000000 | ScreenPicture.rgb(7, laptop.screen.mono);
+        final int ink = 0xFF000000 | ScreenPicture.rgb(7, laptop.screen);
         final VertexConsumer glow = buffers.getBuffer(DeskRenderer.PLAIN_GLOW);
         glow.addVertex(pose, x, y - 0.02F, z + h * 0.8F).setColor(ink);
         glow.addVertex(pose, x, y - 0.02F, z + h).setColor(ink);

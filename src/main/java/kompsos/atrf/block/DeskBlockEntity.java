@@ -23,6 +23,8 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     final BlockPos[] hosts = new BlockPos[Piece.values().length];
     /** Which way the monitor looks: sixteenths of a turn to the right of the front, like a standing sign. */
     private int turn;
+    /** Which monitor stands here, if there is one. */
+    private Monitor monitor = Monitor.VIEWSCULK_14;
 
     public DeskBlockEntity(BlockPos pos, BlockState state) {
         super(AtRf.DESK_ENTITY.get(), pos, state);
@@ -137,6 +139,15 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         return turn;
     }
 
+    public Monitor monitor() {
+        return monitor;
+    }
+
+    /** Which one is going to stand here. */
+    public void expect(Monitor monitor) {
+        this.monitor = monitor;
+    }
+
     // ---------------------------------------------------------------- pieces
 
     /** Puts a piece in this space. A monitor looks at the player who places it. */
@@ -148,6 +159,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
             Spot.set(level, worldPosition, getBlockState().setValue(DeskBlock.CHASSIS, kind).setValue(DeskBlock.OPEN, lidOpen), Block.UPDATE_ALL);
             if (!stack.has(DataComponents.CONTAINER) && stack.has(AtRf.DISK)) part(Slot.DISK1).set(AtRf.DISK, stack.get(AtRf.DISK)); // Picked up in 0.1.0.
         } else if (piece == Piece.MONITOR) {
+            if (stack.getItem() instanceof PieceItem item) monitor = item.monitor;
             final float front = getBlockState().getValue(DeskBlock.FACING).toYRot();
             turn = player == null ? 0 : Math.round((player.getYRot() + 180 - front) / 22.5F) & 15;
         }
@@ -156,7 +168,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     }
 
     ItemStack stackOf(Piece piece) {
-        return piece == Piece.CASE ? pack(new ItemStack(AtRf.CASES.get(kind()).get())) : new ItemStack(piece.item());
+        return piece == Piece.CASE ? pack(new ItemStack(AtRf.CASES.get(kind()).get())) : piece == Piece.MONITOR ? new ItemStack(AtRf.MONITORS.get(monitor).get()) : new ItemStack(piece.item());
     }
 
     /** Takes a piece away while others stay. Its cables drop. */
@@ -260,6 +272,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putByte("turn", (byte) turn);
+        if (monitor != Monitor.VIEWSCULK_14) tag.putString("monitor", monitor.id());
         for (Piece piece : Piece.values()) if (host(piece) != null) Spot.put(tag, "host_" + piece.property.getName(), host(piece));
     }
 
@@ -267,6 +280,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         turn = tag.getByte("turn") & 15;
+        monitor = Monitor.of(tag.getString("monitor"));
         for (Piece piece : Piece.values()) hosts[piece.ordinal()] = position(tag, "host_" + piece.property.getName());
         if (tag.hasUUID("disk") && !tag.contains("parts")) { // From 0.1.0, when everything was one piece.
             parts = Chassis.DELLSLATE_433D.factoryParts();
