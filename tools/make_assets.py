@@ -12,6 +12,7 @@ ASSETS, DATA = RES / "assets/atrf", RES / "data/atrf"
 
 CASE, SHADE, DARK = (201, 198, 182), (170, 167, 152), (75, 75, 80)
 WHITE, INK, SILVER, METAL = (238, 238, 234), (40, 40, 46), (206, 210, 216), (150, 154, 160)
+INSIDE = (154, 157, 163)
 BLACK, STEEL, BLUE = (26, 27, 31), (174, 178, 184), (47, 95, 168)
 SIDES = {"north": (0, 1), "south": (0, 1), "east": (2, 1), "west": (2, 1), "up": (0, 2), "down": (0, 2)}
 
@@ -22,7 +23,10 @@ def write(path, data):
 
 
 def tint(c, d):
-    return tuple(max(0, min(255, v + d)) for v in c)
+    """Darker or lighter. Shadows get a little colder and lights a little warmer, which is what a painter would do."""
+    if d < 0: d *= min(1, (sum(c) / 3 + 30) / 150)  # Otherwise dark colors would all end up black
+    k = max(-1, min(1, d / 80))
+    return tuple(max(0, min(255, round(v + d + warm * k))) for v, warm in zip(c, (4, 0, -7)))
 
 
 def even(x0, y0, x1, y1):
@@ -46,7 +50,8 @@ class Face:
         return f
 
     def dot(self, x, y, c):
-        if 0 <= x < self.w and 0 <= y < self.h: self.img.putpixel((self.x + int(x), self.y + int(y)), tuple(c) + (255,))
+        """Without a color it becomes a hole. Only whole pixels can be holes, see small."""
+        if 0 <= x < self.w and 0 <= y < self.h: self.img.putpixel((self.x + int(x), self.y + int(y)), tuple(c) + (255,) if c else (0, 0, 0, 0))
 
     def get(self, x, y):
         return self.img.getpixel((self.x + x, self.y + y))[:3]
@@ -90,6 +95,12 @@ class Face:
         """Letters are drawn after the picture is made coarse, so that they stay readable. The place still counts in dots."""
         self.small(lambda f: f.letters(x // 2, y // 2, words, c))
 
+    def line(self, points, c):
+        """Along the points, straight or at 45 degrees."""
+        for (x, y), (u, v) in zip(points, points[1:]):
+            n = max(abs(u - x), abs(v - y), 1)
+            for i in range(n + 1): self.dot(round(x + (u - x) * i / n), round(y + (v - y) * i / n), c)
+
     def small(self, draw):
         """Draws with whole pixels after the picture is made coarse."""
         self.late.append((self.over, draw))
@@ -129,19 +140,65 @@ def ramp(c, d):
     return tuple(max(0, min(255, round(v))) for v in (r + 5 * k, g + 2 * k, b - 7 * k))
 
 
+def clusters(rng, w, h, sx, sy, least=0.3):
+    """Soft patches of one step lighter or darker, as somebody would dab them on. The numbers are how large the patches are."""
+    grid = [[rng.uniform(-1, 1) for _ in range(w // sx + 3)] for _ in range(h // sy + 3)]
+    ox, oy = rng.random(), rng.random()
+
+    def at(x, y):
+        u, v = x / sx + ox, y / sy + oy
+        i, j = int(u), int(v)
+        p, q = u - i, v - j
+        p, q = p * p * (3 - 2 * p), q * q * (3 - 2 * q)
+        n = (grid[j][i] * (1 - p) + grid[j][i + 1] * p) * (1 - q) + (grid[j + 1][i] * (1 - p) + grid[j + 1][i + 1] * p) * q
+        return 1 if n > least else -1 if n < -least else 0
+    return [[at(x, y) for x in range(w)] for y in range(h)]
+
+
+def surface(rng, side, w, h, mat):
+    """How much lighter or darker every pixel of a plain side is. Light comes from above, so only an edge that faces up catches it."""
+    if mat == "flat" or w * h < 9: return [[0] * w for _ in range(h)]
+    upright = side not in ("up", "down")
+    patch = {"metal": (9, 1, 5), "wood": (10, 1, 9), "board": (6, 5, 2)}.get(mat, (6, 4, 3))
+    marks = clusters(rng, w, h, *patch[:2]) if w * h > 40 else [[0] * w for _ in range(h)]
+    shade = [[v * patch[2] for v in row] for row in marks]
+    if mat == "metal" and w > 7 and h > 5:  # The sky in it, at a slant
+        at = rng.randrange(w // 4, w // 2 + 1)
+        for y in range(h):
+            for x in range(w):
+                d = x + y * (1 if upright else 0.7) - at
+                if 0 <= d < 2 or 3 <= d < 4: shade[y][x] += 9
+    if upright and h > 3:
+        for x in range(w):
+            shade[0][x] = 15
+            if h > 5: shade[h - 1][x] = -13
+    elif side == "up":
+        for y in range(h):
+            for x in range(w): shade[y][x] += 5
+    elif side == "down": shade = [[v - 12 for v in row] for row in shade]
+    return shade
+
+
+def px(draw, turned=False):
+    """A painter that works on whole pixels. Turned is for the top of a thing, as somebody in front of it sees it."""
+    return lambda f: (f.turned() if turned else f).small(draw)
+
+
 class Atlas:
     """Packs one picture per cube face into one texture.
 
-    Pictures are drawn with fine dots per model unit. When it is saved, every two by two dots become one pixel, and the plain
-    surfaces get bright and dark edges and a few specks. That keeps the pixels as large as they look good next to Minecraft's own.
+    Pictures are drawn with fine dots per model unit. When it is saved, every two by two dots become one pixel, which keeps
+    the pixels as large as they look good next to Minecraft's own. Plain surfaces are painted by what they are made of,
+    see surface. Only edges that catch the light get a highlight: a frame around every side would look like a pillow.
     """
 
     def __init__(self, name, size, fine=1):
         self.name, self.size, self.fine = name, size, fine
         self.img = Image.new("RGBA", (size, size), CASE + (255,))
         self.x = self.y = self.row = 0
-        self.rng = random.Random(433)
+        self.rng = random.Random(name)
         self.elements, self.sides, self.coarse = [], [], None
+        self.mat = "plastic"
         self.shared = None  # A dictionary here lets plain sides of the same size and color use one picture.
 
     def region(self, w, h):
@@ -154,8 +211,9 @@ class Atlas:
         self.row = max(self.row, h)
         return at
 
-    def box(self, a, b, color=CASE, paint=None, skip=(), glow=False, turn=None):
-        """Every side gets a light upper edge and a dark lower one. Paint has a function for some sides, which gets a {@link Face}."""
+    def box(self, a, b, color=CASE, paint=None, skip=(), glow=False, turn=None, mat=None):
+        """Paint has a function for some sides, which gets a {@link Face}. The material is plastic, metal, wood, board or flat."""
+        mat = mat or ("metal" if tuple(color) in (SILVER, METAL, STEEL, INSIDE) else self.mat)
         faces = {}
         for side, (u, v) in SIDES.items():
             if side in skip:
@@ -169,7 +227,7 @@ class Atlas:
                 face = Face(self.img, x0, y0, w, h)
                 face.rect(0, 0, w, h, color)
                 if paint and side in paint: paint[side](face)
-                self.sides.append((face, tuple(color), glow))
+                self.sides.append((face, tuple(color), glow, side, mat))
             w, h = w + w % 2, h + h % 2
             k = 16 / self.size
             faces[side] = {"uv": [x0 * k, y0 * k, (x0 + w) * k, (y0 + h) * k], "texture": "#all"}
@@ -196,28 +254,15 @@ class Atlas:
     def pixels(self):
         out = Image.new("RGBA", (self.size // 2, self.size // 2), CASE + (255,))
         far = lambda a, b: sum(abs(p - q) for p, q in zip(a, b))
-        for face, color, glow in self.sides:
+        for face, color, glow, side, mat in self.sides:
             w, h = (face.w + 1) // 2, (face.h + 1) // 2
-            grid = [[None] * w for _ in range(h)]
+            shade = surface(self.rng, side, w, h, "flat" if glow else mat)
             for y in range(h):
                 for x in range(w):
                     dots = [face.get(i, j) for j in range(y * 2, min(face.h, y * 2 + 2)) for i in range(x * 2, min(face.w, x * 2 + 2))]
                     # Small things win over the surface they are on.
-                    grid[y][x] = max(set(dots), key=lambda c: (dots.count(c) + (0.9 if far(c, color) > 60 else 0), far(c, color), c))
-            shade = [[0] * w for _ in range(h)]
-            for _ in range(w * h // 18 if w > 3 and h > 3 and not glow else 0):
-                x, y, d = self.rng.randrange(w), self.rng.randrange(h), self.rng.choice((-13, -9, 9))
-                for i in range(self.rng.randint(1, 3)):
-                    if x + i < w: shade[y][x + i] = d
-            for y in range(h):
-                for x in range(w):
-                    c = grid[y][x]
-                    if far(c, color) < 90 and not glow:  # The surface itself
-                        base = sum(p - q for p, q in zip(c, color)) / 3 * 1.3
-                        d = shade[y][x] if base == 0 else base
-                        if h > 2: d += 22 if y == 0 else -26 if y == h - 1 else 0
-                        if w > 2: d += 14 if x == 0 else -16 if x == w - 1 else 0
-                        c = ramp(color, d) if far(c, tint(color, base / 1.3)) < 12 else ramp(c, d - base)
+                    c = max(set(dots), key=lambda c: (dots.count(c) + (0.9 if far(c, color) > 60 else 0), far(c, color), c))
+                    if far(c, color) < 100: c = ramp(c, shade[y][x])
                     out.putpixel((face.x // 2 + x, face.y // 2 + y), tuple(c) + (255,))
             small = Face(out, face.x // 2, face.y // 2, w, h)
             for over, draw in face.late: draw(small.turned() if over else small)
@@ -245,7 +290,6 @@ def big(scale):
             "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, 2, 0], "scale": [min(1.8, scale * 0.55)] * 3}}
 
 
-INSIDE = (154, 157, 163)
 BEHIND = (0, 0, -1)  # Room for the cables behind a case, see Chassis.BEHIND
 HELD = {"thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.5, 0], "scale": [0.375] * 3},
         "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 3, 0], "scale": [0.4] * 3},
@@ -507,254 +551,312 @@ def cases():
 
 def boards():
     """Drawn as large as they are, with the sockets where the slots are."""
-    def board(name, color, line, heatsink, badge, modern):
-        a = Atlas(name, 128, 4)
+    def board(name, color, line, heatsink, badge, modern, look=0):
+        """Modern ones have plastic clips at the memory and white card slots. The look moves around what has no fixed place."""
+        a = Atlas(name, 256, 8)
+        a.mat = "flat"
         shift = (8 - 5.9, 8 - 0.9, 8 - 10.6)
         box = lambda p, q, *args, **kw: a.box([p[i] + shift[i] for i in range(3)], [q[i] + shift[i] for i in range(3)], *args, **kw)
-        silk = tint(color, 90)
+        silk, pad = tint(color, 84), (188, 172, 128)
 
-        def traces(f):
-            for i in range(5): f.rect(15 + i % 2, 3 + i * 3, 18, 4 + i * 3, line)                   # From the processor to the memory
-            for i in range(4): f.rect(20 + i * 3, 16, 21 + i * 3, 19 + i, line)
-            for i in range(6): f.rect(3 + i * 4, 21 + i % 3, 4 + i * 4, f.h - 3 - i % 2 * 3, line)   # Down between the cards
-            for y in (20, 38): f.rect(3, y, f.w - 6, y + 1, line)
-            f.rect(17, 0, f.w - 1, 1, silk); f.rect(17, 0, 18, 3, silk)
-            for x, y in ((1, 1), (f.w - 3, 1), (1, f.h - 3), (f.w - 3, f.h - 3)): f.rect(x, y, x + 2, y + 2, GOLD); f.dot(x, y, tint(color, -40))
-            f.art(f.w - 2 - len(badge[0]), f.h - 9, badge, {"w": (236, 236, 236), "k": (24, 24, 26), "y": GOLD, "r": (204, 48, 42), "b": (90, 140, 226)})
+        def traces(g):
+            """34 by 39 pixels. The back of the case is at the bottom, the memory on the left and the processor on the right."""
+            for i in range(6): g.line([(16, 3 + i * 2), (17 + i // 2, 3 + i * 2)], line)                          # From the memory to the processor
+            for i in range(7): g.line([(18 + i * 2, 16), (18 + i * 2, 17 + i % 2), (17 + i * 2, 20 + i % 2)], line)     # And on to the chip that ties it all together
+            for i in range(5): g.line([(1 + i, 19), (1 + i, 24 + i * 2), (6, 29 + i)], line)                            # Around the left edge
+            for y in (24, 27, 30, 33): g.line([(4, y), (24, y)], line)                                             # Along the cards
+            for i in range(3): g.line([(31 + i, 14), (31 + i, 17 + i), (28 + i, 20 + i), (28 + i, 30)], line)
+            for x, y in ((8, 25), (12, 28), (19, 31), (17, 25), (22, 28), (10, 34), (3, 20), (27, 19)): g.dot(x, y, pad)
+            for x, y in ((0, 0), (g.w - 1, 0), (0, g.h - 1), (g.w - 2, g.h // 2 - 2)): g.dot(x, y, (206, 190, 140))      # Holes for the screws
+            for x in range(18, 33): g.dot(x, 0, silk) if x % 5 else None                                            # What is printed on it
+            for x, y, w in ((25, 19, 3), (3, 17, 4), (14, 20, 2), (19, 37, 4)): g.rect(x, y, x + w, y + 1, silk)
+            f = g.turned()
+            f.art(2, 6 + look * 2, badge, {"w": (232, 232, 228), "k": (24, 24, 26), "y": GOLD, "r": (204, 48, 42), "b": (110, 156, 230)})
 
-        box([1.6, 0.5, 5.7], [10.2, 0.9, 15.5], color, paint={"up": traces})
-        socket = (232, 226, 206) if not modern else (214, 220, 226)
+        def under(g):
+            for i in range(9): g.line([(2 + i * 3, 2 + i), (2 + i * 3, 20), (5 + i * 3, 23), (5 + i * 3, 36 - i % 3)], line)
+            for x in range(3, g.w - 2, 3):
+                for y in range(4, g.h - 3, 4): g.dot(x, y, pad)
+        box([1.6, 0.65, 5.7], [10.2, 0.9, 15.5], color, paint={"up": px(traces), "down": px(under)}, mat="board")
 
-        def holes(f):
-            for x in range(1, f.w - 1):
-                for y in range(1, f.h - 1):
-                    if not (5 <= x < f.w - 5 and 5 <= y < f.h - 5) and (x + y) % 2: f.dot(x, y, tint(socket, -90))
-            f.rect(5, 5, f.w - 5, f.h - 5, tint(socket, -26))
-        box([6, 0.9, 5.95], [9.6, 1.1, 9.6], socket, skip=("down",), paint={"up": holes})
-        groove = lambda f: f.rect(1, f.h // 2 if f.h > 2 else 1, f.w - 1, f.h // 2 + 1, (26, 26, 30))
-        bank = (232, 226, 206) if not modern else (46, 46, 52)
+        # The socket of the processor, with a lever on its side
+        socket = (226, 220, 200) if not modern else (208, 214, 220)
+
+        def holes(g):
+            for x in range(g.w):
+                for y in range(g.h):
+                    ring = min(x, y, g.w - 1 - x, g.h - 1 - y)
+                    if 1 <= ring <= 3 and (x + y) % 2: g.dot(x, y, tint(socket, -96))
+                    elif ring > 3: g.dot(x, y, tint(socket, -40))
+            g.dot(1, 1, socket)
+        box([6, 0.9, 6], [9.5, 1.15, 9.5], socket, skip=("down",), paint={"up": px(holes)})
+        box([9.52, 0.92, 6.2], [9.68, 1.1, 9.5], STEEL, skip=("down",))
+
+        groove = px(lambda g: (g.rect(0, g.h // 2, g.w, g.h // 2 + 1, (24, 24, 28)), g.dot(g.w // 2, g.h // 2, bank)))
+        bank = (222, 216, 196) if not modern else (48, 48, 54)
         for z in (6, 7.3, 8.6, 9.9):
-            box([1.7, 0.9, z - 0.12], [5.7, 1.2, z + 0.62], bank, skip=("down",), paint={"up": groove})
-            for x in (1.62, 5.55): box([x, 0.9, z], [x + 0.2, 1.7, z + 0.5], (236, 236, 230) if modern else METAL, skip=("down",))
-        deep = lambda f: f.rect(f.w // 2 if f.w > 2 else 1, 1, (f.w // 2 if f.w > 2 else 1) + 1, f.h - 1, (22, 22, 26))
-        for x in (2.9, 5.4, 7.9): box([x - 0.17, 0.9, 11], [x + 0.57, 1.25, 14.6], (82, 52, 40) if not modern else (240, 238, 230), skip=("down",), paint={"up": deep})
+            box([1.8, 0.9, z - 0.12], [5.6, 1.2, z + 0.62], bank, skip=("down",), paint={"up": groove})
+            for x in (1.62, 5.55):
+                box([x, 0.9, z], [x + 0.22, 1.65, z + 0.5], (232, 230, 222) if modern else STEEL, skip=("down",))
+        if modern:
+            deep = px(lambda g: [g.rect(g.w // 2, 1 if y == 0 else y, g.w // 2 + 1, y1, (30, 28, 28)) for y, y1 in ((0, 4), (5, g.h - 1))])
+            tone = (232, 230, 220)
+        else:
+            deep = px(lambda g: [g.rect(g.w // 2, 1 if y == 0 else y, g.w // 2 + 1, y1, (16, 14, 14)) for y, y1 in ((0, 9), (10, g.h - 1))])
+            tone = (66, 50, 44)
+        for i, x in enumerate((2.9, 5.4, 7.9)):
+            c = tone if not (modern and look == 2 and i == 2) else (128, 92, 62)                                  # The brown one is for a fast picture card
+            box([x - 0.17, 0.9, 11], [x + 0.57, 1.3, 14.6], c, skip=("down",), paint={"up": deep})
+
         # The chip that ties it all together, some with a little heat sink
-        chip(box, "up", 6.3, 0.9, 10, 0.9, 0.75)
+        chip(box, "up", 6.2, 0.9, 10, 1, 0.8)
         if heatsink != CHIP:
-            for i in range(3): box([6.35 + i * 0.3, 1.04, 10.05], [6.5 + i * 0.3, 1.4, 10.7], heatsink, skip=("down",))
-        chip(box, "up", 4.05, 0.9, 11.4, 0.6, 1.1, color=(44, 44, 50))
-        chip(box, "up", 6.6, 0.9, 12.2, 0.55, 0.9)
-        box([4.12, 1.04, 11.6], [4.58, 1.06, 12.3], WHITE, skip=("down",))                            # The BIOS has a paper on it
-        for x, z in ((9.9, 6.3), (9.9, 7), (9.9, 7.7), (9.9, 8.4)): can(box, x, 0.9, z, 0.17, 0.5)
-        for x, z in ((8.2, 10.3), (8.6, 10.3), (6.7, 14)): can(box, x, 0.9, z, 0.15, 0.4, (30, 32, 38))
-        coin = lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (222, 226, 232))
-        box([8.85, 0.9, 13.1], [9.75, 1.05, 13.8], (196, 200, 206), skip=("down",), paint={"up": coin})  # The battery of the clock
-        box([8.95, 0.9, 13], [9.65, 1.05, 13.9], (196, 200, 206), skip=("down",), paint={"up": coin})
-        pins = lambda f: [f.dot(x, y, GOLD) for x in range(f.w) for y in range(1, f.h - 1) if y % 2]
-        box([9.2, 0.9, 10.6], [9.65, 1.25, 12.8], (46, 78, 150) if modern else (40, 40, 46), skip=("down",), paint={"up": pins})
-        box([9.8, 0.9, 11.2], [10.15, 1.5, 12.7], (240, 238, 230), skip=("down",))
-        box([8.7, 0.9, 14.5], [10, 1.9, 15.5], SILVER, skip=("down",), paint={"south": lambda f: (f.rect(1, 1, 2, f.h - 1, (138, 95, 192)), f.rect(3, 1, 4, f.h - 1, (79, 166, 106)))})
+            for i in range(3): box([6.2 + i * 0.375, 1.04, 10], [6.45 + i * 0.375, 1.45, 10.8], heatsink, skip=("down",), mat="metal")
+        # The chip with the first program sits in a socket, with a paper on it
+        z = 11.3 + look * 0.9
+        box([3.95, 0.9, z], [4.7, 1, z + 1.3], (110, 96, 84), skip=("down",)); box([4.05, 1, z + 0.05], [4.6, 1.2, z + 1.25], (46, 46, 52), skip=("down",))
+        box([4.05, 1.21, z + 0.25], [4.6, 1.22, z + 1.05], (234, 232, 224), skip=("down", "north", "south", "east", "west"), paint={"up": px(lambda g: (g.rect(0, 0, 1, g.h, tint(line, 30)), g.dot(1, 1, INK)))})
+        chip(box, "up", 6.5, 0.9, 11.6 + (look == 1) * 1.6, 0.6, 0.9)
+        chip(box, "up", 4.05, 0.9, 13.3 - look * 1.0 if look else 13.3, 0.55, 0.55)
+        if not modern:
+            for i in range(3): box([2, 0.9, 11.2 + i * 1.1], [2.5, 1.05, 12 + i * 1.1], CHIP, skip=("down",), paint={"up": px(lambda g: g.dot(0, 0, tint(CHIP, 50)))})  # Fast memory of its own
+        # What makes the voltage of the processor: coils, capacitors and what they feed
+        blue, black_ = (44, 66, 122), (48, 50, 58)
+        for i, z in enumerate((5.95, 6.6, 7.25, 7.9)): can(box, 9.97, 0.9, z, 0.19, 0.55, blue if look != 1 else black_)
+        for x, z in (((8.2, 10.2), (8.7, 10.2), (6.65, 14.2)), ((7.7, 10.15), (8.2, 10.15), (4.3, 10.8 + 3.9)), ((8.5, 10.3), (6.7, 13.2), (6.7, 14.2)))[look]: can(box, x, 0.9, z, 0.17, 0.45, black_ if look != 1 else blue)
+        if modern: box([9.72, 0.9, 8.35], [10.15, 1.2, 8.8], (128, 84, 52), skip=("down",), paint={"up": px(lambda g: g.dot(0, 0, (44, 40, 38)))})
+        # The battery of the clock in its holder
+        coin = px(lambda g: ([g.dot(x, y, None) for x in (0, g.w - 1) for y in (0, g.h - 1)], g.rect(1, 1, 2, 2, (244, 246, 250)), g.rect(1, g.h - 1, g.w - 1, g.h, (150, 154, 162))))
+        box([8.8, 0.9, 13.2], [9.8, 1, 14.2], black_, skip=("down",)); box([8.8, 1.06, 13.2], [9.8, 1.08, 14.2], (206, 210, 216), paint={"up": coin}, skip=("down", "north", "south", "east", "west"))
+        # Plugs for the disks, the power supply and the keyboard
+        pins = px(lambda g: [g.dot(x, y, GOLD) for x in range(g.w) for y in range(1, g.h - 1) if y % 2 and x < 2])
+        for x in (9.05, 9.6) if modern else (9.3,): box([x, 0.9, 10.7], [x + 0.45, 1.2, 12.7], (46, 74, 140) if modern and x > 9.1 else (40, 40, 46), skip=("down",), paint={"up": pins})
+        box([9.0 if modern else 8.6, 0.9, 9.75], [10.1, 1.35, 10.25], (232, 230, 220), skip=("down",), paint={"up": px(lambda g: [g.dot(x, y, (92, 88, 80)) for x in range(g.w) for y in range(g.h) if x % 2 == 0])})
+        behind = px(lambda g: [(g.dot(x, y, (40, 40, 46)), g.dot(x + 1, y, c)) for x, y, c in ((1, 1, (138, 95, 192)), (3, 1, (79, 166, 106)))])
+        box([8.7, 0.9, 14.6], [10, 1.75, 15.5], SILVER, skip=("down",), paint={"south": behind}, mat="metal")
         a.save_texture()
         a.model(f"item/{name}", display={**big(1.35), "gui": {"rotation": [45, 25, 0], "scale": [1.35] * 3}})
 
-    board("dellslate_d433", (40, 118, 66), (70, 154, 94), CHIP, ["bbb", "b.b", "bbb"], False)
-    board("blockway_b5", (198, 178, 124), (166, 144, 92), CHIP, ["wkw", "kkw", "wwk"], True)
-    board("gigablock_ga486", (32, 80, 168), (72, 124, 208), (212, 140, 40), ["yyy", "y..", "y.y", "yyy"], False)
-    board("pickaxe_d5", (28, 92, 70), (56, 140, 108), (190, 194, 200), ["bbb", ".b.", ".b."], True)
-    board("sunflower_u2", (84, 70, 130), (124, 108, 176), (222, 178, 60), ["y.y", ".k.", "y.y"], True)
-    board("asustone_pvi", (44, 62, 92), (84, 106, 146), CHIP, ["www", "w.w", "www"], False)
-    board("asustone_p55", (38, 42, 60), (86, 94, 128), (90, 130, 200), ["ww.", "w.w", "ww."], True)
-    board("gigablock_ga586", (36, 88, 184), (82, 134, 222), (212, 140, 40), ["yyy", "y..", "y.y", "yyy"], True)
-    board("asustone_xg", (30, 32, 38), (90, 92, 100), GOLD, ["y.y", ".y.", "y.y"], True)
-    board("minestar_ms5", (150, 34, 34), (194, 70, 62), (60, 60, 68), ["k..k", ".kk.", "kkkk", "k..k"], True)
+    alu = (186, 190, 198)
+    board("dellslate_d433", (44, 110, 70), (70, 142, 94), CHIP, ["bbb", "b.b", "bbb"], False)
+    board("blockway_b5", (184, 164, 116), (156, 136, 90), CHIP, ["wkw", "kkw", "wwk"], True, 1)
+    board("gigablock_ga486", (40, 82, 154), (72, 118, 192), (206, 150, 70), ["yyy", "y..", "y.y", "yyy"], False, 1)
+    board("pickaxe_d5", (36, 92, 74), (60, 132, 106), alu, ["bbb", ".b.", ".b."], True)
+    board("sunflower_u2", (88, 76, 126), (122, 108, 166), (212, 176, 84), ["y.y", ".k.", "y.y"], True, 1)
+    board("asustone_pvi", (52, 66, 92), (84, 104, 140), CHIP, ["www", "w.w", "www"], False, 2)
+    board("asustone_p55", (48, 52, 68), (84, 92, 120), (88, 120, 176), ["ww.", "w.w", "ww."], True, 2)
+    board("gigablock_ga586", (44, 90, 170), (80, 130, 210), (206, 150, 70), ["yyy", "y..", "y.y", "yyy"], True, 2)
+    board("asustone_xg", (42, 44, 50), (84, 86, 94), (206, 172, 84), ["y.y", ".y.", "y.y"], True, 2)
+    board("minestar_ms5", (142, 44, 42), (182, 76, 68), (84, 86, 94), ["k..k", ".kk.", "kkkk", "k..k"], True)
 
 
-def disc(name="minestone_disc", label=(104, 186, 78), tone=(0, 0, 0)):
+def disc(name="minestone_disc", label=(104, 186, 78), tone=(0, 0, 0), art=None):
+    """Two round pictures with a rim between them."""
+    import math
     a = Atlas(name, 128, 8)
-    rows = ((-1.8, 1.1), (-1.45, 1.45), (-0.9, 1.8), (0.9, 1.45), (1.45, 1.1), (1.8, 0))
+    R, mid = 1.875, 8
 
-    def shine(z0, half):
-        """Light on the tracks: bands of color that turn around the middle."""
-        import math
+    def round_(g, hole=0.9):
+        for y in range(g.h):
+            for x in range(g.w):
+                d = math.hypot(x + 0.5 - g.w / 2, y + 0.5 - g.h / 2)
+                if d > g.w / 2 + 0.05 or d < hole: g.dot(x, y, None)
 
-        def paint(f):
-            for y in range(f.h):
-                for x in range(f.w):
-                    dx, dz = (x + 0.5) / 8 - half, (y + 0.5) / 8 + z0
-                    r, t = (dx * dx + dz * dz) ** 0.5, math.atan2(dz, dx) * 2
-                    glow = max(0, math.cos(t - 0.7)) ** 3
-                    c = [198 + tone[k] + 34 * glow + 40 * glow * math.sin(r * 4 + k * 2.1) for k in range(3)]
-                    if r > 1.68: c = [v - 34 for v in c]
-                    f.dot(x, y, [int(max(0, min(255, v))) for v in c])
-        return paint
-    for (z0, half), (z1, _) in zip(rows, rows[1:]): a.box([8 - half, 7.92, 8 + z0], [8 + half, 8.08, 8 + z1], (206, 214, 226), paint={"up": shine(z0, half), "down": shine(z0, half)})
+    def tracks(g):
+        """Light on the tracks: wedges of color that turn around the middle."""
+        for y in range(g.h):
+            for x in range(g.w):
+                dx, dy = x + 0.5 - g.w / 2, y + 0.5 - g.h / 2
+                r, t = math.hypot(dx, dy), (math.atan2(dy, dx) + 0.5) % math.pi
+                c = [198 + tone[k] for k in range(3)]
+                if r < 2.3: c = [222, 226, 232]
+                elif r < 3.1: c = [150 + tone[k] // 2 for k in range(3)]
+                elif t < 0.75: c = ((244, 176, 170), (246, 232, 150), (164, 232, 172), (150, 200, 246), (206, 170, 240))[min(4, int(t / 0.15))]
+                elif 1.5 < t < 1.9: c = [min(255, v + 34) for v in c]
+                elif r > g.w / 2 - 1: c = [v - 30 for v in c]
+                g.dot(x, y, c)
+        round_(g)
 
-    def top(f):
-        f = f.turned()
-        f.rect(0, 0, f.w, f.h, label); f.rect(0, 0, f.w, 1, tint(label, 30)); f.rect(0, f.h - 1, f.w, f.h, tint(label, -30))
-        f.pixels(2, 2, ("sr", "rs") if name == "minestone_disc" else ("yy", "yw"), {"s": (150, 154, 158), "r": (200, 60, 48), "y": (238, 206, 96), "w": WHITE})
-        f.rect(8, 2, 14, 4, WHITE); f.rect(4, 12, 12, 14, tint(label, 50))
-    a.box([7, 8.08, 7], [9, 8.1, 9], label, paint={"up": top}, skip=("down",))
-    a.box([7.75, 8.1, 7.75], [8.25, 8.12, 8.25], (40, 42, 48), skip=("down",))
+    def printed(g):
+        g = g.turned()
+        for y in range(g.h):
+            for x in range(g.w):
+                r = math.hypot(x + 0.5 - g.w / 2, y + 0.5 - g.h / 2)
+                g.dot(x, y, (206, 210, 216) if r > g.w / 2 - 1.1 or r < 2.2 else label)
+        if art: art(g)
+        round_(g)
+    lo, hi = [mid - R, 7.95, mid - R], [mid + R, 8.05, mid + R]
+    a.box([lo[0], 8.04, lo[2]], hi, SILVER, paint={"up": px(printed)}, skip=("down", "north", "south", "east", "west"), mat="flat")
+    a.box(lo, [hi[0], 7.96, hi[2]], SILVER, paint={"down": px(tracks)}, skip=("up", "north", "south", "east", "west"), mat="flat")
+    half = R * 0.41
+    for turn in (0, 45):  # The rim, in eight pieces
+        k = {"turn": ("y", turn, (8, 8, 8)), "mat": "flat"}
+        a.box([mid - half, 7.96, mid - R], [mid + half, 8.04, mid + R], (222, 226, 232), skip=("up", "down", "east", "west"), **k)
+        a.box([mid - R, 7.96, mid - half], [mid + R, 8.04, mid + half], (222, 226, 232), skip=("up", "down", "north", "south"), **k)
     a.save_texture()
-    a.model(f"item/{name}", display={**big(3.4), "gui": {"rotation": [60, 20, 0], "scale": [3.7] * 3}})
+    a.model(f"item/{name}", display={**big(3.6), "gui": {"rotation": [60, 25, 0], "scale": [3.6] * 3}})
 
 
 def monitor():
     a = Atlas("viewsculk_14", 256, 4)
-    back = (190, 187, 171)
+    back, shadow = (190, 187, 171), (118, 115, 104)
 
-    def glass(f):  # Dark, with the light of a window in one corner
-        f.rect(4, 8, f.w - 4, f.h - 8, (30, 35, 36))
-        for y in range(9, f.h - 9):
-            for x in range(5, f.w - 5):
-                d = (x - 5) + (y - 9)
-                if d < 9: f.dot(x, y, (44, 51, 52))
-                elif 11 < d < 14: f.dot(x, y, (38, 44, 45))
+    def glass(g):  # Dark, with the light of a window in one corner
+        g.rect(2, 4, g.w - 2, g.h - 4, (34, 40, 40))
+        for y in range(5, g.h - 5):
+            for x in range(3, g.w - 3):
+                d = (x - 3) + (y - 5)
+                if d < 5 and d != 3: g.dot(x, y, (58, 67, 67) if d < 3 else (48, 56, 56))
+        for x in (2, g.w - 3):
+            for y in (4, g.h - 5): g.dot(x, y, (64, 62, 58))
 
-    def chin(f):
-        f.rect(3, 2, 8, 6, (20, 120, 130)); f.rect(4, 3, 7, 5, (41, 223, 235))
-        f.rect(10, 3, 22, 4, tint(CASE, -70)); f.rect(10, 5, 18, 6, tint(CASE, -44))
-        for x in (28, 33): f.rect(x, 2, x + 3, 6, tint(CASE, -56)); f.rect(x, 2, x + 3, 3, tint(CASE, -86)); f.dot(x + 1, 4, tint(CASE, 20))  # Brightness and contrast
+    def chin(g):  # The eye of the maker, two wheels for brightness and contrast, and the switch beside its lamp
+        g.rect(1, 1, 3, 3, (20, 120, 130)); g.dot(1, 1, (41, 223, 235)); g.rect(4, 2, 8, 3, tint(CASE, -60))
+        for x in (11, 14): g.rect(x, 1, x + 2, 3, tint(CASE, -84)); g.dot(x, 1, tint(CASE, -30))
+        g.rect(17, 1, 20, 3, tint(CASE, -18)); g.rect(17, 1, 20, 2, tint(CASE, 24))
 
-    def top(f): slits(f, 6, 3, f.w - 6, f.h - 3, back)
-    def behind(f):
-        slits(f, 5, 4, f.w - 5, 15, back)
-        f.rect(4, 18, 16, 26, (226, 224, 214)); f.rect(5, 19, 13, 20, INK); f.rect(5, 21, 15, 22, (150, 150, 146)); f.rect(5, 23, 12, 24, (150, 150, 146))
-        plug(f, 16, f.h - 6, (90, 92, 100))
-    side = lambda f: slits(f, 3, 5, f.w - 3, 16, back)
-    a.box([4, 0, 7.4], [12, 0.5, 14], tint(CASE, -22), skip=("down",))
-    a.box([5.5, 0.5, 8.4], [10.5, 1, 13], SHADE, skip=("up", "down"))
-    a.box([2, 1, 6], [14, 12, 9], paint={"north": glass})
-    a.box([2, 10.2, 5.4], [14, 12, 6], skip=("south",))
-    a.box([2, 1, 5.4], [14, 2.8, 6], skip=("south",), paint={"north": chin})
-    for x in (2, 13.2): a.box([x, 2.8, 5.4], [x + 0.8, 10.2, 6], skip=("south", "up", "down"))
-    # The bezel falls away towards the glass, all around the picture.
-    a.box([2.8, 10, 5.65], [13.2, 10.2, 6], tint(CASE, -96), skip=("south", "up"))
-    a.box([2.8, 2.8, 5.65], [13.2, 3, 6], tint(CASE, -40), skip=("south", "down"))
-    for x in (2.8, 13): a.box([x, 3, 5.65], [x + 0.2, 10, 6], tint(CASE, -66), skip=("south", "up", "down"))
-    a.box([2.5, 1.4, 9], [13.5, 11.6, 11.5], tint(back, 4), skip=("north",))
-    a.box([3.3, 2, 11.5], [12.7, 11, 15], back, paint={"up": top, "south": behind, "east": side, "west": side}, skip=("north",))
+    def grooves(x0, y0, y1): return px(lambda g: [g.rect(x, y0, x + 1, min(y1, g.h - 1), tint(back, -78)) for x in range(x0, g.w - x0, 2)])
+
+    def behind(g):
+        for x in range(3, g.w - 3, 2): g.rect(x, 1, x + 1, 4, tint(back, -78))
+        g.rect(2, 7, 9, 12, (224, 222, 212)); g.rect(2, 7, 9, 8, (40, 128, 136)); g.rect(3, 9, 8, 10, (150, 150, 146)); g.rect(3, 11, 6, 12, (150, 150, 146))
+        g.rect(g.w - 7, g.h - 6, g.w - 3, g.h - 3, INK); g.dot(g.w - 6, g.h - 5, STEEL); g.dot(g.w - 5, g.h - 5, STEEL)
+    a.box([3.5, 0, 7], [12.5, 0.5, 14], tint(CASE, -16), skip=("down",))
+    a.box([5.5, 0.5, 8.4], [10.5, 1.3, 13], SHADE, skip=("up", "down"))
+    a.box([2.3, 1.3, 6], [13.7, 11.7, 10.4], tint(back, 4), paint={"north": px(glass)})
+    a.box([2, 10.2, 5.4], [14, 12, 7], skip=())
+    a.box([2, 1, 5.4], [14, 2.8, 7], paint={"north": px(chin)})
+    for x in (2, 13.2): a.box([x, 2.8, 5.4], [x + 0.8, 10.2, 7], skip=("up", "down"))
+    # The frame falls away towards the glass, all around the picture.
+    a.box([2.8, 10, 5.65], [13.2, 10.2, 6], shadow, skip=("south", "up"), mat="flat")
+    a.box([2.8, 2.8, 5.65], [13.2, 3, 6], tint(CASE, -30), skip=("south", "down"), mat="flat")
+    for x in (2.8, 13): a.box([x, 3, 5.65], [x + 0.2, 10, 6], tint(CASE, -56), skip=("south", "up", "down"), mat="flat")
+    # Around the tube it gets narrower, with a roof that slopes down
+    a.box([3, 1.8, 10.4], [13, 9.75, 14.7], back, paint={"south": px(behind), "east": grooves(2, 7, 13), "west": grooves(2, 7, 13)}, skip=("north",))
+    a.box([3, 9.4, 10.4], [13, 11.4, 15.05], back, paint={"up": px(lambda g: [g.rect(x, 2, x + 1, g.h - 2, tint(back, -78)) for x in range(3, g.w - 3, 2)])}, skip=("down", "north"), turn=("x", 22.5, (8, 11.4, 10.4)))
     a.save()
     a.model("item/viewsculk_14", (0, 2, -2), display={
         "gui": {"rotation": [30, 45, 0], "scale": [0.68] * 3},
         "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
 
 
-KEY_ROWS = [0]
-
-
 def keys(row, color, marks=None):
-    """Paints one row of keys as somebody in front of them sees it. The row is a list of widths in dots, below zero for a gap."""
-    KEY_ROWS[0] += 1
-    odd = KEY_ROWS[0] % 2  # So that light and dark keys don't make stripes across the rows
-
-    def paint(f):
-        f = f.turned()
-
-        def draw(g):
-            x = 0
-            for i, w in enumerate(row):
-                c = marks.get(i, color) if marks else color
-                end = g.w if i == len(row) - 1 else round((x * 2 + abs(w)) / 2)
-                for k in range(x, end):
-                    for y in range(g.h): g.dot(k, y, tint(c, (8 if y == 0 and g.h > 1 else 0) - (sum(c) // 20 if i % 2 == odd else 0)) if w > 0 else tint(color, -110))
-                x = end
-        f.small(draw)
-    return paint
+    """Paints one row of keys as somebody in front of them sees it: two pixels high, with the light on the top of every key and
+    its front in the shade. The row is a list of widths in pixels, below zero for a gap."""
+    def draw(g):
+        x = 0
+        for i, w in enumerate(row):
+            c = marks.get(i, color) if marks else color
+            for k in range(abs(w)):
+                if w < 0: g.rect(x + k, 0, x + k + 1, g.h, tint(color, -120))
+                else:
+                    g.dot(x + k, 0, tint(c, 12 if k == 0 else -14 if k == w - 1 and w > 1 else 2))
+                    for y in range(1, g.h): g.dot(x + k, y, tint(c, -40 if k < w - 1 or w == 1 else -58))
+            x += abs(w)
+        if x < g.w: g.rect(x, 0, g.w, g.h, tint(color, -120))
+    return px(draw, True)
 
 
 def keyboard():
-    a = Atlas("dellslate_keyboard", 128, 4)
-    light, dark = (228, 225, 210), (170, 168, 156)
+    a = Atlas("dellslate_keyboard", 256, 8)
+    light, dark = (226, 222, 206), (172, 169, 156)
 
-    def top(f):
-        f = f.turned()
-        f.rect(1, 1, f.w - 1, 4, tint(CASE, -16))
-        for x in (34, 36, 38): f.dot(x, 2, (110, 160, 80))  # Num, caps and scroll lock
-        f.rect(3, 2, 9, 3, BLUE)
-    a.box([4.5, 0, 0.2], [15, 0.9, 4], paint={"up": top})
-    a.box([4.7, 0.9, 0.4], [14.8, 1, 3.1], tint(CASE, -70), skip=("down",))
-    g = -1
-    # Every row stands a little higher than the one before it.
-    a.box([4.9, 1, 0.5], [14.7, 1.22, 1.1], light, skip=("down",), paint={"up": keys((4, 3, 3, 12, 3, 3, g, 3, 3), light, {0: dark, 1: dark, 2: dark, 4: dark, 5: dark})})
-    a.box([4.9, 1, 1.1], [14.7, 1.27, 1.65], light, skip=("down",), paint={"up": keys((6, 3, 3, 3, 3, 3, 3, 4, g, 3, 3, 3), light, {0: dark, 7: dark})})
-    a.box([4.9, 1, 1.65], [14.7, 1.32, 2.2], light, skip=("down",), paint={"up": keys((5, 3, 3, 3, 3, 3, 3, 5, g, 3, 3, 3), light, {0: dark, 7: dark})})
-    a.box([4.9, 1, 2.2], [14.7, 1.4, 2.75], light, skip=("down",), paint={"up": keys((4, 3, 3, 3, 3, 3, 3, 3, 3, g, 3, 3, 3), light, {0: (200, 74, 58), 8: dark})})
+    def top(g):
+        g.rect(1, 0, 7, 1, tint(CASE, -30)); g.rect(1, 0, 3, 1, (62, 88, 140))                   # The badge
+        for x in (32, 34, 36): g.dot(x, 1, (112, 168, 84)); g.dot(x, 0, tint(CASE, -50))          # Num, caps and scroll lock
+        g.rect(0, g.h - 2, g.w, g.h - 1, tint(CASE, 10))
+    # It is higher at the back, and stands on two feet there
+    a.box([4.5, 0, 0.2], [15, 0.5, 4], tint(CASE, -10))
+    a.box([4.5, 0.5, 0.35], [15, 0.75, 4], tint(CASE, -4), skip=("down",))
+    a.box([4.5, 0.75, 3], [15, 0.95, 4], CASE, paint={"up": px(top, True)}, skip=("down",))
+    a.box([4.75, 0.75, 0.45], [14.75, 0.78, 3], tint(CASE, -96), skip=("down",), mat="flat")
+    d = lambda *places: {i: dark for i in places}
+    rows = (([3, 2, 2, 16, 2, 2, 3, -1, 4, 2, 2], d(0, 1, 2, 4, 5, 6)),
+            ([4, *[2] * 11, 4, -1, 2, 2, 2, 2], d(0, 12)),
+            ([3, *[2] * 11, 5, -1, 2, 2, 2, 2], d(0, 12)),
+            ([3, *[2] * 11, 5, -1, 2, 2, 2, 2], d(0, 12)),
+            ([*[2] * 13, 4, -1, 2, 2, 2, 2], d(13, 15, 16, 17, 18)))
+    for i, (row, marks) in enumerate(rows):
+        a.box([4.9, 0.78, 0.5 + i * 0.5], [14.65, 1.0 + i * 0.05, 1.0 + i * 0.5], light, skip=("down",), paint={"up": keys(row, light, marks)}, mat="flat")
+    a.box([4.9, 0.95, 3.2], [12.4, 1.2, 3.45], light, skip=("down",), paint={"up": px(lambda g: [g.dot(x, 0, tint((200, 74, 58) if x < 2 else dark if x // 8 % 2 else light, 0 if x % 2 == 0 else -46)) if x % 8 != 7 else g.dot(x, 0, tint(CASE, -80)) for x in range(g.w)], True)}, mat="flat")
     a.save()
     a.model("item/dellslate_keyboard", (-1.75, 7.3, 5.9), display={**big(1.05), "gui": {"rotation": [45, 205, 0], "scale": [1.15] * 3}})
 
 
 def mouse():
     a = Atlas("dellslate_mouse", 128, 8)
-    seam = tint(CASE, -70)
-
-    def top(f):
-        f = f.turned()
-        f.rect(0, 9, f.w, 10, seam); f.rect(f.w // 2, 0, f.w // 2 + 1, 9, seam)
-        f.rect(5, 13, 8, 15, BLUE)
-    a.box([1.3, 0, 1.15], [3.1, 0.55, 3.65], tint(CASE, -10))
-    a.box([1.45, 0, 1], [2.95, 0.5, 3.8], tint(CASE, -10))
-    a.box([1.4, 0.55, 1.2], [3, 0.9, 3.6], tint(CASE, 6), skip=("down",), paint={"up": lambda f: (f.turned().rect(0, 9, f.w, 10, seam))})
-    a.box([1.5, 0.9, 1.35], [2.9, 1.1, 3.4], tint(CASE, 14), skip=("down",), paint={"up": top})
-    a.box([2.1, 0.15, 3.8], [2.3, 0.35, 4.1], SHADE)
+    shell, lower = tint(CASE, 14), tint(CASE, -22)
+    a.box([1.35, 0, 1.15], [3.05, 0.35, 3.7], lower)
+    a.box([1.45, 0, 1], [2.95, 0.35, 3.8], lower)
+    a.box([1.35, 0.35, 1.15], [3.05, 0.65, 3.7], shell, skip=("down",))
+    # A round back for the palm, and two buttons with a gap between them that go down to the front
+    a.box([1.45, 0.65, 1.3], [2.95, 1.05, 2.6], shell, skip=("down",), paint={"up": px(lambda g: (g.rect(1, 3, 4, 4, (62, 88, 140)), g.dot(1, 3, (140, 164, 206))), True)})
+    for x0, x1 in ((1.45, 2.15), (2.25, 2.95)): a.box([x0, 0.65, 2.68], [x1, 0.84, 3.66], tint(shell, 8), skip=("down",))
+    a.box([2.15, 0.65, 2.68], [2.25, 0.7, 3.6], (70, 68, 62), skip=("down",), mat="flat")
+    a.box([2.05, 0.15, 3.8], [2.35, 0.45, 4.1], (150, 147, 134)); a.box([2.1, 0.2, 4.1], [2.3, 0.4, 4.2], (120, 118, 108))
     a.save()
     a.model("item/dellslate_mouse", (5.8, 7.4, 5.6), display={**big(3.6), "gui": {"rotation": [40, 205, 0], "scale": [4] * 3}})
 
 
-def laptop(name, GREY, KEY, NUB, LOGO, ENTER):
+def laptop(name, GREY, KEY, NUB, LOGO, ENTER, ribbed=False):
     """Drawn shut and the right way up. The bottom is open where the parts go."""
     H = 2.8
     a = Atlas(f"{name}", 256, 4)
-    line = tint(GREY, -34)
+    line, dark = tint(GREY, -40), tint(GREY, -76)
 
-    def deck(f):  # Drawn as somebody in front of it sees it. The hinge is at the top.
-        f = f.turned()
-        f.sunk(2, 7, f.w - 2, 27, tint(GREY, -44))                       # The keys lie in here.
-        f.rect(4, 3, 24, 4, line); f.rect(4, 5, 24, 6, line)             # Speaker
-        f.rect(20, 32, 36, 40, tint(GREY, -26))                          # Where the thumbs rest
-        f.pixels(20, 28, ("lllbllld",), {"l": tint(GREY, 46), "b": tint(GREY, -40), "d": tint(GREY, 30)}); f.pixels(20, 30, ("dddbdddd",), {"d": tint(GREY, 20), "b": tint(GREY, -40)})
+    def deck(g):  # 28 by 21 pixels, drawn as somebody in front of it sees it. The hinge is at the top.
+        for x in range(2, 12, 2): g.dot(x, 1, dark); g.dot(x + 1, 2, dark)                        # Speaker
+        g.rect(1, 3, g.w - 1, 14, tint(GREY, -60))                                               # The keys lie in here.
+        g.rect(1, 14, g.w - 1, 15, tint(GREY, 14))
+        for x0, x1 in ((10, 13), (14, 17)): g.rect(x0, 15, x1, 16, tint(GREY, 40)); g.rect(x0, 16, x1, 17, tint(GREY, 8))
+        g.rect(2, 18, 6, 19, LOGO)
+        g.rect(22, 17, 26, 20, (214, 214, 208)); g.rect(22, 17, 26, 18, (62, 120, 190)); g.dot(23, 18, (120, 122, 126))   # The sticker that tells what is in it
 
     def back(f):  # com1 on the left, seen from behind
         for x, c, w in ((6, BLUE, 8), (16, BLUE, 8), (25, (90, 92, 100), 10)): plug(f, x, 1, c, w)
-        for x, c in ((40, (138, 95, 192)), (48, (20, 22, 26))): f.rect(x, 1, x + 4, 5, STEEL); f.rect(x + 1, 2, x + 3, 4, c)
+        for x, c in ((40, (138, 95, 192)), (48, (20, 22, 26))): f.small(lambda g, x=x, c=c: (g.rect(x // 2, 0, x // 2 + 2, 2, STEEL), g.dot(x // 2, 1, c), g.dot(x // 2 + 1, 1, tint(c, -40))))
 
-    front = lambda f: (f.rect(3, 2, 14, 3, line), f.rect(3, 4, 14, 5, line))
-    side = lambda f: slits(f, 6, 1, 26, 5, GREY, 2)
+    front = px(lambda g: g.rect(1, g.h - 1, g.w - 1, g.h, tint(GREY, -30)))
+    side = px(lambda g: [g.rect(x, 1, x + 1, 3, dark) for x in range(3, 14, 2)])
 
-    def drive(f):  # The slit for discs, in the right side
-        f.rect(12, 0, 34, 6, tint(GREY, 10)); f.rect(13, 2, 33, 4, BLACK); f.rect(13, 3, 33, 4, DARK); f.rect(30, 5, 33, 6, line)
+    def drive(g):  # The slit for discs, in the right side
+        g.rect(6, 0, 17, 3, tint(GREY, 10)); g.rect(7, 1, 16, 2, BLACK); g.dot(15, 2, (110, 160, 80)); g.dot(8, 2, line)
 
-    a.box([1, 1.6, 2], [15, 1.8, 12.6], GREY, paint={"up": deck})
+    a.box([1, 1.6, 2], [15, 1.8, 12.6], GREY, paint={"up": px(deck, True)})
     # Five rows of keys, the space bar in front
-    rows = ((4, 3, 3, 3, 18, 3, 3, 4, 3, 3), (6, *[3] * 11, 8), (5, *[3] * 12, 6), (4, *[3] * 13, 4), (*[3] * 14, 5))
-    lit = {0: {i: tint(KEY, -12) for i in (0, 1, 2, 3, 5, 6, 7, 8, 9)}, 1: {0: tint(KEY, -12), 12: tint(KEY, -12)}, 2: {0: tint(KEY, -12), 13: ENTER}, 3: {0: tint(KEY, -12)}, 4: {0: ENTER}}
-    for i, row in enumerate(rows): a.box([1.75, 1.8, 6.05 + i * 0.92], [14.25, 1.88, 6.97 + i * 0.92], KEY, paint={"up": keys(row, KEY, lit[i])}, skip=("down",))
-    a.box([7.85, 1.88, 7.85], [8.15, 1.95, 8.15], NUB, skip=("down",))
+    soft = tint(KEY, -20)
+    rows = (([2, 1, 2, 11, 2, 1, 2, 2, 2], {0: soft, 1: soft, 2: soft, 4: soft, 5: soft, 6: soft, 7: soft, 8: soft}), ([3, *[2] * 9, 4], {0: soft, 10: soft}), ([3, *[2] * 9, 4], {0: soft, 10: ENTER}),
+            ([2, *[2] * 10, 3], {0: soft}), ([*[2] * 11, 3], {0: ENTER, 11: soft}))
+    for i, (row, marks) in enumerate(rows): a.box([1.75, 1.8, 6.05 + i * 0.92], [14.25, 1.9, 6.97 + i * 0.92], KEY, paint={"up": keys(row, KEY, marks)}, skip=("down",), mat="flat")
+    a.box([7.85, 1.9, 7.85], [8.15, 1.97, 8.15], NUB, skip=("down",))
     a.box([1, 0, 2], [15, 1.6, 2.6], GREY, paint={"north": front})
     a.box([1, 0, 12.2], [15, 1.6, 12.6], GREY, paint={"south": back})
-    a.box([1, 0, 2.6], [2, 1.6, 12.2], GREY, paint={"west": drive}, skip=("north", "south"))
+    a.box([1, 0, 2.6], [2, 1.6, 12.2], GREY, paint={"west": px(drive)}, skip=("north", "south"))
     a.box([14, 0, 2.6], [15, 1.6, 12.2], GREY, paint={"east": side}, skip=("north", "south"))
 
     def under(p, q, color, **kw):
         """A box given for the laptop upside down."""
         a.box([16 - q[0], round(H - q[1], 3), p[2]], [16 - p[0], round(H - p[1], 3), q[2]], color, **kw)
 
-    def traces(f):
-        for y in range(2, f.h - 1, 3): f.rect(2 + y % 4, y, f.w - 2 - y * 3 % 9, y + 1, (74, 158, 96))
-        for x in range(4, f.w - 2, 9): f.rect(x, 2, x + 1, f.h - 2, (74, 158, 96))
+    def traces(g):
+        c, pad = (72, 144, 98), (188, 172, 128)
+        for i in range(4): g.line([(6 + i, g.h - 1), (6 + i, 8 - i), (9 + i, 5 - i), (15, 5 - i)], c)
+        for i in range(3): g.line([(16, 7 + i), (18 + i, 7 + i), (21 + i, 10 + i), (21 + i, g.h - 1)], c)
+        for x, y in ((3, 2), (14, 9), (18, 3), (4, 7), (12, 1)): g.dot(x, y, pad)
 
+    def plate(g):
+        g.rect(2, 1, 9, 5, (224, 222, 212)); g.rect(2, 1, 9, 2, LOGO); g.rect(3, 3, 8, 4, (150, 150, 146)); g.rect(3, 4, 6, 5, INK)
     under([2, 1.2, 6], [14, 2.8, 6.6], GREY)
-    under([2, 1.2, 2.6], [8.4, 2.8, 6], GREY, paint={"down": lambda f: (f.rect(4, 3, 20, 10, (226, 224, 214)), f.rect(6, 5, 14, 6, INK), f.rect(6, 7, 18, 8, (150, 150, 146)))})
+    under([2, 1.2, 2.6], [8.4, 2.8, 6], GREY, paint={"down": px(plate)})
     under([8.4, 1.2, 2.6], [14, 1.4, 6], (40, 42, 47))
     under([13.95, 1.2, 2.6], [14.2, 1.4, 6], (40, 42, 47))
-    under([2, 1.2, 6.6], [14, 1.3, 12.2], GREEN, paint={"down": traces})
-    groove = lambda f: f.rect(1, 1, 2, f.h - 1, (30, 30, 34)) if f.w > 2 else None
+    under([2, 1.2, 6.6], [14, 1.3, 12.2], (42, 104, 68), paint={"down": px(traces)}, mat="board")
+    groove = px(lambda g: g.rect(0, 1, 1, g.h - 1, (30, 30, 34)))
     for z in (7.3, 9.7):
         under([2.3, 1.3, z - 0.1], [2.8, 2, z + 1.7], CREAM, paint={"down": groove})
         for d in (-0.1, 1.5): under([2.8, 1.3, z + d], [4, 1.5, z + d + 0.1], STEEL)
-    under([7.2, 1.3, 8], [9, 1.6, 9.8], (92, 86, 98), paint={"down": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, GOLD), f.rect(2, 3, f.w - 2, 4, tint(GOLD, -90)))})
-    for z in (10.4, 11.3): under([7.2, 1.3, z], [8.6, 1.45, z + 0.7], CHIP, paint={"down": lambda f: f.dot(1, 1, (110, 112, 120))})
+    under([7.2, 1.3, 8], [9, 1.6, 9.8], (92, 86, 98), paint={"down": px(lambda g: (g.rect(1, 1, g.w - 1, g.h - 1, GOLD), g.dot(1, 1, tint(GOLD, 40))))})
+    for z in (10.4, 11.3): under([7.2, 1.3, z], [8.6, 1.45, z + 0.7], CHIP, paint={"down": px(lambda g: g.dot(0, 0, (110, 112, 120)))})
     under([9.4, 1.3, 7.2], [9.9, 1.9, 11.4], CHIP)
     for x, z in ((2, 3), (7.4, 3)): under([x + 0.2, 2.8, z - 0.2], [x + 1, 2.9, z + 0.6], CHIP)
     a.save_texture()
@@ -762,30 +864,36 @@ def laptop(name, GREY, KEY, NUB, LOGO, ENTER):
 
     s = Atlas(f"{name}_screen", 256, 4)
 
-    def cover(f):  # Read from behind when it is open, so it is not turned.
-        f.rect(2, 5, f.w - 2, 6, line); f.rect(2, 6, f.w - 2, 7, tint(GREY, 14))
-        for x in (6, f.w - 7): f.rect(x, 8, x + 1, f.h - 2, tint(GREY, -14))
-        f.raised(20, 18, 36, 24, LOGO); f.rect(22, 20, 34, 21, tint(LOGO, -70)); f.rect(22, 22, 30, 23, tint(LOGO, -40))
+    def cover(g):  # Read from behind when it is open, so it is not turned.
+        if ribbed:
+            for y in range(5, g.h - 5, 2): g.rect(3, y, g.w - 3, y + 1, tint(GREY, -14))
+        g.rect(0, g.h - 3, g.w, g.h - 2, line)
+        g.rect(9, 7, 17, 10, tint(LOGO, -20)); g.rect(9, 7, 17, 8, tint(LOGO, 20)); g.rect(10, 8, 12, 9, WHITE); g.rect(13, 8, 16, 9, tint(LOGO, 90))
 
-    s.box([1, 2, 2], [15, 2.7, 12.4], GREY, paint={"up": cover})
-    s.box([1.3, 2.7, 2.3], [14.7, 2.8, 12.1], tint(GREY, 6), paint={"up": cover}, skip=("down",))
-    s.box([2.2, 1.99, 3.2], [13.8, 2, 10.6], (30, 34, 38), skip=("up", "north", "south", "east", "west"), paint={"down": lambda f: [f.dot(x, y, (39, 44, 49)) for x in range(f.w) for y in range(f.h) if x - y in (8, 9, 10, 14)]})
+    def lcd(g):  # A flat screen that is off, with a soft light on it
+        for y in range(g.h):
+            for x in range(g.w):
+                if x - y in (6, 7, 9): g.dot(x, y, (44, 50, 55))
+    s.box([1, 2, 2], [15, 2.7, 12.4], GREY)
+    s.box([1.3, 2.7, 2.3], [14.7, 2.8, 12.1], tint(GREY, 6), paint={"up": px(cover)}, skip=("down",))
+    s.box([2.2, 1.99, 3.2], [13.8, 2, 10.6], (32, 36, 40), skip=("up", "north", "south", "east", "west"), paint={"down": px(lcd)}, mat="flat")
     s.box([1, 1.8, 2], [15, 2, 3.2], GREY, skip=("up",))
-    s.box([1, 1.8, 10.6], [15, 2, 12.4], GREY, skip=("up",), paint={"down": lambda f: (f.rect(22, 2, 34, 3, LOGO), f.rect(24, 4, 32, 5, line))})
+    s.box([1, 1.8, 10.6], [15, 2, 12.4], GREY, skip=("up",), paint={"down": px(lambda g: (g.rect(11, 1, 17, 2, LOGO), g.rect(12, 1, 14, 2, WHITE), [g.dot(x, 2, dark) for x in (4, 6, 21, 23)]))})
     s.box([1, 1.8, 3.2], [2.2, 2, 10.6], GREY, skip=("up", "north", "south"))
     s.box([13.8, 1.8, 3.2], [15, 2, 10.6], GREY, skip=("up", "north", "south"))
     for x in (2.6, 11.4): s.box([x, 1.7, 12.15], [x + 2, 2.3, 12.65], tint(GREY, -30))      # Hinges
     s.box([7.4, 1.95, 1.9], [8.6, 2.35, 2], tint(GREY, 40), skip=("south",))                 # The catch
+    for x in (1.6, 14): s.box([x, 1.74, 2.3], [x + 0.4, 1.8, 2.7], (40, 40, 44), skip=("up",))   # Rubber
     s.save_texture()
     s.model(f"block/{name}_screen")
 
     c = Atlas(f"{name}_cover", 128, 4)
 
-    def ribs(f):
-        slits(f, 6, 8, f.w - 6, f.h - 3, GREY)
-        f.rect(f.w // 2 - 5, 2, f.w // 2 + 5, 4, tint(GREY, 24))
+    def ribs(g):
+        for x in range(4, g.w - 4, 2): g.rect(x, 4, x + 1, g.h - 2, dark)
+        g.rect(g.w // 2 - 2, 1, g.w // 2 + 2, 2, line); g.rect(g.w // 2 - 2, 2, g.w // 2 + 2, 3, tint(GREY, 24))
 
-    c.box([2.02, 2.5, 6.62], [13.98, 2.8, 12.18], tint(GREY, 8), paint={"up": ribs, "down": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (150, 154, 160))})
+    c.box([2.02, 2.5, 6.62], [13.98, 2.8, 12.18], tint(GREY, 8), paint={"up": px(ribs), "down": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (150, 154, 160))})
     c.save_texture()
     c.model(f"block/{name}_cover")
 
@@ -818,295 +926,442 @@ def part(name, size, scale, draw, texture=256):
 
 def chip(box, side, x, y, z, w, h, color=CHIP, high=0.14):
     """A chip with silver legs. Side is "east" on an upright card and "up" on a flat board."""
-    legs = lambda f: [f.dot(i, j, SILVER) for i in range(f.w) for j in range(f.h) if (i in (0, f.w - 1)) != (j in (0, f.h - 1)) and (i + j) % 2]
+    def legs(g):
+        for i in range(g.w):
+            for j in range(g.h): g.dot(i, j, (186, 190, 198) if (i in (0, g.w - 1)) != (j in (0, g.h - 1)) and (i + j) % 2 else None)
 
-    top = lambda f: f.dot(1, 1, (110, 112, 120))
+    def top(g):  # A dot where the first leg is, and the print of the maker
+        g.dot(0, 0, tint(color, 44))
+        if g.w > 3 and g.h > 3:
+            g.rect(1, g.h // 2 - 1, g.w - 1, g.h // 2, tint(color, 60)); g.rect(1, g.h // 2 + 1, g.w - 2, g.h // 2 + 2, tint(color, 34))
     if side == "east":
-        box([x, y - 0.12, z - 0.12], [x + 0.03, y + h + 0.12, z + w + 0.12], tint(color, 14), paint={"east": legs}, skip=("west",))
-        box([x + 0.03, y, z], [x + high, y + h, z + w], color, paint={"east": top}, skip=("west",))
+        box([x, y - 0.24, z - 0.24], [x + 0.03, y + h + 0.24, z + w + 0.24], color, paint={"east": px(legs)}, skip=("west", "north", "south", "up", "down"))
+        box([x, y, z], [x + high, y + h, z + w], color, paint={"east": px(top)}, skip=("west",))
     elif side == "up":
-        box([x - 0.12, y, z - 0.12], [x + w + 0.12, y + 0.03, z + h + 0.12], tint(color, 14), paint={"up": legs}, skip=("down",))
-        box([x, y + 0.03, z], [x + w, y + high, z + h], color, paint={"up": top}, skip=("down",))
+        box([x - 0.24, y, z - 0.24], [x + w + 0.24, y + 0.03, z + h + 0.24], color, paint={"up": px(legs)}, skip=("down", "north", "south", "east", "west"))
+        box([x, y, z], [x + w, y + high, z + h], color, paint={"up": px(top, True)}, skip=("down",))
 
 
 def can(box, x, y, z, r, tall, color=(44, 74, 150)):
-    """A capacitor that stands on a flat board."""
-    lid = lambda f: (f.rect(0, 0, f.w, f.h, SILVER), f.rect(f.w // 2, 0, f.w, f.h, tint(SILVER, -20)))
-    box([x - r, y, z - r * 0.6], [x + r, y + tall, z + r * 0.6], color, paint={"up": lid}, skip=("down",))
-    box([x - r * 0.6, y, z - r], [x + r * 0.6, y + tall, z + r], color, paint={"up": lid}, skip=("down",))
+    """A capacitor that stands on a flat board: a sleeve with a stripe for minus, and a bare top with a cross pressed into it."""
+    sleeve = lambda f: f.rect(f.w - 2, 0, f.w, f.h, tint(color, 60))
+    box([x - r, y, z - r], [x + r, y + tall, z + r], color, paint={"up": lambda f: (f.rect(0, 0, f.w, f.h, SILVER), f.rect(0, f.h // 2, f.w, f.h, tint(SILVER, -26))), "north": sleeve, "west": sleeve}, skip=("down",))
 
 
-def sticker(color, words, small="", ink=None):
-    """The label on a disk or a power supply: a band with a name, and small print."""
-    ink = ink or (WHITE if sum(color) < 420 else INK)
-
-    def paint(f):
-        f = f.turned()
-        f.rect(4, 2, f.w - 4, f.h - 4, (236, 234, 226))
-        f.rect(4, 2, f.w - 4, 16, color)
-        f.middle(4, words, ink)
-        for i, y in enumerate(range(18, f.h - 10, 4)): f.rect(6, y, f.w - 6 - i % 2 * 6, y + 2, (176, 176, 172))
-        f.small(lambda g: [g.rect(x, g.h - 5, x + 1, g.h - 2, INK) for x in range(3, g.w - 3) if x * 5 % 7 < 4])
-    return paint
+def fan(g, cx, cy, r, hub, blade=(74, 77, 86), back=(24, 25, 30)):
+    """Five blades that lean, in a dark round hole. Counted in pixels."""
+    import math
+    for y in range(g.h):
+        for x in range(g.w):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            d = (dx * dx + dy * dy) ** 0.5
+            if d > r: continue
+            turn = (math.atan2(dy, dx) / math.tau * 5 + d / r * 0.7) % 1
+            c = tint(hub, 18) if d < r * 0.34 and dx + dy < 0 else hub if d < r * 0.34 else tint(blade, 16) if turn < 0.3 else blade if turn < 0.62 else back
+            g.dot(x, y, c)
 
 
 def rotor(f, cx, cy, r, frame, blades, hub):
-    """A fan: four blades that lean, in a dark hole."""
-    import math
+    """A fan in a painter that counts in dots."""
+    f.small(lambda g: fan(g, cx / 2, cy / 2, r / 2, hub, blades))
 
-    def draw(g):
-        n = max(3, round(r))
-        x0, y0 = round(cx / 2 - n / 2), round(cy / 2 - n / 2)
-        for y in range(n):
-            for x in range(n):
-                dx, dy = x + 0.5 - n / 2, y + 0.5 - n / 2
-                d = (dx * dx + dy * dy) ** 0.5
-                if d > n / 2 + 0.1: continue
-                turn = (math.atan2(dy, dx) / math.pi * 2 + d / n * 0.9) % 1
-                g.dot(x0 + x, y0 + y, hub if d < max(0.8, n * 0.16) else tint(blades, 12) if turn < 0.28 else blades if turn < 0.58 else (24, 24, 29))
-    f.small(draw)
+
+FAN_WIRES = ((190, 50, 42), (34, 34, 38))
 
 
 def parts():
     # -------------------------------------------------------------- processors
-    def cpu(color, words, sink=None, fins=0, pins=0, fan=None, lid=GOLD):
-        """Ceramic with pins below. On top a metal lid, or a heat sink of fins or of pins, some with a fan on it."""
+    def cpu(color, sink=None, fins=0, pins=0, hub=None, print_=None, lid=None):
+        """Ceramic on a bed of pins. On top the print of the maker, or a heat sink of fins or of pins, some with a fan on it."""
         def draw(box):
-            legs = lambda f: [f.dot(x, y, (0, 0, 0) if x % 2 else GOLD) for x in range(f.w) for y in range(f.h)]
-            under = lambda f: [f.dot(x, y, GOLD) for x in range(2, f.w - 1, 2) for y in range(2, f.h - 1, 2) if not (7 < x < f.w - 8 and 7 < y < f.h - 8)]
-            box([0.25, 0, 0.25], [2.95, 0.13, 2.95], tint(GOLD, -40), paint={k: legs for k in ("north", "south", "east", "west")}, skip=("up", "down"))
+            legs = px(lambda g: [g.rect(x, 0, x + 1, g.h, None if x % 2 else GOLD) for x in range(g.w)])
+            field = px(lambda g: [g.dot(x, y, GOLD) for x in range(1, g.w - 1) for y in range(1, g.h - 1) if (x + y) % 2 and not (4 < x < g.w - 5 and 4 < y < g.h - 5)])
+            box([0.25, 0, 0.25], [2.95, 0.25, 2.95], tint(GOLD, -30), paint={k: legs for k in ("north", "south", "east", "west")}, skip=("up", "down"), mat="flat")
 
-            def ceramic(f):
-                for i in range(4): f.rect(0, i, 4 - i, i + 1, GOLD)  # Shows which way around it goes.
-            box([0, 0.13, 0], [3.2, 0.5, 3.2], color, paint={"down": under, "up": ceramic})
-            if not sink:
-                def top(f):
-                    f = f.turned()
-                    f.pixels(4, 4, ("k.kkk", "k.k.k", "k.kkk", ".....", "ddddd"), {"k": tint(lid, -120), "d": tint(lid, -60)})
-                box([0.5, 0.5, 0.5], [2.7, 0.62, 2.7], lid, skip=("down",), paint={"up": top})
-                return
-            high = 1.18 if fan else 1.6
-            box([0.12, 0.5, 0.12], [3.08, 0.68, 3.08], sink, skip=("down",))
+            def top(g):
+                g.dot(0, 0, None); g.dot(1, 0, GOLD); g.dot(0, 1, GOLD)  # The corner that shows which way around it goes
+                if print_: print_(g)
+            box([0, 0.25, 0], [3.2, 0.6, 3.2], color, paint={"down": field, "up": px(top)})
+            if lid: box([0.7, 0.6, 0.7], [2.5, 0.7, 2.5], lid, skip=("down",), mat="metal")
+            if not sink: return
+            high = 1.2 if hub else 1.6
+            box([0.1, 0.6, 0.1], [3.1, 0.8, 3.1], tint(sink, -16), skip=("down",), mat="flat")
             if fins:
-                step = 2.96 / fins
-                for i in range(fins): box([0.12, 0.68, 0.12 + i * step], [3.08, high, 0.12 + i * step + min(0.22, step * 0.55)], tint(sink, 10 if i % 2 else 0), skip=("down",))
+                step = 2.75 / (fins - 1)
+                for i in range(fins): box([0.1, 0.8, 0.1 + i * step], [3.1, high, 0.35 + i * step], sink, skip=("down",))
             if pins:
-                step = 2.96 / pins
+                step, thick = 2.6 / (pins - 1), 0.4
                 for i in range(pins):
-                    for k in range(pins): box([0.12 + i * step, 0.68, 0.12 + k * step], [0.12 + (i + 0.6) * step, high, 0.12 + (k + 0.6) * step], sink, skip=("down",))
-            if fan:
-                box([0.2, high, 0.2], [3, 1.6, 3], (44, 45, 51), paint={"up": lambda f: (rotor(f, f.w / 2, f.h / 2, f.w / 2 - 1.2, (74, 76, 84), (92, 95, 104), fan),
-                    [f.dot(x, y, METAL) for x in (1, f.w - 2) for y in (1, f.h - 2)])})
-            else:  # The clip that holds it down
-                box([-0.04, 0.3, 1.46], [3.24, 0.36, 1.74], SILVER)
-                for x in (-0.04, 3.14): box([x, 0.36, 1.46], [x + 0.1, high - 0.1, 1.74], SILVER, skip=("down",))
-                box([0.06, high - 0.14, 1.46], [3.14, high - 0.04, 1.74], SILVER)
+                    for k in range(pins): box([0.1 + i * step, 0.8, 0.1 + k * step], [0.1 + i * step + thick, high, 0.1 + k * step + thick], sink, skip=("down",))
+            if hub:
+                frame = (46, 47, 53)
+
+                def blow(g):
+                    fan(g, g.w / 2, g.h / 2, g.w / 2 - 0.4, hub)
+                    for x in (0, g.w - 1):
+                        for y in (0, g.h - 1): g.dot(x, y, (150, 154, 160))  # Screws
+                box([0.1, 1.2, 0.1], [3.1, 1.6, 3.1], frame, paint={"up": px(blow)})
+                for i, c in enumerate(FAN_WIRES): box([3.1, 1.25, 2.3 + i * 0.25], [3.25, 1.4, 2.5 + i * 0.25], c); box([3.2, 0.3, 2.3 + i * 0.25], [3.35, 1.4, 2.5 + i * 0.25], c)
+            else:  # A spring that holds it down, hooked under the ceramic on both sides
+                middle = 1.35 if fins % 2 == 0 and fins else 1.45
+                for x in (-0.12, 3.08): box([x, 0.3, middle], [x + 0.24, high - 0.2, middle + 0.4], SILVER)
+                box([0.12, 0.8, middle], [3.08, 0.95, middle + 0.4], SILVER, skip=("down",))
         return draw
 
-    silver, dark = (178, 182, 190), (62, 64, 74)
-    for name, draw in {"inblock_i486dx_33": cpu((104, 96, 112), "486"), "inblock_i486dx2_66": cpu((104, 96, 112), "", (66, 124, 206), fins=4),
-                       "ocs_shard_dx4_100": cpu((59, 42, 84), "", (112, 76, 168), pins=3),
-                       "inblock_pentablock_75": cpu((160, 142, 102), "", silver, fins=4), "inblock_pentablock_133": cpu((160, 142, 102), "", (66, 124, 206), fins=4, fan=(66, 124, 206)),
-                       "ocs_obelisk_100": cpu((38, 28, 60), "", dark, pins=4), "inblock_pentablock_pro_200": cpu((196, 170, 96), "", (214, 178, 84), fins=5, fan=GOLD),
-                       "inblock_i486sx_25": cpu((120, 114, 124), "", lid=(170, 172, 178)), "inblock_i486dx4_100": cpu((104, 96, 112), "", (48, 98, 184), fins=5),
-                       "ocs_shard_5x_133": cpu((59, 42, 84), "", (150, 84, 230), pins=3, fan=(190, 140, 255)), "inblock_pentablock_100": cpu((160, 142, 102), "", (196, 178, 120), fins=4),
-                       "cyrock_6b86_166": cpu((146, 110, 92), "", (196, 92, 54), pins=4), "inblock_pentablock_mmx_233": cpu((36, 60, 52), "", (200, 204, 212), fins=5, fan=(226, 178, 48)),
-                       "ocs_obelisk_k6_300": cpu((38, 28, 60), "", (150, 84, 230), fins=5, fan=(230, 120, 60)), "inblock_pentablock_zeon_400": cpu((28, 34, 44), "", GOLD, fins=6, fan=(90, 170, 240)),
-                       "ocs_obelisk_mp_266": cpu((24, 20, 36), "", dark, fins=5, fan=(150, 84, 230))}.items():
+    def mark(words, ink, more):
+        """Three letters as they are printed on ceramic, with lines of small print."""
+        def draw(g):
+            g = g.turned()
+            g.letters(1, 2, words, ink)
+            for y, w in more: g.rect(1, y, 1 + w, y + 1, tint(ink, -70))
+        return draw
+
+    alu, black, purple_grey, tan = (186, 190, 198), (52, 54, 61), (112, 105, 118), (168, 152, 116)
+    shard, obelisk = (74, 58, 98), (54, 46, 72)
+    for name, draw in {"inblock_i486sx_25": cpu((126, 120, 128), print_=mark("486", (226, 224, 218), ((9, 7), (11, 4)))),
+                       "inblock_i486dx_33": cpu(purple_grey, lid=GOLD),
+                       "inblock_i486dx2_66": cpu(purple_grey, black, pins=5),
+                       "inblock_i486dx4_100": cpu(purple_grey, (66, 92, 140), fins=5),
+                       "ocs_shard_dx4_100": cpu(shard, (112, 92, 148), pins=4),
+                       "ocs_shard_5x_133": cpu(shard, black, pins=4, hub=(186, 140, 246)),
+                       "inblock_pentablock_75": cpu(tan, alu, fins=4),
+                       "inblock_pentablock_100": cpu(tan, black, fins=6),
+                       "inblock_pentablock_133": cpu(tan, alu, fins=5, hub=(66, 124, 206)),
+                       "cyrock_6b86_166": cpu((152, 122, 104), (190, 112, 74), pins=4),
+                       "ocs_obelisk_100": cpu(obelisk, (84, 88, 98), fins=5),
+                       "inblock_pentablock_pro_200": cpu((206, 180, 108), alu, pins=5, hub=GOLD),
+                       "inblock_pentablock_mmx_233": cpu((40, 70, 58), alu, fins=6, hub=(226, 178, 48)),
+                       "ocs_obelisk_k6_300": cpu(obelisk, (112, 92, 148), fins=5, hub=(230, 120, 60)),
+                       "ocs_obelisk_mp_266": cpu((40, 36, 54), (84, 88, 98), pins=5, hub=(150, 84, 230)),
+                       "inblock_pentablock_zeon_400": cpu((36, 46, 60), (196, 164, 84), fins=6, hub=(90, 170, 240))}.items():
         part(name, (3.2, 1.6, 3.2), 3.6, draw)
 
     # -------------------------------------------------------------- memory
-    fingers = lambda f: [f.rect(x, 0, x + 1, f.h, tint(GOLD, -74)) for x in range(2, f.w, 3)]
+    def contacts(axis=0):
+        """Gold fingers with a gap between them, on an edge that goes into a socket."""
+        return px(lambda g: [g.dot(x, y, tint(GOLD, -88) if (x, y)[axis] % 2 else tint(GOLD, 16) if y == 0 else GOLD) for x in range(g.w) for y in range(g.h)])
 
-    def ram(color, chips, tag, words, spread=None):
+    def ram(color, chips, tag, wide=False):
+        """A row of chips on both sides, tiny capacitors under them, and a paper with a bar code over two of them."""
         def draw(box):
-            box([0, 0.24, 0.17], [3.8, 0.75, 0.33], color)
-            box([0.13, 0.75, 0.17], [3.67, 1, 0.33], color, skip=("up", "down"))  # Notches for the clips
-            box([0, 1, 0.17], [3.8, 1.8, 0.33], color)
-            for x0, x1 in ((0.15, 1.7), (1.85, 3.65)): box([x0, 0, 0.18], [x1, 0.24, 0.32], GOLD, paint={"north": fingers, "south": fingers})
+            def front(g):
+                for x in range(1, g.w - 1, 2): g.dot(x, g.h - 1, (196, 176, 140))
+                for x in (0, g.w - 1): g.dot(x, 1, None)  # Holes for the clips
+            box([0, 0.25, 0.18], [3.8, 1.8, 0.32], color, paint={"north": px(front), "south": px(front)}, mat="board")
+            for x0, x1 in ((0.15, 1.65), (1.9, 3.65)): box([x0, 0, 0.19], [x1, 0.25, 0.31], GOLD, paint={"north": contacts(), "south": contacts()}, mat="flat")
             step = 3.5 / chips
-            for i in range(chips):
-                x = 0.15 + i * step + step * 0.1
-                for z0, z1, side in ((0.04, 0.17, "north"), (0.33, 0.46, "south")):
-                    def face(f):
-                        for y in range(1, f.h - 1, 2): f.dot(0, y, METAL); f.dot(f.w - 1, y, METAL)
-                        f.dot(2, 1, (110, 112, 120))
-                    box([x, 0.72, z0], [x + step * 0.8, 1.6, z1], CHIP, paint={side: face}, skip=("south" if side == "north" else "north",))
-            if tag:
-                def paper(f): f.rect(0, 0, f.w, 2, tag); f.pixels(2, 4, ("kk.k",), {"k": INK})
-                box([1.1, 0.8, 0], [2.7, 1.65, 0.04], WHITE, paint={"north": paper}, skip=("south",))
-                box([1.1, 0.8, 0.46], [2.7, 1.65, 0.5], WHITE, paint={"south": paper}, skip=("north",))
+            for z0, z1, side in ((0.05, 0.18, "north"), (0.32, 0.45, "south")):
+                def face(g):
+                    if chips < 7:  # Wide enough to see the legs above and below
+                        for x in range(g.w):
+                            for y in (0, g.h - 1): g.dot(x, y, (146, 150, 158) if x % 2 == 0 else tint(CHIP, -8))
+                    g.dot(0, 1, tint(CHIP, 40))
+                    if g.w > 2: g.rect(1, 2, g.w - 1, 3, tint(CHIP, 46))
+                for i in range(chips):
+                    x = 0.15 + i * step + step * 0.12
+                    box([x, 0.65, z0], [x + max(0.25, step * 0.76), 1.62, z1], CHIP, paint={side: px(face)}, skip=("south" if side == "north" else "north",))
+
+            def paper(g):
+                g.rect(0, 0, g.w, 1, tag)
+                g.rect(1, g.h - 1, g.w - 1, g.h, (150, 150, 150))
+            at = 2.2
+            box([at, 0.85, 0.01], [at + 1.25, 1.5, 0.05], (236, 234, 226), paint={"north": px(paper)}, skip=("south",), mat="flat")
+            box([at, 0.85, 0.45], [at + 1.25, 1.5, 0.49], (236, 234, 226), paint={"south": px(paper)}, skip=("north",), mat="flat")
         return draw
 
-    red, blue = (182, 50, 40), (48, 98, 184)
-    part("kingstone_16", (3.8, 1.8, 0.5), 3.4, ram(red, 4, (212, 60, 48), "16"))
-    part("kingstone_32", (3.8, 1.8, 0.5), 3.4, ram(red, 6, (212, 60, 48), "32"))
-    part("minecron_64", (3.8, 1.8, 0.5), 3.4, ram(blue, 8, (60, 130, 220), "64"))
-    part("kingstone_ecc_128", (3.8, 1.8, 0.5), 3.4, ram((128, 28, 62), 9, GOLD, "128"))
+    red, blue, yellow = (172, 54, 46), (46, 92, 168), (242, 211, 74)
+    for name, color, chips, tag in (("kingstone_16", red, 4, (212, 60, 48)), ("kingstone_32", red, 6, (212, 60, 48)), ("kingstone_64", red, 8, (212, 60, 48)), ("kingstone_ecc_128", (124, 34, 62), 9, GOLD),
+                                    ("minecron_64", blue, 8, (60, 130, 220)), ("minecron_ecc_256", (34, 64, 118), 9, GOLD), ("corsalt_128", (46, 50, 58), 7, yellow)):
+        part(name, (3.8, 1.8, 0.5), 3.4, ram(color, chips, tag))
 
-    part("kingstone_64", (3.8, 1.8, 0.5), 3.4, ram(red, 8, (212, 60, 48), "64"))
-    part("corsalt_128", (3.8, 1.8, 0.5), 3.4, ram((40, 44, 52), 8, (242, 211, 74), "128"))
-    part("minecron_ecc_256", (3.8, 1.8, 0.5), 3.4, ram((30, 62, 120), 9, GOLD, "256"))
-
-    def slim(color, chips):
+    def slim(color, chips, tag):
         def draw(box):
-            box([0, 0.1, 0], [3.6, 0.22, 1.36], color)
-            box([0.1, 0.11, 1.36], [1.2, 0.21, 1.6], GOLD, paint={"up": fingers, "down": fingers})
-            box([1.35, 0.11, 1.36], [3.5, 0.21, 1.6], GOLD, paint={"up": fingers, "down": fingers})
+            box([0, 0.1, 0], [3.6, 0.22, 1.36], color, paint={"up": px(lambda g: [g.dot(x, g.h - 1, (196, 176, 140)) for x in range(1, g.w - 1, 2)])}, mat="board")
+            for x0, x1 in ((0.1, 1.2), (1.45, 3.5)): box([x0, 0.11, 1.36], [x1, 0.21, 1.6], GOLD, paint={"up": contacts(), "down": contacts()}, mat="flat")
             step = 3.4 / chips
-            for i in range(chips): chip(box, "up", 0.2 + i * step, 0.22, 0.32, step * 0.72, 0.78, high=0.18)
+            for i in range(chips): chip(box, "up", 0.2 + i * step, 0.22, 0.3, step * 0.72, 0.76, high=0.16)
+            box([0.35, 0.38, 0.3], [1.6, 0.4, 1.0], (236, 234, 226), paint={"up": lambda f: (f.rect(0, 0, f.w, 2, tag), f.rect(0, f.h - 2, f.w - 2, f.h, (120, 120, 124)))}, skip=("down",), mat="flat")
         return draw
 
-    part("kingstone_slim_16", (3.6, 0.4, 1.6), 3.6, slim(red, 3))
-    part("minecron_slim_32", (3.6, 0.4, 1.6), 3.6, slim(blue, 4))
-    part("minecron_slim_64", (3.6, 0.4, 1.6), 3.6, slim((30, 62, 120), 5))
+    part("kingstone_slim_16", (3.6, 0.4, 1.6), 3.6, slim(red, 2, (212, 60, 48)))
+    part("minecron_slim_32", (3.6, 0.4, 1.6), 3.6, slim(blue, 3, (60, 130, 220)))
+    part("minecron_slim_64", (3.6, 0.4, 1.6), 3.6, slim((34, 64, 118), 4, GOLD))
 
     # -------------------------------------------------------------- hard disks
-    def disk(color, words, small, wide=3.4, tall=1.4):
+    def disk(color, style, wide=3.4, tall=1.4, shell=(186, 190, 197)):
+        """A cast body with a pressed cover on it, the electronics below, and the plugs at the back."""
+        cast, slim_ = (132, 136, 144), tall < 1
+
+        def label(g):
+            """What every maker prints: the logo, a table with numbers, and a bar code."""
+            paper, grey = (234, 232, 224), (172, 172, 170)
+            bars = lambda x0, x1, y0, y1: [g.rect(x, y0, x + 1, y1, INK) for x in range(x0, x1) if x * 5 % 7 < 4]
+            w, h = g.w, g.h
+            if style == 0:    # A band across the top
+                g.rect(0, 0, w, h, paper); g.rect(0, 0, w, 3, color); g.rect(1, 1, 4, 2, WHITE)
+                for y in (4, 6): g.rect(1, y, w - 1 - y % 4, y + 1, grey)
+                bars(1, w - 1, h - 2, h)
+            elif style == 1:  # A colored half with a round logo
+                g.rect(0, 0, w, h, paper); g.rect(0, 0, 4, h, color); g.rect(1, 1, 3, 3, WHITE)
+                for y in range(1, h - 3, 2): g.rect(5, y, w - 1 - y % 3, y + 1, grey)
+                bars(5, w - 1, h - 2, h)
+            elif style == 2:  # Dark, with a stripe
+                g.rect(0, 0, w, h, (44, 45, 51)); g.rect(0, h - 4, w, h - 3, color); g.rect(1, 1, 6, 3, color); g.rect(7, 1, w - 1, 2, grey)
+                g.rect(1, h - 2, w - 1, h - 1, grey)
+            else:             # All in color, with a white field
+                g.rect(0, 0, w, h, color); g.rect(1, 1, w - 1, 2, tint(color, 60)); g.rect(1, 4, w - 1, h - 1, paper)
+                for y in range(5, h - 2, 2): g.rect(2, y, w - 3, y + 1, grey)
+
         def draw(box):
             mid = (wide - 3.4) / 2
-            sides = lambda f: [f.disk(x, f.h / 2, 1.1, (84, 88, 94)) for x in (5.5, f.w - 5.5)]
-            box([0.12, 0, 0.25], [wide - 0.12, 0.22, 4.15], (38, 104, 62))
-            box([0, 0.22, 0], [wide, tall - 0.16, 4.4], (142, 146, 154), paint={"east": sides, "west": sides})
+            holes = px(lambda g: [g.dot(x, g.h - 2 if g.h > 2 else 0, (58, 60, 66)) for x in (2, g.w // 2, g.w - 3)])
+            green = (42, 98, 64)
+            under = px(lambda g: (g.rect(3, 4, 7, 8, CHIP), g.rect(8, 9, 11, 12, CHIP), g.rect(3, 11, 6, 13, CHIP), [g.dot(x, y, (196, 176, 140)) for x, y in ((8, 5), (9, 5), (8, 7), (2, 9), (4, 9), (10, 14))]))
+            box([0.2, 0, 0.3], [wide - 0.2, 0.25, 4.2], green, paint={"down": under}, mat="board")
+            box([0, 0.25, 0], [wide, tall - 0.25, 4.4], cast, paint={"east": holes, "west": holes}, mat="metal")
 
-            def cover(f):
-                sticker(color, words, small)(f)
-                for x in (1, f.w - 2):
-                    for y in (1, f.h // 2, f.h - 2): f.dot(x, y, (92, 96, 102))
-            box([0.1, tall - 0.16, 0.1], [wide - 0.1, tall - 0.04, 4.3], (188, 192, 199), paint={"up": cover}, skip=("down",))
-            pins = lambda f: [f.dot(x, y, GOLD) for x in range(1, f.w - 1, 2) for y in range(1, f.h - 1, 2)]
-            box([0.4 + mid, 0.05, 4.4], [2.1 + mid, 0.45, 4.52], CHIP, paint={"south": pins}, skip=("north",))
-            box([2.3 + mid, 0.05, 4.4], [3 + mid, 0.45, 4.52], WHITE, paint={"south": pins}, skip=("north",))
+            def cover(g):
+                for x in (0, g.w - 1):
+                    for y in (1, g.h // 2, g.h - 2): g.dot(x, y, (96, 100, 108))      # Screws
+                if not slim_: g.dot(g.w // 2, 0, (96, 100, 108)); g.dot(g.w // 2, g.h - 1, (96, 100, 108))
+            box([0.08, tall - 0.25, 0.08], [wide - 0.08, tall - 0.08, 4.32], shell, paint={"up": px(cover)}, skip=("down",), mat="metal")
+            # The cover bulges over the plates
+            box([0.35, tall - 0.08, 0.4], [wide - 0.35, tall - 0.02, 4], tint(shell, 6), skip=("down",), mat="metal")
+            z0, z1 = ((0.75, 3.25), (0.75, 3.25), (1, 3.5), (0.75, 3.75))[style]
+            box([0.55, tall - 0.02, z0], [wide - 0.55, tall, z1], WHITE, paint={"up": px(label, True)}, skip=("down", "north", "south", "east", "west"), mat="flat")
+            pins = px(lambda g: [g.dot(x, y, tint(GOLD, -44)) for x in range(0, g.w, 2) for y in range(g.h) if y != 1])
+            box([0.35 + mid, 0.02, 4.2], [2.05 + mid, 0.5, 4.5], CHIP, paint={"south": pins}, skip=("north",))
+            jumpers = px(lambda g: [g.dot(x, y, GOLD) for x in range(g.w) for y in range(g.h) if x != 1])
+            if not slim_: box([2.12 + mid, 0.12, 4.2], [2.4 + mid, 0.4, 4.42], CHIP, paint={"south": jumpers}, skip=("north",))
+            power = px(lambda g: [g.dot(x, g.h // 2, (90, 90, 96)) for x in range(g.w)])
+            box([2.45 + mid, 0.02, 4.2], [3.2 + mid, 0.5, 4.5], (232, 230, 220), paint={"south": power}, skip=("north",))
         return draw
 
-    sand, sky, amber, navy = (110, 118, 112), (74, 150, 208), (214, 150, 60), (52, 88, 178)
-    for name, color, words, small in (("seagravel_rock_40", sand, "40", "SG"), ("western_diggital_cavern_80", sky, "80", "WD"), ("seagravel_boulder_170", amber, "170", "SG"), ("western_diggital_quarry_500", navy, "500", "WD")):
-        part(name, (3.4, 1.4, 4.4), 3, disk(color, words, small))
-    flame, violet = (226, 122, 40), (108, 72, 168)
-    for name, color, words, small in (("maxtorch_lantern_250", flame, "250", "MX"), ("maxtorch_beacon_800", (206, 74, 40), "800", "MX"), ("quantumine_bigboot_340", violet, "340", "QM")): part(name, (3.4, 1.4, 4.4), 3, disk(color, words, small))
-    part("maxtorch_candle_200", (3.2, 0.9, 4.4), 3, disk(flame, "200", "MX", 3.2, 0.9))
-    part("seagravel_pebble_40", (3.2, 0.9, 4.4), 3, disk(sand, "40", "SG", 3.2, 0.9))
-    part("western_diggital_burrow_120", (3.2, 0.9, 4.4), 3, disk(sky, "120", "WD", 3.2, 0.9))
+    sand, sky, amber, navy = (96, 124, 108), (74, 140, 196), (206, 146, 60), (52, 84, 160)
+    flame, violet, dark = (216, 118, 46), (112, 80, 164), (70, 73, 81)
+    for name, color, style, shell in (("seagravel_rock_40", sand, 0, None), ("seagravel_boulder_170", amber, 0, None), ("western_diggital_cavern_80", sky, 1, dark), ("western_diggital_quarry_500", navy, 1, dark),
+                                      ("maxtorch_lantern_250", flame, 2, None), ("maxtorch_beacon_800", (206, 74, 40), 2, dark), ("quantumine_bigboot_340", violet, 3, None)):
+        part(name, (3.4, 1.4, 4.4), 3, disk(color, style, shell=shell or (186, 190, 197)))
+    for name, color, style, shell in (("maxtorch_candle_200", flame, 2, None), ("seagravel_pebble_40", sand, 0, None), ("western_diggital_burrow_120", sky, 1, dark)):
+        part(name, (3.2, 0.9, 4.4), 3, disk(color, style, 3.2, 0.9, shell or (186, 190, 197)))
 
     # -------------------------------------------------------------- cards
-    def card(color, chips, sockets, sink=None, extra=None):
+    def card(color, chips, sockets, sink=None, extra=None, slots=((0.4, 1.1), (1.3, 3))):
         """Chips are places along the card, height, width and height. Sockets are what sticks out of the back."""
+        line, pad = tint(color, 24), (188, 172, 128)
+        H = 2.3
+
+        def at(g, z, y): return round(z * 4), round((H - y) * 4)
+
+        def traces(g):
+            """Bundles of wires, from the gold edge up to the chips and from one chip to the next, with bends of 45 degrees."""
+            big_ = max(chips, key=lambda c: c[2] * c[3])
+            bx, by = at(g, big_[0] + big_[2] / 2, big_[1])
+            for i, (z0, z1) in enumerate(slots):
+                x0, _ = at(g, z0, 0); x1, _ = at(g, z1, 0)
+                for x in range(x0 + i, x1, 2):
+                    goal = max(bx - 2, min(bx + 2, x)); n = min(abs(x - goal), max(0, g.h - 2 - by))
+                    side = 1 if goal > x else -1
+                    g.line([(x, g.h - 1), (x, by + n), (x + side * n, by)], line)
+            for c in chips:
+                if c is big_: continue
+                x, y = at(g, c[0], c[1] + c[3] / 2)
+                for k in (0, 2): g.line([(min(x, bx), y + k), (max(x, bx), y + k)], line)
+
+        def solder(g):
+            """The other side shows where everything is soldered on."""
+            traces(g)
+            for z, y, w, h in chips:
+                x0, y1 = at(g, z, y); x1, y0 = at(g, z + w, y + h)
+                for x in range(x0, x1 + 1, 2): g.dot(x, y0 - 1, pad); g.dot(x, y1, pad)
+            for y in (1, 3): g.dot(g.w - 2, y, pad)
+
+        mirrored = lambda draw: lambda g: draw(flip(g))
+
+        def flip(g):
+            f = Face(g.img, g.x, g.y, g.w, g.h)
+            f.dot = lambda x, y, c: g.dot(g.w - 1 - int(x), y, c)
+            return f
+
         def draw(box):
-            def board(f):
-                line = tint(color, 26)
-                for y in range(3, f.h - 2, 4): f.rect(2 + y % 5, y, f.w - 4 - y * 3 % 7, y + 1, line)
-                for x in range(5, f.w - 3, 9): f.rect(x, 4, x + 1, f.h - 3, line)
-                f.rect(1, 1, 2, 2, GOLD); f.rect(-2, 1, f.w - 1, 2, GOLD)
-            box([0.1, 0.3, 0], [0.24, 2.3, 3.6], color, paint={"east": board, "west": board})
-            box([0.1, 0.6, 3.6], [0.24, 2.3, 4.2], color)
-            for z0, z1 in ((0.4, 1.1), (1.25, 3)): box([0.11, 0, z0], [0.23, 0.3, z1], GOLD, paint={"east": fingers, "west": fingers})
+            box([0.1, 0.3, 0], [0.24, H, 3.75], color, paint={"east": px(mirrored(traces)), "west": px(solder)}, mat="board")
+            box([0.1, 0.75, 3.75], [0.24, H, 4.2], color, mat="board")
+            for z0, z1 in slots: box([0.11, 0, z0], [0.23, 0.3, z1], GOLD, paint={"east": contacts(), "west": contacts()}, mat="flat")
             for z, y, w, h in chips: chip(box, "east", 0.24, y, z, w, h)
             if sink:
                 z, y, s, metal, hub = sink
-                box([0.38, y, z], [0.44, y + s, z + s], metal, skip=("west",))
-                if hub: box([0.44, y, z], [0.6, y + s, z + s], (44, 45, 51), paint={"east": lambda f: rotor(f, f.w / 2, f.h / 2, f.w / 2 - 0.6, (74, 76, 84), (98, 100, 110), hub)}, skip=("west",))
+                box([0.38, y, z], [0.46, y + s, z + s], tint(metal, -20), skip=("west",), mat="flat")
+                if hub:
+                    box([0.46, y, z], [0.64, y + s, z + s], (46, 47, 53), paint={"east": px(lambda g: fan(g, g.w / 2, g.h / 2, g.w / 2 - 0.4, hub))}, skip=("west",))
+                    for i, c in enumerate(FAN_WIRES): box([0.3, y + s, z + 0.2 + i * 0.25], [0.45, min(y + s + 0.3, 2.28), z + 0.4 + i * 0.25], c)
                 else:
-                    for i in range(5): box([0.44, y, z + i * s / 5], [0.6, y + s, z + i * s / 5 + s / 10], metal, skip=("west",))
+                    n = max(3, round(s * 2.2))
+                    for i in range(n): box([0.46, y, z + i * (s - 0.25) / (n - 1)], [0.7, y + s, z + 0.25 + i * (s - 0.25) / (n - 1)], metal, skip=("west",))
             if extra: extra(box)
-            box([0, 0.2, 4.2], [0.4, 2.5, 4.28], SILVER, paint={"south": lambda f: f.rect(1, 1, 2, 2, (90, 94, 100))})
-            box([0.05, 2.42, 4.0], [0.4, 2.5, 4.2], SILVER)
+            # The metal that is screwed to the case
+            box([0, 0.2, 4.2], [0.4, 2.5, 4.28], SILVER)
+            box([0.05, 2.42, 3.9], [0.4, 2.5, 4.2], SILVER, paint={"up": px(lambda g: g.dot(0, 0, (90, 94, 100)))})
             for y0, y1, z, inner, shell in sockets:
-                hole = lambda f: f.rect(1, 1, f.w - 1, f.h - 1, inner)
-                box([0.02, y0, 4.28], [0.38, y1, z], shell, paint={"south": hole}, skip=("north",))
+                if inner in (BLUE, (66, 68, 76)):  # A picture socket: a colored block with holes in a metal shell, between two nuts
+                    holes = px(lambda g: [g.dot(x, y, tint(inner, -52 if (x + y) % 2 else 24)) for x in range(g.w) for y in range(g.h)])
+                    box([0.05, y0 + 0.12, 4.28], [0.37, y1 - 0.12, z - 0.35], SILVER, skip=("north",))
+                    box([0.09, y0 + 0.17, z - 0.35], [0.33, y1 - 0.17, z - 0.3], inner, paint={"south": holes}, skip=("north",))
+                    for y in (y0 - 0.08, y1 - 0.08): box([0.13, y, 4.28], [0.3, y + 0.16, 4.45], METAL, skip=("north",))
+                else:
+                    hole = px(lambda g: g.rect(0 if g.w < 3 else 1, 1 if g.h > 2 else 0, g.w if g.w < 3 else g.w - 1, g.h - (1 if g.h > 1 else 0), inner))
+                    box([0.02, y0, 4.28], [0.38, y1, z], shell, paint={"south": hole}, skip=("north",))
         return draw
 
     def caps(*places):
+        """Capacitors that lie out from the card, with their bare tops towards you."""
         def draw(box):
-            for z, y in places:
-                box([0.24, y, z], [0.5, y + 0.22, z + 0.22], (44, 74, 150), paint={"east": lambda f: f.rect(0, 0, f.w, f.h, SILVER)}, skip=("west",))
+            for z, y in places: box([0.24, y, z], [0.6, y + 0.25, z + 0.25], (44, 66, 122), paint={"east": lambda f: f.rect(0, 0, f.w, f.h, SILVER)}, skip=("west",))
         return draw
 
-    crystal = lambda z, y: lambda box: box([0.24, y, z], [0.36, y + 0.2, z + 0.5], SILVER, skip=("west",))
+    def smd(*places):
+        """Tiny things without wires: brown ones hold a charge, black ones resist."""
+        def draw(box):
+            for i, (z, y) in enumerate(places): box([0.24, y, z], [0.3, y + 0.25, z + 0.25], (184, 156, 112) if i % 3 else (60, 60, 66), skip=("west",), mat="flat")
+        return draw
+
+    crystal = lambda z, y: lambda box: box([0.24, y, z], [0.4, y + 0.25, z + 0.6], SILVER, skip=("west",))
     both = lambda *draws: lambda box: [d(box) for d in draws]
-    vga = lambda inner: [(1.6, 2.3, 5.1, inner, METAL)]
+    vga = lambda inner: [(1.35, 2.15, 4.9, inner, METAL)]
     slab = (0.4, 2.5, 4.5)
-    memory = lambda z, rows=(1.5, 0.65): [(z + i * 0.62, y, 0.42, 0.55) for i in range(2) for y in rows]
-    part("ocs_flint_mga", slab, 3, card((150, 118, 60), [(0.5, 1.4, 0.6, 0.6), (1.5, 1.4, 0.6, 0.6), (2.5, 1.4, 0.6, 0.6), (0.7, 0.55, 0.9, 0.5)], vga((66, 68, 76)), extra=both(crystal(2.3, 0.8), caps((3.2, 0.9)))))
-    part("ocs_basalt_vga", slab, 3, card((82, 56, 130), [(0.5, 0.7, 1.2, 1.2), *memory(2.3)], vga(BLUE), extra=both(crystal(0.6, 2.02), caps((1.9, 1.7), (1.9, 0.6)))))
-    part("mvidibloc_prism_2m", slab, 3, card((40, 124, 62), [(0.45, 0.65, 1.3, 1.3), *memory(2.3)], vga(BLUE), sink=(0.6, 0.8, 1, (176, 180, 188), None), extra=caps((1.95, 1.8), (1.95, 0.6))))
-    part("ocs_obsidian_3d", slab, 3, card((40, 32, 58), [(0.45, 0.65, 1.4, 1.4), *memory(2.4)], vga(BLUE), sink=(0.5, 0.7, 1.3, (120, 74, 190), None), extra=caps((2.05, 1.8), (2.05, 0.6))))
-    part("mvidibloc_rivet", slab, 3, card((30, 100, 54), [(0.4, 0.5, 1.6, 1.6), *memory(2.5)], vga(BLUE), sink=(0.35, 0.5, 1.6, (150, 220, 60), (150, 220, 60)), extra=caps((2.15, 1.95), (2.15, 1.6), (2.15, 0.5))))
+    memory = lambda z, rows=(1.45, 0.6): [(z + i * 0.75, y, 0.4, 0.55) for i in range(2) for y in rows]
+    isa, vlb, agp = ((0.4, 1.6), (1.8, 3)), ((0.3, 2), (2.2, 3.3)), ((1, 1.9), (2.1, 3.2))
+    alu = (186, 190, 198)
+    part("ocs_flint_mga", slab, 3, card((156, 128, 72), [(0.4, 1.45, 0.75, 0.5), (1.5, 1.45, 0.75, 0.5), (2.6, 1.45, 0.75, 0.5), (0.5, 0.6, 1.25, 0.5)], vga((66, 68, 76)), slots=isa, extra=both(crystal(2.2, 0.7), smd((3.1, 0.7), (3.4, 0.7)))))
+    part("ocs_basalt_vga", slab, 3, card((84, 62, 124), [(0.4, 0.65, 1.2, 1.2), *memory(2.2)], vga(BLUE), slots=isa, extra=both(crystal(0.6, 2.02), smd((1.8, 1.7), (1.8, 0.6), (3.5, 0.9)))))
+    part("ocs_gravel_1m", slab, 3, card((98, 80, 136), [(0.5, 0.75, 1, 1), *memory(2.1, (0.6,)), (2.2, 1.6, 1.1, 0.35)], vga(BLUE), extra=both(caps((3.5, 1.9)), smd((1.7, 1.8), (1.7, 0.6), (1.7, 1.4)))))
+    part("ocs_obsidian_3d", slab, 3, card((52, 44, 70), [(0.4, 0.6, 1.4, 1.4), *memory(2.4)], vga(BLUE), sink=(0.5, 0.7, 1.2, (108, 84, 152), None), slots=agp, extra=caps((2, 2), (3.7, 0.95))))
+    part("mvidibloc_prism_2m", slab, 3, card((44, 112, 66), [(0.4, 0.6, 1.3, 1.3), *memory(2.3)], vga(BLUE), sink=(0.55, 0.75, 1, alu, None), extra=both(caps((1.95, 1.9)), smd((1.95, 0.6), (1.95, 0.9)))))
+    part("mvidibloc_rivet", slab, 3, card((40, 98, 60), [(0.3, 0.5, 1.6, 1.6), *memory(2.4)], vga(BLUE), sink=(0.35, 0.5, 1.6, (110, 114, 122), (150, 220, 60)), slots=agp, extra=caps((2.1, 2.0), (3.7, 0.95))))
+    part("mvidibloc_tnt", slab, 3, card((36, 78, 52), [(0.3, 0.45, 1.75, 1.75), *memory(2.5)], vga(BLUE), sink=(0.3, 0.4, 1.8, (60, 62, 70), (196, 62, 48)), slots=agp, extra=caps((2.2, 2.0), (3.75, 0.95), (3.75, 1.3))))
+    part("tridentite_9000", slab, 3, card((44, 112, 118), [(0.45, 0.65, 1.3, 1.05), *memory(2.3)], vga(BLUE), slots=vlb, extra=both(crystal(0.6, 1.95), smd((2, 0.6), (2, 1.9), (3.7, 1.0)))))
+    part("matrocks_millstone", slab, 3, card((44, 70, 128), [(0.3, 0.55, 1.5, 1.5), *memory(2.3)], vga(BLUE), sink=(0.5, 0.75, 1.1, alu, None), extra=both(crystal(1.95, 2.02), caps((3.75, 1), (3.75, 1.35)))))
+    part("blaze_voodrock", slab, 3, card((50, 46, 50), [(0.3, 0.55, 0.85, 0.75), (0.3, 1.5, 0.85, 0.55), *memory(1.5), (3, 0.6, 0.6, 0.75)], [(1.5, 2.25, 4.9, BLUE, METAL), (0.5, 1.25, 4.9, BLUE, METAL)],
+                                          sink=(2.95, 1.45, 0.75, (214, 126, 50), None), extra=smd((3.75, 1.0), (3.75, 1.4))))
 
-    part("ocs_gravel_1m", slab, 3, card((96, 74, 140), [(0.5, 0.8, 1, 1), *memory(2.3, (0.65,))], vga(BLUE), extra=both(crystal(2.4, 1.8), caps((1.8, 1.7), (1.8, 0.6), (3.2, 1.8)))))
-    part("tridentite_9000", slab, 3, card((34, 120, 128), [(0.45, 0.7, 1.3, 1), *memory(2.3)], vga(BLUE), extra=both(crystal(0.6, 1.95), caps((1.95, 0.6)))))
-    part("matrocks_millstone", slab, 3, card((36, 62, 128), [(0.4, 0.6, 1.5, 1.5), *memory(2.4)], vga(BLUE), sink=(0.6, 0.8, 1.1, (206, 210, 218), None), extra=both(crystal(3.6, 1), caps((2.05, 1.9), (2.05, 1.55), (2.05, 0.5)))))
-    part("blaze_voodrock", slab, 3, card((38, 32, 34), [(0.4, 0.6, 0.8, 0.8), (0.4, 1.5, 0.8, 0.6), *memory(1.5), (2.9, 0.65, 0.8, 0.8)], [(1.6, 2.3, 5.1, BLUE, METAL), (0.6, 1.3, 5.1, BLUE, METAL)],
-                                          sink=(2.8, 1.5, 0.75, (236, 130, 30), None), extra=caps((2.7, 0.5), (3.7, 1.8))))
-    part("mvidibloc_tnt", slab, 3, card((24, 78, 44), [(0.4, 0.5, 1.7, 1.7), *memory(2.6)], vga(BLUE), sink=(0.35, 0.45, 1.75, (190, 196, 204), (110, 200, 50)), extra=caps((2.25, 2), (2.25, 1.65), (2.25, 0.5), (2.25, 0.85), (3.8, 0.5))))
+    # A socket for a network cable, and small ones for the phone
+    lan = [(1.45, 2.2, 4.8, INK, SILVER)]
+    phones = [(1.6, 2.1, 4.7, INK, CREAM), (0.9, 1.4, 4.7, INK, (110, 112, 120))]
+    teal, copper = (52, 106, 114), (146, 104, 70)
+    lamps = lambda box: [box([0.08, y, 4.28], [0.33, y + 0.25, 4.36], c, skip=("north",)) for y, c in ((1.0, (120, 220, 100)), (0.65, (250, 180, 60)))]
+    magnet = lambda z, y: lambda box: box([0.24, y, z], [0.56, y + 0.5, z + 0.75], (40, 42, 48), paint={"east": px(lambda g: g.rect(0, 0, g.w, 1, tint(CHIP, 30)))}, skip=("west",))
+    socket_ = lambda z, y: lambda box: box([0.24, y, z], [0.4, y + 0.5, z + 1], (116, 104, 92), paint={"east": px(lambda g: (g.rect(1, 0, g.w, g.h, (44, 44, 50)), g.dot(1, 0, SILVER)))}, skip=("west",))  # For a chip that starts the computer over the network
+    part("cobble_etherstone", slab, 3, card(teal, [(0.6, 0.75, 1, 1)], lan, slots=isa, extra=both(crystal(2, 2.0), magnet(3, 1.4), socket_(2, 0.7), lamps, smd((1.9, 1.5), (2.2, 1.5)))))
+    part("cobble_etherstone_xl", slab, 3, card(teal, [(0.4, 0.55, 1.3, 1.3), (2.1, 0.65, 0.65, 0.65)], lan, sink=(0.55, 0.7, 1, alu, None), extra=both(crystal(2.1, 1.85), magnet(3, 1.4), caps((3.4, 0.9)), lamps)))
+    part("golem_ironlink", slab, 3, card(copper, [(0.4, 0.55, 1.3, 1.3), (2.1, 1.5, 0.45, 0.55)], lan, sink=(0.55, 0.7, 1, (120, 124, 132), None), extra=both(socket_(2, 0.65), magnet(3, 1.4), crystal(3.3, 0.85), lamps)))
+    part("realtuff_8029", slab, 3, card((66, 116, 84), [(0.9, 0.75, 0.9, 0.9)], lan, extra=both(crystal(2.1, 1.9), magnet(3, 1.4), smd((2.1, 1.2), (2.4, 1.2), (2.1, 0.8), (0.4, 1)), lamps)))
 
-    lan = [(1.55, 2.3, 4.9, INK, SILVER)]
-    phones = [(1.7, 2.3, 4.8, INK, CREAM), (0.9, 1.5, 4.8, INK, CREAM)]
-    teal, copper = (48, 112, 122), (150, 100, 62)
-    lamps = lambda box: [box([0.05, y, 4.28], [0.3, y + 0.16, 4.33], c, skip=("north",)) for y, c in ((1.2, (120, 220, 100)), (0.9, (250, 180, 60)))]
-    part("cobble_etherstone", slab, 3, card(teal, [(0.6, 0.8, 1, 1), (2.1, 1.5, 0.5, 0.5), (2, 0.6, 0.9, 0.5)], lan, extra=both(crystal(2.8, 1.7), lamps)))
-    part("golem_ironlink", slab, 3, card(copper, [(0.5, 0.6, 1.3, 1.3), (2.3, 1.5, 0.45, 0.55), (3, 1.5, 0.45, 0.55), (2.3, 0.65, 0.8, 0.5)], lan, sink=(0.65, 0.75, 1, (196, 200, 206), None), extra=both(crystal(3.4, 0.9), lamps)))
-
-    part("realtuff_8029", slab, 3, card((60, 116, 84), [(0.9, 0.8, 0.9, 0.9)], lan, extra=both(crystal(2.3, 1.7), lamps)))
-    part("cobble_etherstone_xl", slab, 3, card(teal, [(0.5, 0.6, 1.3, 1.3), (2.2, 0.65, 0.8, 0.6), (3.2, 0.65, 0.5, 0.6)], lan, sink=(0.65, 0.75, 1, (110, 184, 192), None), extra=both(crystal(2.3, 1.7), caps((3.4, 1.7)), lamps)))
-
-    def speaker(color):
+    def speaker(z=2.8, y=0.7):
         """The little speaker that sings while it dials."""
-        return lambda box: box([0.24, 0.65, 2.7], [0.52, 1.5, 3.55], color, paint={"east": lambda f: (f.disk(f.w / 2, f.h / 2, 2.6, tint(color, 40)), f.disk(f.w / 2, f.h / 2, 1.2, (20, 20, 24)))}, skip=("west",))
-    part("cobble_dialstone", slab, 3, card(teal, [(0.5, 0.7, 0.9, 1.1), (1.7, 0.7, 0.7, 0.7)], phones, extra=both(speaker(CHIP), caps((1.7, 1.75), (2.1, 1.75)), crystal(2.7, 1.85))))
-    part("golem_courier", slab, 3, card(copper, [(0.45, 0.6, 1.2, 1.2), (2, 0.65, 0.5, 0.7), (1.95, 1.65, 0.9, 0.4)], phones, extra=both(speaker((150, 44, 36)), caps((3.1, 1.8), (3.4, 1.8)))))
-    part("cobble_dialstone_2400", slab, 3, card(teal, [(0.5, 0.6, 0.6, 1), (1.3, 0.6, 0.6, 1), (2.1, 0.6, 0.5, 1)], phones, extra=both(speaker(CHIP), crystal(0.6, 1.8), caps((1.7, 1.8), (2.1, 1.8), (2.5, 1.8)))))
-    part("golem_courier_56k", slab, 3, card(copper, [(0.45, 0.6, 1.3, 1.3), (2, 0.65, 0.5, 0.7)], phones, sink=(0.6, 0.75, 1, (196, 200, 206), None), extra=both(speaker((60, 110, 170)), caps((2, 1.8), (2.4, 1.8), (3.1, 1.8), (3.4, 1.8)))))
-    jacks = [(2.0, 2.28, 4.5, INK, (232, 120, 168)), (1.65, 1.93, 4.5, INK, (110, 200, 110)), (1.3, 1.58, 4.5, INK, (90, 150, 220)), (0.45, 1.15, 4.55, INK, GOLD)]
-    notes = lambda box: box([0.24, 1.75, 0.45], [0.26, 2.15, 1.7], (58, 130, 62), paint={"east": lambda f: f.art(0, 0, ("..www", "..w.w", ".ww.w"), {"w": WHITE})}, skip=("west",))
-    part("creeptive_noteblaster", slab, 3, card((58, 134, 64), [(0.45, 0.55, 1.1, 1.1), (1.9, 1.5, 0.6, 0.6), (1.9, 0.6, 0.6, 0.6)], jacks, extra=both(caps((2.8, 2), (3.15, 2), (3.5, 2), (2.8, 0.7), (3.15, 0.7)), notes)))
+        def face(g):
+            g.disk(g.w / 2, g.h / 2, g.w / 2, (62, 64, 71)); g.rect(g.w // 2 - 1, g.h // 2 - 1, g.w // 2 + 1, g.h // 2 + 1, (18, 18, 22)); g.dot(0, 0, None); g.dot(g.w - 1, 0, None); g.dot(0, g.h - 1, None); g.dot(g.w - 1, g.h - 1, None)
+        return lambda box: (box([0.24, y + 0.12, z + 0.12], [0.6, y + 0.88, z + 0.88], CHIP, skip=("west",)), box([0.61, y, z], [0.62, y + 1, z + 1], CHIP, paint={"east": px(face)}, skip=("west", "up", "down", "north", "south"), mat="flat"))
+    relay = lambda z, y, c: lambda box: box([0.24, y, z], [0.7, y + 0.5, z + 0.75], c, paint={"east": px(lambda g: g.rect(0, g.h - 1, g.w - 1, g.h, tint(c, 50)))}, skip=("west",))
+    part("cobble_dialstone", slab, 3, card(teal, [(0.5, 0.65, 0.95, 0.95), (1.8, 0.7, 0.6, 0.6)], phones, slots=isa, extra=both(speaker(), relay(1.7, 1.7, (226, 222, 208)), relay(3, 1.8, (52, 54, 60)), caps((2.6, 1.95)))))
+    part("cobble_dialstone_2400", slab, 3, card(teal, [(0.4, 0.6, 0.65, 0.9), (1.3, 0.6, 0.65, 0.9), (2.1, 0.6, 0.4, 0.9)], phones, slots=isa, extra=both(speaker(), crystal(0.5, 1.9), relay(1.5, 1.75, (226, 222, 208)), caps((2.5, 1.9), (2.9, 1.9), (3.3, 1.9)))))
+    part("golem_courier", slab, 3, card(copper, [(0.4, 0.55, 1.2, 1.2), (2, 0.65, 0.5, 0.7)], phones, slots=isa, extra=both(speaker(), relay(1.8, 1.75, (150, 58, 46)), relay(2.8, 1.8, (150, 58, 46)), caps((3.7, 1.9)))))
+    part("golem_courier_56k", slab, 3, card(copper, [(0.4, 0.55, 1.3, 1.3), (2, 0.65, 0.5, 0.7)], phones, sink=(0.55, 0.7, 1, alu, None), extra=both(speaker(), relay(2, 1.75, (62, 96, 146)), caps((3, 1.9), (3.35, 1.9), (3.7, 1.9)))))
 
-    part("adlith_music", slab, 3, card((70, 72, 150), [(0.6, 0.9, 0.5, 0.9), (1.5, 0.9, 0.7, 0.6)], [(1.5, 1.85, 4.6, INK, (206, 208, 214))], extra=both(caps((2.6, 0.7), (3, 0.7), (3.4, 0.7), (2.6, 1.6)), notes, crystal(1.4, 0.5))))
-    part("creeptive_noteblaster_32", slab, 3, card((40, 104, 52), [(0.4, 0.5, 1, 1), (1.55, 0.5, 0.8, 0.8), (1.9, 1.5, 0.5, 0.6), (2.5, 0.5, 0.5, 0.8), (2.6, 1.5, 0.5, 0.6)], jacks, sink=(0.5, 0.6, 0.8, GOLD, None), extra=both(caps((3.2, 2), (3.5, 2), (3.2, 0.7), (3.5, 0.7)), notes)))
+    # Sockets with a color for every use, and a wide one for a joystick
+    jacks = [(2.0, 2.25, 4.45, INK, (226, 124, 164)), (1.65, 1.9, 4.45, INK, (120, 190, 116)), (1.3, 1.55, 4.45, INK, (96, 146, 210)), (0.45, 1.15, 4.6, (120, 92, 40), (222, 186, 84))]
+    mark_ = lambda z, y, c, ink: lambda box: box([0.38, y, z], [0.4, y + 0.25, z + 0.75], c, paint={"east": px(lambda g: g.rect(1, 0, g.w - 1, 1, ink))}, skip=("west",), mat="flat")
+    part("creeptive_noteblaster", slab, 3, card((66, 128, 72), [(0.4, 0.55, 1.1, 1.1), (1.9, 1.35, 0.6, 0.6), (1.9, 0.6, 0.6, 0.45)], jacks, slots=isa, extra=both(caps((2.8, 1.95), (3.15, 1.95), (3.5, 1.95), (2.9, 1.2), (3.3, 1.2)), crystal(0.6, 1.95), smd((2.9, 0.7), (3.2, 0.7), (3.5, 0.8)))))
+    part("creeptive_noteblaster_32", slab, 3, card((52, 102, 62), [(0.3, 0.5, 1, 1), (1.6, 0.5, 0.8, 0.8), (1.9, 1.55, 0.45, 0.55), (2.6, 1.55, 0.45, 0.55)], jacks, sink=(0.4, 0.6, 0.8, (196, 164, 84), None), extra=both(caps((3.4, 1.95), (3.75, 1.95), (2.8, 0.6), (3.15, 0.6), (3.5, 0.8)), smd((2.8, 1.1), (3.1, 1.1), (3.4, 1.3)))))
+    part("adlith_music", slab, 3, card((76, 78, 146), [(0.5, 0.8, 0.5, 1), (1.4, 0.8, 0.5, 0.75)], [(1.5, 1.8, 4.55, INK, (196, 198, 204)), (0.8, 1.1, 4.55, INK, (196, 198, 204))], slots=isa, extra=both(caps((2.6, 0.7), (3, 0.7), (3.4, 0.9), (2.6, 1.5)), crystal(1.4, 1.9), relay(2.9, 1.6, (196, 164, 84)))))
 
-    purple = (112, 52, 116)
-    part("quartztronics_skylink", slab, 3, card(purple, [(0.5, 0.6, 1.1, 1.1), (1.95, 0.65, 0.6, 0.6)], [(1.75, 2.15, 4.6, INK, (216, 96, 70)), (1.15, 1.55, 4.6, INK, (216, 96, 70))],
-                                                extra=both(crystal(2.9, 0.8), lambda box: box([0.24, 1.55, 1.8], [0.62, 2.1, 3.1], (190, 194, 200), paint={"east": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, (150, 154, 160), 2)}, skip=("west",)))))
-
-    part("hopperauge_wintv", slab, 3, card((40, 96, 108), [(0.4, 0.6, 0.9, 0.9), (1.5, 0.55, 0.6, 0.6)], [(1.7, 2.1, 4.7, (190, 194, 200), GOLD), (0.9, 1.3, 4.6, INK, (232, 200, 50))],
-                                          extra=both(caps((0.5, 2), (0.85, 2)), lambda box: box([0.24, 1.3, 2.2], [0.78, 2.2, 3.5], (190, 194, 200), paint={"east": lambda f: f.rect(2, 2, f.w - 2, f.h - 2, (226, 228, 230))}, skip=("west",)))))
+    box_of_tin = lambda z0, z1, y0, y1, color=SILVER: lambda box: box([0.24, y0, z0], [0.72, y1, z1], color, paint={"east": px(lambda g: ([g.dot(x, y, tint(color, -70)) for x in range(1, g.w - 1, 2) for y in (1, g.h - 2)], g.rect(1, g.h // 2, g.w - 2, g.h // 2 + 1, (236, 234, 226)) if g.h > 4 else None))}, skip=("west",))
+    part("quartztronics_skylink", slab, 3, card((106, 60, 112), [(0.4, 0.55, 1.1, 1.1), (1.9, 0.6, 0.6, 0.55)], [(1.75, 2.1, 4.55, INK, (206, 104, 78)), (1.15, 1.5, 4.55, INK, (206, 104, 78))],
+                                                extra=both(crystal(2.9, 0.75), box_of_tin(2, 3.5, 1.4, 2.15), smd((0.5, 1.9), (0.9, 1.9), (3.7, 1)))))
+    part("hopperauge_wintv", slab, 3, card((48, 96, 106), [(0.3, 0.55, 1, 1), (1.45, 0.6, 0.6, 0.6)], [(1.7, 2.1, 4.75, INK, (206, 176, 96)), (0.9, 1.25, 4.6, INK, (222, 190, 60))],
+                                          extra=both(caps((0.5, 1.95), (0.9, 1.95)), crystal(1.4, 1.6), box_of_tin(2.3, 4, 1.1, 2.25))))
 
     # -------------------------------------------------------------- power supplies
-    def supply(body, color, words):
+    def supply(body, color, grill=0, tag=0):
+        """A box of folded sheet. At the back a fan, the socket for the mains and a switch, at the front the wires to everything."""
+        dark = tint(body, -74)
+
+        def behind(g):  # 16 by 12
+            r = 4.9
+            fan(g, 5.5, g.h / 2, r, (92, 96, 106), (62, 65, 73))
+            for y in range(g.h):
+                for x in range(11):
+                    dx, dy = x + 0.5 - 5.5, y + 0.5 - g.h / 2
+                    d = (dx * dx + dy * dy) ** 0.5
+                    if d < r and ((grill == 0 and (abs(d - 3.2) < 0.45 or (abs(dx) == abs(dy) and d > 2)))                    # Rings of wire on four spokes
+                                  or (grill == 1 and (x + y) % 2 == 0) or (grill == 2 and y % 2 == 0)):                       # Holes or slits in the sheet
+                        g.dot(x, y, tint(body, 26 if y < g.h / 2 else 0) if grill else (186, 190, 198) if y < g.h / 2 else (140, 144, 152))
+            for x in (0, 10):
+                for y in (0, g.h - 1): g.dot(x, y, (96, 100, 108))
+            g.rect(11, 1, 15, 5, INK); g.rect(12, 2, 14, 4, (14, 14, 16)); g.dot(12, 3, STEEL); g.dot(13, 2, STEEL)
+            if grill != 1: g.rect(12, 6, 14, 7, (206, 60, 48)); g.dot(12, 6, WHITE)                                          # Which voltage
+            g.rect(12, 8, 15, 11, (30, 30, 34)); g.rect(12, 8, 15, 9, tint(color if grill == 2 else (190, 50, 42), 10)); g.rect(12, 9, 15, 10, tint(color if grill == 2 else (190, 50, 42), -36))
+
+        def side(g):
+            g.rect(0, g.h - 3, g.w, g.h - 2, tint(body, -24))                                                               # Where the two halves meet
+            for x in (1, g.w - 2): g.dot(x, g.h - 2, tint(body, -60))
+
+        def vents(g):
+            side(g)
+            for x in range(3, g.w - 3, 2): g.rect(x, 2, x + 1, 5, dark); g.rect(x, 6, x + 1, g.h - 4, dark) if grill != 2 else None
+
+        def front(g):
+            for y in range(1, 4): g.rect(3, y * 2 - 1, g.w - 6, y * 2, dark)
+            g.rect(g.w - 5, 5, g.w - 1, 9, (30, 30, 34))
+
+        def label(g):  # Every maker has one with the voltages in a table, and a warning
+            w, h, grey, paper = g.w, g.h, (150, 150, 150), (234, 232, 224)
+            g.rect(0, 0, w, h, paper)
+            if tag == 0: g.rect(0, 0, w, 2, color); g.rect(1, 1, 4, 2, WHITE)
+            elif tag == 1: g.rect(0, 0, 3, h, color); g.dot(1, 1, WHITE)
+            else: g.rect(0, 0, w, h, color); g.rect(1, 3, w - 1, h - 1, paper); g.rect(1, 1, 5, 2, WHITE)
+            x0 = 4 if tag == 1 else 1
+            for y in range(4 if tag == 2 else 3, h - 2, 2): g.rect(x0, y, w - 2, y + 1, grey)
+            g.rect(x0 + 3, 3, x0 + 4, h - 2, paper)
+            g.rect(w - 3, h - 3, w - 1, h - 1, (240, 196, 50)); g.dot(w - 2, h - 2, INK)
+
         def draw(box):
-            def behind(f):
-                rotor(f, 12.5, f.h / 2, 9.5, (196, 200, 206), (84, 88, 96), METAL)
-                f.ring(12.5, f.h / 2, 6, (150, 154, 160))
-                for x in (2, 22):
-                    for y in (1, f.h - 3): f.rect(x, y, x + 2, y + 2, (90, 94, 100))
-                f.rect(-7, 3, f.w - 2, 11, INK); f.rect(-5, 5, f.w - 4, 9, (12, 12, 14))
-                f.rect(-6, 14, f.w - 3, 19, (196, 44, 36)); f.rect(-6, 14, f.w - 3, 16, (232, 84, 70))
-            vents = lambda f: f.slots(5, 5, f.w - 5, f.h - 5, tint(body, -70), 3)
-            box([0, 0, 0], [3.9, 2.9, 4.4], body, paint={"up": sticker(color, words, "AC"), "south": behind, "west": vents, "north": lambda f: rotor(f, f.w / 2, f.h / 2, 9.5, (196, 200, 206), (84, 88, 96), METAL)})
-            for i, c in enumerate(((236, 180, 50), (196, 50, 40), (30, 30, 34), (236, 180, 50))): box([0.5 + i * 0.24, 0.5, -0.35], [0.7 + i * 0.24, 0.72, 0], c, skip=("south",))
+            box([0, 0, 0], [3.9, 2.9, 4.4], body, paint={"south": px(behind), "west": px(vents), "east": px(side), "north": px(front)}, mat="metal")
+            box([0.75, 2.9, 1], [3.25, 2.92, 3.5], WHITE, paint={"up": px(label, True)}, skip=("down", "north", "south", "east", "west"), mat="flat")
+            # The bundle comes out through a rubber ring and hangs down
+            wires = ((236, 180, 50), (196, 50, 40), (34, 34, 38), (34, 34, 38))
+            for i, c in enumerate(wires):
+                x = 0.35 + (i % 4) * 0.22
+                box([x, 0.95 + i % 2 * 0.2, -0.2 - i % 2 * 0.1], [x + 0.2, 1.15 + i % 2 * 0.2, 0], c, skip=("south",)); box([x, 0.05, -0.35 + i % 2 * 0.1], [x + 0.2, 1.15 + i % 2 * 0.2, -0.2 + i % 2 * 0.05], c)
         return draw
 
-    for name, body, color, words in (("dellslate_145w", (168, 171, 177), (74, 84, 100), "145"), ("blockway_200w", (222, 220, 212), (40, 40, 44), "200"), ("redsonic_150w", (140, 34, 32), (226, 70, 44), "150"),
-                                     ("enerminer_250w", (58, 60, 67), (226, 172, 48), "250"), ("pickaxe_350w", (152, 158, 168), (36, 108, 180), "350"), ("sunflower_380w", (100, 90, 142), (240, 186, 40), "380"),
-                                     ("chestec_235w", (150, 118, 76), (108, 72, 32), "235"), ("redsonic_300w", (160, 36, 32), (250, 130, 50), "300"), ("corsalt_400w", (34, 37, 44), (242, 211, 74), "400")):
-        part(name, (3.9, 2.9, 4.4), 2.6, supply(body, color, words))
+    for name, body, color, grill, tag in (("dellslate_145w", (164, 168, 175), (74, 84, 100), 1, 0), ("blockway_200w", (188, 190, 194), (44, 44, 50), 0, 0), ("redsonic_150w", (166, 169, 175), (196, 56, 44), 2, 1),
+                                          ("redsonic_300w", (140, 48, 44), (236, 130, 56), 0, 2), ("enerminer_250w", (92, 95, 103), (226, 172, 48), 0, 2), ("pickaxe_350w", (152, 158, 168), (44, 104, 168), 1, 1),
+                                          ("sunflower_380w", (118, 110, 146), (236, 184, 52), 2, 0), ("chestec_235w", (170, 164, 152), (134, 92, 46), 1, 2), ("corsalt_400w", (56, 60, 68), (242, 211, 74), 0, 1)):
+        part(name, (3.9, 2.9, 4.4), 2.6, supply(body, color, grill, tag))
 
     # -------------------------------------------------------------- batteries of laptops
-    def battery(body, color, words):
+    def battery(body, color, lamps_, ribbed):
+        """A shell with the print of the maker, a catch to push with a thumb, and a button that shows how full it is."""
         def draw(box):
-            def top(f):
-                f = f.turned()
-                f.rect(3, 3, f.w - 3, f.h - 8, color); f.rect(3, f.h - 9, f.w - 3, f.h - 8, tint(color, -40))
-                f.text(6, 6, words, WHITE)
-                if len(words) < 4: f.pixels(f.w - 16, 6, ("wwwww.", "wccwww", "wwwww."), {"w": WHITE, "c": (110, 210, 90)})
-                for x in range(6, f.w - 6, 2): f.dot(x, f.h - 5, tint(body, 30)); f.dot(x, f.h - 3, tint(body, 30))  # To push it with a thumb
-            box([0, 0, 0], [5.8, 1.28, 3.4], body)
-            box([0.1, 1.28, 0.1], [5.7, 1.4, 3.3], tint(body, 8), paint={"up": top}, skip=("down",))
-            for i in range(5): box([1.4 + i * 0.6, 0.3, 3.4], [1.7 + i * 0.6, 0.85, 3.44], GOLD, skip=("north",))
+            def label(g):
+                g.rect(0, 0, g.w, g.h, (210, 210, 206)); g.rect(0, 0, g.w, 2, color); g.rect(1, 0, 5, 1, WHITE)
+                for y in (3, 5): g.rect(1, y, g.w - 2 - y, y + 1, (120, 122, 126))
+                g.rect(g.w - 3, g.h - 3, g.w - 1, g.h - 1, (240, 196, 50))
+
+            def top(g):
+                if ribbed: [g.rect(2, y, g.w - 2, y + 1, tint(body, -22)) for y in range(1, g.h - 2, 2)]
+                g.rect(g.w - 7, g.h - 2, g.w - 2, g.h - 1, tint(body, 34))
+                for i in range(4): g.dot(2 + i, 1, (130, 220, 100) if i < lamps_ else (52, 70, 52))
+                g.dot(7, 1, tint(body, 60))
+            seam = px(lambda g: g.rect(0, g.h // 2, g.w, g.h // 2 + 1, tint(body, -26)))
+            box([0, 0, 0], [5.8, 1.28, 3.4], body, paint={k: seam for k in ("north", "south", "east", "west")})
+            box([0.12, 1.28, 0.12], [5.68, 1.38, 3.28], tint(body, 6), paint={"up": px(top, True)}, skip=("down",))
+            box([1, 1.38, 0.75], [4, 1.4, 2.75], WHITE, paint={"up": px(label, True)}, skip=("down", "north", "south", "east", "west"), mat="flat")
+            box([1.3, 0.25, 3.4], [4.5, 0.9, 3.43], (26, 26, 30), paint={"south": px(lambda g: [g.rect(x, 0, x + 1, g.h, GOLD) for x in range(1, g.w, 2)])}, skip=("north",), mat="flat")
         return draw
 
-    part("toshibamboo_pa24", (5.8, 1.4, 3.4), 2.4, battery((58, 60, 67), (188, 58, 46), "PA24"))
-    part("toshibamboo_pa30", (5.8, 1.4, 3.4), 2.4, battery((44, 46, 52), (214, 120, 40), "PA30"))
-    part("compick_cell_60", (5.8, 1.4, 3.4), 2.4, battery((34, 42, 50), (38, 136, 130), "60"))
+    part("toshibamboo_pa24", (5.8, 1.4, 3.4), 2.4, battery((64, 66, 73), (188, 58, 46), 3, False))
+    part("toshibamboo_pa30", (5.8, 1.4, 3.4), 2.4, battery((52, 54, 60), (214, 120, 40), 4, True))
+    part("compick_cell_60", (5.8, 1.4, 3.4), 2.4, battery((44, 52, 60), (38, 136, 130), 4, False))
 
 
 def port():
@@ -2232,8 +2487,10 @@ def font(bdf):
     print("font:", len(out) // 18, "characters")
 
 
-cases(); boards(); disc(); disc("verbatlith_cdrw", (42, 63, 143), (-26, -10, 14)); monitor(); keyboard(); mouse()
+cases(); boards(); 
+disc(label=(98, 160, 84), art=lambda g: (g.rect(0, 9, g.w, 15, (134, 98, 68)), g.rect(0, 9, g.w, 10, (74, 126, 62)), g.rect(2, 3, 7, 4, WHITE), g.rect(2, 5, 5, 6, (190, 224, 180)), g.rect(10, 11, 12, 13, (150, 154, 158))))
+disc("verbatlith_cdrw", (54, 74, 146), (-26, -10, 14), lambda g: (g.rect(3, 3, 8, 4, WHITE), g.rect(0, 10, g.w, 15, (226, 224, 214)), g.rect(3, 12, 12, 13, (160, 164, 176))));  monitor(); keyboard(); mouse()
 laptop("toshibamboo_425", (84, 87, 94), (58, 60, 67), (208, 58, 46), (176, 180, 188), (92, 124, 172))
-laptop("compick_prismario", (44, 48, 54), (74, 78, 84), (46, 160, 150), (214, 60, 50), (46, 140, 134))
+laptop("compick_prismario", (44, 48, 54), (74, 78, 84), (46, 160, 150), (188, 66, 56), (46, 140, 134), True)
 desk(); parts(); drives(); port(); hub(); jack(); gear(); brands(); tab_logo(); flat(); data()
 if len(sys.argv) > 1: font(sys.argv[1])
