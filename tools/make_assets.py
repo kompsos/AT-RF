@@ -159,7 +159,7 @@ def surface(rng, side, w, h, mat):
     """How much lighter or darker every pixel of a plain side is. Light comes from above, so only an edge that faces up catches it."""
     if mat == "flat" or w * h < 9: return [[0] * w for _ in range(h)]
     upright = side not in ("up", "down")
-    patch = {"metal": (9, 1, 5), "wood": (10, 1, 9), "board": (6, 5, 2)}.get(mat, (6, 4, 3))
+    patch = {"metal": (9, 1, 4), "wood": (10, 1, 9), "board": (6, 5, 2)}.get(mat, (6, 4, 3))
     marks = clusters(rng, w, h, *patch[:2]) if w * h > 40 else [[0] * w for _ in range(h)]
     shade = [[v * patch[2] for v in row] for row in marks]
     if mat == "metal" and w > 7 and h > 5:  # The sky in it, at a slant
@@ -328,7 +328,9 @@ def slits(f, x0, y0, x1, y1, color, step=4):
 
 def rear(f, color, y=0):
     """The back of a case that lies flat, seen from behind: com1 on the left, under a row of slits, and the sockets of the mouse and the keyboard."""
-    slits(f, 3, y + 2, 19, y + 8, color)
+    def covers(g):  # Strips of metal where cards could look out
+        for x in (4, 9, 14): g.rect(x - 1, y // 2 + 1, x + 2, y // 2 + 4, tint(color, -70)); g.rect(x, y // 2 + 1, x + 1, y // 2 + 4, STEEL); g.dot(x, y // 2 + 1, (100, 104, 112))
+    f.small(covers)
     for i in range(4): plug(f, 8 + i * 12, y + 8)
     for x, c in ((40, (79, 166, 106)), (48, (138, 95, 192))): round_socket(f, x, y + 2, c)
     for x in (1, f.w - 2): f.dot(x, y + 1, tint(color, -80)); f.dot(x, y + 12, tint(color, -80))
@@ -363,6 +365,8 @@ def flat_case(name="dellslate_433d", CASE=CASE, badge=None, lid_paint=None, plat
     def front(f):
         if badge: badge(f)
         for x in (16, 40): f.rect(x, 2, x + 2, -2, tint(CASE, -34))
+        if not badge:  # Lines across the plastic, around the drives
+            for x0, x1 in ((2, 14), (42, 54)): f.rect(x0, 10, x1, 12, tint(CASE, -26))
         if not badge: f.pixels(2, 2, ("bwbwwb", "dwdwdd"), {"b": BLUE, "d": tint(BLUE, -26), "w": (226, 232, 240)})
         # The USB socket is under the badge. See Chassis.usb.
         recess(f, 46, 2, 54, 10, CASE)
@@ -452,8 +456,13 @@ def server_case(name, color, grille, badge):
     def back(f):
         rear(f, color)
         f.rect(1, 16, -1, 17, tint(color, -36))
-        for cx in (15, 41): rotor(f, cx, 35, 10.5, (196, 200, 206), (84, 88, 96), METAL)
-        f.rect(25, 47, 31, 51, INK); f.rect(26, 48, 30, 50, (12, 12, 14))
+        def fans(g):  # Two behind guards of wire, and the socket for the mains between them
+            for cx in (7.5, 20.5):
+                fan(g, cx, 17, 5, (92, 96, 106), (62, 65, 73))
+                g.ring(cx, 17, 5.4, tint(color, -46)); g.ring(cx, 17, 3.2, (168, 172, 180), 0.8)
+                for d in (-6, 5): g.dot(int(cx) + d, 12, (90, 94, 100)); g.dot(int(cx) + d, 22, (90, 94, 100))
+            g.rect(12, 21, 16, 25, INK); g.rect(13, 22, 15, 24, (14, 14, 16)); g.dot(13, 23, STEEL); g.dot(14, 22, STEEL)
+        f.small(fans)
 
     def side(f):
         slits(f, 5, 24, f.w - 5, 44, color)
@@ -474,8 +483,8 @@ def server_case(name, color, grille, badge):
     sockets = lambda f: [f.rect(x, 5, x + 2, 13, (20, 22, 26)) for x in range(3, f.w - 2, 8)]
     a.box([1.5, 5, 9.6], [14.5, 9.5, 9.7], (46, 60, 52), skip=("south", "east", "west", "up", "down"), paint={"north": sockets})
     for i in range(1, 6): a.box([1.7 + i * 2.1, 5, 5.2], [1.8 + i * 2.1, 9.5, 9.6], (96, 98, 104), skip=("up", "down", "south"))
-    fan = lambda f: rotor(f, f.w / 2, f.h / 2, 4.2, (74, 76, 84), (96, 100, 110), (150, 154, 160))
-    for z in (5.8, 8.2): a.box([11, 10.5, z], [14, 12.8, z + 1], (58, 60, 66), paint={"north": fan, "south": fan}, skip=("down",))
+    wind = lambda f: rotor(f, f.w / 2, f.h / 2, 4.2, (74, 76, 84), (96, 100, 110), (150, 154, 160))
+    for z in (5.8, 8.2): a.box([11, 10.5, z], [14, 12.8, z + 1], (58, 60, 66), paint={"north": wind, "south": wind}, skip=("down",))
     for i, c in enumerate(((240, 180, 41), (184, 58, 46), (36, 36, 40), (240, 180, 41))): a.box([10.1, 10.5, 11.3 + i * 0.35], [10.5, 11.3, 11.55 + i * 0.35], c, skip=("down",))
     a.save_texture()
     a.model(f"block/{name}_case", BEHIND)
@@ -541,7 +550,7 @@ def cases():
         f.rect(1, 1, 2, 18, tint(purple, 14)); f.rect(-2, 1, -1, 18, tint(purple, -20))
         recess(f, 2, 20, 11, 30, shell)
         f.rect(1, 35, f.w - 1, 43, (60, 40, 64))
-        f.pixels(4, 36, ("yyy", "kyk", "yyy"), {"y": (226, 220, 150), "k": (40, 34, 30)})
+        f.pixels(4, 36, ("yyy", "yyy", "kyk"), {"y": (214, 208, 150), "k": (40, 34, 30)})
         slits(f, 3, 47, 11, 53, purple, 2)
     ribs = lambda f: [f.rect(4, y, f.w - 4, y + 2, shell) for y in range(6, f.h - 6, 10)]
     tower_case("chestec_shulker", purple, shulker, ribs, ribs, plate=(96, 64, 100))
@@ -1702,138 +1711,255 @@ def antennas(foot):
 def gear():
     """Everything for radio. The front is at the north, and a front seen by a player has its left at a high x."""
     at = lambda scale, up=0: {"gui": {"rotation": [30, 225, 0], "translation": [0, up, 0], "scale": [scale] * 3}}
-    socket = lambda a, x, y, z, color, r=0.55: a.box([x - r, y - r, z], [x + r, y + r, z + 0.35], color, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
-    brass, jackred = (198, 170, 96), (170, 70, 52)
+    brass, jackred, video = (198, 170, 96), (170, 70, 52), (232, 200, 50)
+    hole = (18, 19, 22)
+
+    def socket(a, x, y, z, color, r=0.55):
+        """At the back. Those for antennas are screwed on with a plate, the others are a colored ring. A dark core makes both hollow."""
+        if color == brass: a.box([x - r - 0.2, y - r - 0.2, z], [x + r + 0.2, y + r + 0.2, z + 0.12], STEEL, skip=("north",))
+        a.box([x - r, y - r * 0.6, z], [x + r, y + r * 0.6, z + 0.35], color, skip=("north",), mat="flat")
+        a.box([x - r * 0.6, y - r, z], [x + r * 0.6, y + r, z + 0.35], color, skip=("north",), mat="flat")
+        a.box([x - r * 0.42, y - r * 0.42, z + 0.2], [x + r * 0.42, y + r * 0.42, z + 0.37], hole, skip=("north", "east", "west", "up", "down"), mat="flat")
+
+    def serial(a, x, y, z):
+        """Nine pins in a metal shell, and the two nuts beside it"""
+        a.box([x - 1.1, y - 0.5, z], [x + 1.1, y + 0.5, z + 0.3], STEEL, skip=("north",))
+        a.box([x - 0.85, y - 0.3, z + 0.2], [x + 0.85, y + 0.3, z + 0.32], BLUE, skip=("north", "east", "west", "up", "down"), mat="flat")
+        for d in (-1.55, 1.15): a.box([x + d, y - 0.2, z], [x + d + 0.4, y + 0.2, z + 0.2], STEEL, skip=("north",), mat="flat")
+
+    def usb(a, x, y, z):
+        a.box([x - 0.6, y - 0.3, z], [x + 0.6, y + 0.3, z + 0.3], STEEL, skip=("north",), mat="flat")
+        a.box([x - 0.42, y - 0.14, z + 0.2], [x + 0.42, y + 0.14, z + 0.32], hole, skip=("north", "east", "west", "up", "down"), mat="flat")
 
     def knob(a, v, y, r, z, color, cap=None, deep=0.7):
         """A round knob from crossed boxes. V counts from the left as a player sees it."""
         x = 16 - v
         for k in (1, 0.72):
             a.box([x - r * k, y - r * (1.72 - k), z - deep], [x + r * k, y + r * (1.72 - k), z], color, skip=("south",))
-        if cap: a.box([x - r * 0.55, y - r * 0.55, z - deep - 0.08], [x + r * 0.55, y + r * 0.55, z - deep], cap, skip=("south",))
+        if r > 1.1: a.box([x - r * 1.12, y - r * 0.8, z - 0.14], [x + r * 1.12, y + r * 0.8, z], tint(color, 26), skip=("south",)); a.box([x - r * 0.8, y - r * 1.12, z - 0.14], [x + r * 0.8, y + r * 1.12, z], tint(color, 26), skip=("south",))
+        if cap: a.box([x - r * 0.55, y - r * 0.55, z - deep - 0.08], [x + r * 0.55, y + r * 0.55, z - deep], cap, skip=("south",), mat="flat")
+
+    def frame(a, x0, y0, x1, y1, z, color, wide=0.4, deep=0.25):
+        """Four bars that stand out around a window in the front, which is what lies between the given places"""
+        for p, q in (((x0 - wide, y1), (x1 + wide, y1 + wide)), ((x0 - wide, y0 - wide), (x1 + wide, y0)), ((x0 - wide, y0), (x0, y1)), ((x1, y0), (x1 + wide, y1))):
+            a.box([*p, z - deep], [*q, z], color, skip=("south",), mat="flat")
+
+    def feet(a, xs, zs, high=0.4, size=1):
+        for x in xs:
+            for z in zs: a.box([x, 0, z], [x + size, high, z + size], CHIP, skip=("up",))
+
+    def vents(c, edge=2, step=2, upright=False):
+        """Slits from edge to edge, one pixel wide, with a bridge of metal in the middle when they are long"""
+        def draw(g):
+            if upright: [g.rect(x, edge, x + 1, g.h - edge, c) for x in range(edge, g.w - edge, step)]
+            else:
+                for y in range(edge, g.h - edge, step):
+                    if g.w > 19: g.rect(edge, y, g.w // 2 - 1, y + 1, c); g.rect(g.w // 2 + 1, y, g.w - edge, y + 1, c)
+                    else: g.rect(edge, y, g.w - edge, y + 1, c)
+        return px(draw)
+
+    def dial(g, x0, y0, x1, y1, red=2):
+        """The paper of a meter. The numbers stand in an arc and the last ones are red. GearRenderer draws the needle."""
+        g.rect(x0, y0, x1, y1, (240, 232, 204)); g.rect(x0, y0, x1, y0 + 1, (206, 196, 164))
+        n = x1 - x0 - 2
+        for i in range(n):
+            up = 1 if 0 < i < n - 1 else 2
+            g.dot(x0 + 1 + i, y0 + up, (196, 56, 40) if i >= n - red else (84, 78, 70))
+
+    def screws(g, c, edge=0):
+        for x in (edge, g.w - 1 - edge):
+            for y in (edge, g.h - 1 - edge): g.dot(x, y, c)
 
     # Hollowcrafters S-38: a tube receiver from the forties. The hand of the dial is drawn by GearRenderer.
     a = Atlas("hollowcrafters_s38", 256, 4)
-    body, gold = (62, 62, 66), (222, 190, 120)
+    body, gold, brown = (62, 62, 66), (222, 190, 120), (96, 60, 36)
 
-    def front(f):
-        f.sunk(4, 2, f.w - 4, 16, (228, 206, 150))
-        f.rect(6, 8, f.w - 6, 10, (96, 60, 36))
-        f.pixels(6, 6, ("k..." * 5 + "k",), {"k": (96, 60, 36)}); f.pixels(8, 10, ("r." * 10,), {"r": (170, 70, 50)})
-        f.rect(2, 16, f.w - 2, 18, gold)
-        f.slots(18, 20, 32, 29, (30, 30, 33), 2)
+    def front(g):  # A long scale of stations, and below it the slits of the speaker between the knobs
+        g.rect(1, 0, g.w - 1, 7, (232, 212, 158)); g.rect(1, 0, g.w - 1, 1, (198, 172, 116))
+        for x in range(3, g.w - 3):
+            if x % 3 == 0: g.dot(x, 2, brown)
+            if x % 4 == 1: g.dot(x, 5, (170, 70, 50))
+        g.rect(3, 3, g.w - 3, 4, brown)
+        for y in (9, 11): g.rect(9, y, 15, y + 1, (26, 26, 29))
+        g.rect(9, 13, 15, 14, gold)
 
-    def tubes(f):  # Slits in the lid, and the warm light of the tubes below
-        f.slots(6, 6, f.w - 6, f.h - 6, (24, 24, 26), 3)
-        for x, y in ((14, 14), (26, 20), (40, 13)): f.disk(x, y, 2, (232, 130, 50))
-    a.box([1, 0.4, 4], [15, 8, 13], body, paint={"north": front, "up": tubes, "south": lambda f: f.slots(6, 5, f.w - 6, 11, (24, 24, 26), 3), "east": lambda f: f.slots(8, 8, f.w - 8, 18, (34, 34, 37), 3), "west": lambda f: f.slots(8, 8, f.w - 8, 18, (34, 34, 37), 3)})
+    def lid_(g):  # Slits in the lid, and the warm light of the tubes below
+        for y in range(3, g.h - 3, 2): g.rect(3, y, g.w - 3, y + 1, (26, 26, 28))
+        for x, y in ((7, 7), (13, 9), (19, 7)): g.rect(x, y, x + 2, y + 1, (232, 130, 50)); g.dot(x, y, (250, 186, 92))
+    side = vents((32, 32, 35), 4)
+    a.box([1, 0.4, 4], [15, 7.5, 13], body, paint={"north": px(front), "east": side, "west": side}, mat="metal")
+    a.box([1.5, 7.5, 4.5], [14.5, 8, 12.5], tint(body, 6), paint={"up": px(lid_, True)}, skip=("down",), mat="metal")
+    a.box([1.6, 1, 13], [14.4, 7, 13.06], (54, 44, 36), skip=("north",), paint={"south": px(lambda g: [g.dot(x, y, (28, 22, 18)) for y in range(2, 8, 2) for x in range(6, g.w - 3, 2)])})  # A lid of pressed board
+    frame(a, 1.6, 4.1, 14.4, 7.3, 4, gold, 0.35, 0.3)
     knob(a, 3.4, 2.0, 0.95, 4, (30, 28, 28), gold)
     knob(a, 11.5, 2.05, 1.35, 4, (30, 28, 28), gold, 0.9)
+    knob(a, 14.1, 1.5, 0.5, 4, (30, 28, 28), None, 0.5)
     socket(a, 3.5, 5, 13, brass); socket(a, 9, 2, 13, jackred); socket(a, 12, 2, 13, jackred)
-    for x in (2, 13):
-        for z in (5, 11): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
+    feet(a, (2, 13), (5, 11))
     a.save(); placed("hollowcrafters_s38", at(0.8, 2))
 
     # Kenwoodland TS-440: a transceiver from the eighties. The numbers and the meter are drawn by GearRenderer.
     a = Atlas("kenwoodland_ts440", 256, 4)
-    body, face = (52, 55, 60), (38, 40, 45)
+    body, face, light = (62, 65, 71), (44, 46, 52), (150, 154, 162)
 
-    def front(f):
-        f.rect(1, 1, f.w - 1, f.h - 1, face)
-        f.sunk(13, 1, 43, 9, (12, 20, 24))
-        f.raised(3, 3, 9, 8, (86, 90, 98)); f.rect(4, 4, 8, 5, (214, 70, 46))
-        for y in (2, 6): f.pixels(44, y, ("k.k.k",), {"k": (122, 126, 134)})
-        f.pixels(4, 12, ("k.k.k.k",), {"k": (122, 126, 134)})
-        f.ring(12, 19, 0.7, (150, 154, 160))
-        for x in (39, 45, 51): f.dot(x, 11, (220, 220, 214)); f.dot(x, 18, (220, 220, 214))
-    a.box([1, 0.4, 3.2], [15, 6.5, 14], body, paint={"north": front, "up": lambda f: (f.slots(6, 24, 34, f.h - 5, (26, 28, 31), 3), f.slots(38, 24, f.w - 6, f.h - 5, (26, 28, 31), 3)),
-                                                   "south": lambda f: f.slots(24, 3, f.w - 4, 14, (26, 28, 31), 2, True)})
-    knob(a, 8, 2.15, 1.55, 3.2, (28, 29, 33), (52, 54, 60), 0.75)
-    for v, y in ((10.8, 1.3), (12.3, 1.3), (13.8, 1.3), (10.8, 3.0), (12.3, 3.0), (13.8, 3.0)): knob(a, v, y, 0.45, 3.2, (24, 25, 28), (96, 100, 108), 0.4)
-    socket(a, 2.7, 1.4, 3.05, SILVER, 0.5)
-    a.elements.pop()  # The microphone socket belongs on the front.
-    a.box([12.6, 1.0, 3.0], [13.8, 2.2, 3.2], SILVER, skip=("south",), paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (30, 31, 35)), f.dot(2, 2, GOLD))})
+    def front(g):  # 28 by 12: the switch, the glass of the display and the keys for a frequency
+        g.rect(6, 1, 22, 5, (12, 22, 26)); g.rect(6, 1, 22, 2, (6, 12, 15))
+        g.rect(1, 1, 4, 3, (92, 96, 104)); g.dot(1, 1, (214, 70, 46)); g.rect(1, 4, 4, 5, (92, 96, 104))
+        for y in (1, 3, 5):
+            for x in (23, 25): g.dot(x, y, light)
+        for x in range(1, 8, 2): g.dot(x, 6, light)
+        g.rect(1, 10, 3, 11, light)
+        for x in (19, 22, 25): g.dot(x, 11, (200, 200, 196))
+
+    def top(g):  # The speaker, and slits above the output stage
+        for y in range(4, 10, 2): g.rect(4 + y % 4 // 2, y, 11, y + 1, (30, 32, 36))
+        for y in range(4, g.h - 3, 2): g.rect(16, y, g.w - 3, y + 1, (30, 32, 36))
+    a.box([1, 0.4, 3.2], [15, 6.5, 4.4], face, paint={"north": px(front)})
+    a.box([1.2, 0.5, 4.4], [14.8, 6.3, 13.2], body, paint={"up": px(top, True)}, skip=("north",), mat="metal")
+    a.box([1.6, 0.7, 13.2], [14.4, 3.1, 14], tint(body, -14), skip=("north",), mat="metal")
+    a.box([1.6, 3.1, 13.2], [5, 6, 14], tint(body, -14), skip=("north", "down"), mat="metal")
+    for i in range(7): a.box([5.7 + i * 1.3, 3.1, 13.2], [6.3 + i * 1.3, 6, 14], (36, 38, 42), skip=("north", "down"), mat="flat")  # The heat sink
+    frame(a, 4.4, 4.2, 11.8, 6.15, 3.2, (30, 31, 35), 0.25, 0.2)
+    knob(a, 8, 2.15, 1.45, 3.2, (28, 29, 33), (52, 54, 60), 0.75)
+    for v, y in ((10.8, 1.3), (12.3, 1.3), (13.8, 1.3), (10.8, 2.9), (12.3, 2.9), (13.8, 2.9)): knob(a, v, y, 0.45, 3.2, (24, 25, 28), (112, 116, 124), 0.4)
+    a.box([12.7, 1.6, 2.95], [13.9, 2.4, 3.2], SILVER, skip=("south",), mat="flat"); a.box([12.9, 1.4, 2.95], [13.7, 2.6, 3.2], SILVER, skip=("south",), mat="flat")  # For the microphone
+    a.box([13.0, 1.7, 2.93], [13.6, 2.3, 2.95], hole, skip=("south",), mat="flat")
     socket(a, 3.5, 4.5, 14, brass); socket(a, 6, 2, 14, jackred); socket(a, 9, 2, 14, jackred); socket(a, 12, 2, 14, jackred)
-    for x in (2, 13):
-        for z in (4, 12): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
+    feet(a, (2, 13), (4, 12))
     a.save(); placed("kenwoodland_ts440", at(0.8, 2))
 
-    # The small radios share a shape: numbers and a meter behind glass, a switch below them and one big knob. See GearRenderer.small.
-    def small_radio(name, body, face, trim, grille, dial, extra):
-        a = Atlas(name, 128, 4)
+    # The small radios share the places of the numbers and the meter behind glass, a switch below them and one big knob. See GearRenderer.small.
+    def small_radio(name, trim, knobs, extra, shell):
+        a = Atlas(name, 256, 4)
 
-        def front(f):
-            f.rect(1, 1, f.w - 1, f.h - 1, face)
-            f.sunk(2, 1, 27, 9, (14, 16, 16))
-            f.raised(2, 11, 10, 14, trim); f.rect(3, 12, 5, 13, (214, 70, 46))
-            for x in range(12, 26, 4): f.raised(x, 11, x + 3, 13, tint(face, 26))
-            extra(f)
-        a.box([3, 0.3, 4], [13, 4, 12], body, paint={"north": front, "up": lambda f: f.slots(6, 6, f.w - 6, f.h - 6, grille, 3), "east": lambda f: f.slots(4, 4, f.w - 4, f.h - 4, grille, 3), "west": lambda f: f.slots(4, 4, f.w - 4, f.h - 4, grille, 3)})
-        knob(a, 11.1, 2.1, 1.2, 4, dial, tint(dial, 24), 0.6)
+        def front(g):  # 20 by 7
+            g.rect(1, 0, 13, 5, (12, 15, 15)); g.rect(1, 0, 13, 1, (6, 8, 8))
+            extra(g)
+        shell(a, px(front))
+        frame(a, 6.5, 1.72, 12.5, 3.75, 4, trim, 0.2, 0.15)
+        knob(a, 11.1, 2.1, 1.1, 4, knobs, tint(knobs, 24), 0.6)
         socket(a, 4.5, 2.2, 12, brass); socket(a, 8, 1.6, 12, jackred); socket(a, 11, 1.6, 12, jackred)
-        for x in (3.5, 11.5):
-            for z in (4.6, 10.6): a.box([x, 0, z], [x + 1, 0.3, z + 1], CHIP)
         a.save(); placed(name, at(1.05, 4))
-    small_radio("midlantern_cb", (62, 58, 54), (40, 38, 36), (206, 208, 212), (36, 33, 30), (30, 30, 33), lambda f: (f.rect(0, 0, f.w, 1, (226, 150, 50)), f.rect(0, -1, f.w, f.h, (226, 150, 50))))
-    small_radio("icoal_mobile", (38, 39, 44), (28, 29, 33), (90, 94, 102), (22, 23, 26), (52, 54, 60), lambda f: f.rect(29, 12, 31, 13, (230, 70, 50)))
-    small_radio("redstone_shack_scanner", (196, 192, 180), (60, 62, 68), (120, 124, 132), (140, 136, 124), (34, 35, 40), lambda f: [f.dot(x, y, (230, 230, 226)) for x in (13, 17, 21, 25) for y in (11,)])
+
+    def cb(a, front):  # Chrome around the front, and the bracket under a dashboard with its two thumbscrews
+        c = (62, 58, 54)
+        a.box([3, 0.3, 4], [13, 4, 5], (44, 41, 38), paint={"north": front})
+        a.box([3.2, 0.4, 5], [12.8, 3.8, 12], c, paint={"up": vents((36, 33, 30), 3), "east": vents((36, 33, 30), 2), "west": vents((36, 33, 30), 2)}, skip=("north",), mat="metal")
+        for p, q in (([2.9, 4, 3.8], [13.1, 4.15, 5]), ([2.9, 0.15, 3.8], [13.1, 0.3, 5])): a.box(p, q, (206, 208, 212), mat="flat")
+        for x in (2.85, 12.8):
+            a.box([x, 0, 7], [x + 0.35, 2.6, 9.4], (92, 94, 98), mat="metal")
+        for x in (2.4, 13.15): a.box([x, 1.4, 7.7], [x + 0.45, 2.4, 8.7], (34, 33, 33), mat="flat")
+
+    def car(a, front):  # A front that comes off, and fins of cast metal behind it
+        c = (46, 48, 54)
+        a.box([3, 0.2, 4], [13, 4, 5], (30, 31, 35), paint={"north": front})
+        a.box([3.4, 0.3, 5], [12.6, 3.4, 12], c, skip=("north",), mat="metal")
+        for i in range(7): a.box([3.4 + i * 1.44, 3.4, 5.6], [3.96 + i * 1.44, 3.9, 12], tint(c, 8), skip=("down",), mat="flat")
+        for x in (3.05, 12.6): a.box([x, 1.2, 6.5], [x + 0.35, 2.4, 10.5], (34, 36, 40), mat="flat")
+
+    def scanner(a, front):  # Light plastic with a dark front, and a grille above the speaker in the lid
+        c = (196, 192, 180)
+        a.box([3, 0.3, 4], [13, 4, 4.8], (60, 62, 68), paint={"north": front})
+        a.box([3, 0.3, 4.8], [13, 3.6, 12], c, skip=("north",), paint={"up": px(lambda g: [g.dot(x, y, (112, 108, 98)) for y in range(4, 11) for x in range(6 + y % 2, 14, 2)])})
+        a.box([3, 3.6, 4.8], [13, 4, 6.2], c, skip=("north", "down"))
+        feet(a, (3.5, 11.5), (4.8, 10.6), 0.3)
+
+    def cb_front(g):
+        g.rect(1, 6, 4, 7, (206, 208, 212)); g.dot(1, 6, (214, 70, 46))
+        for x in (6, 8): g.dot(x, 6, (180, 176, 166))
+        g.rect(14, 0, 19, 1, (226, 150, 50))
+
+    def car_front(g):
+        g.rect(1, 6, 3, 7, (110, 114, 122)); g.dot(1, 6, (230, 70, 50))
+        for x in range(4, 12, 2): g.rect(x, 6, x + 1, 7, (86, 90, 98))
+        g.dot(18, 0, (230, 70, 50))
+
+    def scanner_front(g):
+        g.rect(1, 6, 3, 7, (214, 70, 46))
+        for x in range(4, 13, 2): g.dot(x, 6, (226, 226, 220))
+        g.dot(18, 0, (226, 226, 220)); g.dot(18, 6, (226, 226, 220))
+    small_radio("midlantern_cb", (206, 208, 212), (30, 30, 33), cb_front, cb)
+    small_radio("icoal_mobile", (62, 65, 72), (52, 54, 60), car_front, car)
+    small_radio("redstone_shack_scanner", (120, 124, 132), (34, 35, 40), scanner_front, scanner)
 
     # The Amethytron boxes between a radio and its antenna. Needles and lamps are drawn by GearRenderer.
-    lilac, gem = (150, 138, 168), (154, 96, 206)
-
-    def dial(f, x0, y0, x1, y1):
-        f.sunk(x0, y0, x1, y1, (240, 232, 204))
-        for i in range(x0 + 2, x1 - 2, 2): f.dot(i, y0 + 2, (196, 56, 40) if i > x1 - 5 else (90, 84, 76))
+    lilac, gem, pale, slot = (150, 138, 168), (154, 96, 206), (208, 204, 216), (74, 66, 90)
     a = Atlas("amethytron_amplifier", 256, 4)
 
-    def front(f):
-        f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214))
-        dial(f, 8, 4, 22, 15)
-        f.sunk(34, 5, 50, 16, (34, 22, 18))
-        for x in (36, 44): f.rect(x, 7, x + 5, 15, (96, 58, 40)); f.rect(x + 1, 8, x + 2, 14, (150, 110, 90))
-        f.pixels(12, 9, (".g.", "ggg", ".g."), {"g": gem})
-    vent = lambda f: f.slots(5, 5, f.w - 5, f.h - 5, (70, 62, 84), 3)
-    a.box([1, 0.4, 3], [15, 7, 14], lilac, paint={"north": front, "up": vent, "east": vent, "west": vent, "south": lambda f: rotor(f, f.w / 2, f.h / 2, 8, (196, 200, 206), (84, 88, 96), METAL)})
-    for v in (5.2, 8, 10.6): knob(a, v, 1.7, 0.85, 3, (34, 32, 40), gem, 0.6)
+    def front(g):  # 28 by 13: the meter, a crystal as the badge, and two big tubes behind a window
+        dial(g, 4, 2, 11, 7)
+        g.art(12, 2, ("..g..", ".glg.", "ggldg", ".gdg.", "..d.."), {"g": gem, "l": (206, 164, 240), "d": (102, 56, 150)})
+        g.rect(18, 2, 26, 8, (30, 20, 18))
+        for x in (19, 23): g.rect(x, 3, x + 2, 8, (104, 64, 46)); g.dot(x, 4, (196, 150, 120)); g.rect(x, 7, x + 2, 8, (60, 60, 66))
+
+    def behind(g):
+        for i in (0, 1): g.ring(g.w / 2, g.h / 2, 4.6 - i * 2.4, (198, 200, 206), 0.9)
+    a.box([1, 0.4, 3], [15, 7, 3.8], pale, paint={"north": px(front)}, mat="metal")
+    a.box([1.3, 0.5, 3.8], [14.7, 6.8, 14], lilac, paint={"up": vents(slot, 3), "east": vents(slot, 3), "west": vents(slot, 3),
+                                                       "south": px(lambda g: (fan(g, g.w / 2, g.h / 2, 5, (110, 114, 122), (72, 74, 84)), behind(g)))}, skip=("north",), mat="metal")
+    frame(a, 9.55, 3.45, 12.95, 5.95, 3, (58, 52, 70), 0.2, 0.2); frame(a, 2, 2.9, 6.1, 6.1, 3, (58, 52, 70), 0.2, 0.2)
+    for v in (5.2, 8, 10.6): knob(a, v, 1.7, 0.8, 3, (34, 32, 40), gem, 0.6)
+    for x in (0.7, 14.9): a.box([x, 1.8, 2.3], [x + 0.4, 5.6, 2.7], SILVER, mat="flat"); a.box([x, 1.8, 2.7], [x + 0.4, 2.3, 3.1], SILVER, mat="flat"); a.box([x, 5.1, 2.7], [x + 0.4, 5.6, 3.1], SILVER, mat="flat")
     socket(a, 4, 4, 14, brass, 0.7); socket(a, 12, 4, 14, brass, 0.7)
-    for x in (2, 13):
-        for z in (4, 12): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
+    feet(a, (2, 13), (4, 12))
     a.save(); placed("amethytron_amplifier", at(0.8, 2))
 
-    a = Atlas("amethytron_tuner", 128, 4)
-    a.box([3, 0.3, 4], [13, 4, 12], lilac, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214)), dial(f, 4, 2, 16, 11)), "up": lambda f: f.slots(6, 6, f.w - 6, f.h - 6, (110, 100, 128), 3)})
-    knob(a, 8.6, 2.6, 0.8, 4, (34, 32, 40), gem, 0.6); knob(a, 11, 2.6, 0.8, 4, (34, 32, 40), gem, 0.6)
+    a = Atlas("amethytron_tuner", 256, 4)
+
+    def front(g):  # 20 by 7
+        dial(g, 2, 1, 8, 5)
+        for x in (10, 12, 15, 17): g.dot(x, 1, (110, 100, 128))
+        g.rect(14, 6, 18, 7, gem)
+    a.box([3, 0.3, 4], [13, 4, 4.7], pale, paint={"north": px(front)}, mat="metal")
+    a.box([3.2, 0.4, 4.7], [12.8, 3.8, 12], lilac, paint={"up": vents((110, 100, 128), 3)}, skip=("north",), mat="metal")
+    frame(a, 9.05, 1.6, 12, 3.5, 4, (58, 52, 70), 0.2, 0.15)
+    knob(a, 8.7, 2.2, 0.85, 4, (34, 32, 40), gem, 0.6); knob(a, 11.2, 2.2, 0.85, 4, (34, 32, 40), gem, 0.6)
     socket(a, 5, 2, 12, brass); socket(a, 11, 2, 12, brass)
-    for x in (3.5, 11.5):
-        for z in (4.6, 10.6): a.box([x, 0, z], [x + 1, 0.3, z + 1], CHIP)
+    a.box([7.6, 1.4, 12], [8.4, 2.2, 12.2], STEEL, skip=("north",), mat="flat"); a.box([7.8, 1.5, 12.2], [8.2, 2.1, 12.5], STEEL, skip=("north",), mat="flat")  # The screw for the ground
+    feet(a, (3.5, 11.5), (4.8, 10.6), 0.3)
     a.save(); placed("amethytron_tuner", at(1.05, 4))
 
-    a = Atlas("amethytron_switch", 128, 4)
-    a.box([4, 0, 6], [12, 3, 11], lilac, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214)), [f.rect(x, 1, x + 2, 3, (70, 64, 80)) for x in (6, 14, 22)]), "up": lambda f: f.rect(3, 3, f.w - 3, 4, gem)})
-    knob(a, 8, 1.1, 0.7, 6, (34, 32, 40), gem, 0.6)
-    for x in (5.2, 7.1, 8.9, 10.8): socket(a, x, 1.5, 11, brass, 0.5)
+    a = Atlas("amethytron_switch", 256, 4)
+
+    def front(g):  # A mark for each antenna around the knob
+        for x, y in ((4, 1), (7, 0), (8, 0), (11, 1)): g.dot(x, y, (84, 76, 98))
+        g.rect(1, 4, 3, 5, gem)
+    a.box([4.4, 0.4, 6], [11.6, 3, 11], lilac, paint={"north": px(front), "up": px(lambda g: g.rect(2, 7, 6, 8, gem), True)}, mat="metal")
+    a.box([4, 0, 6.4], [12, 0.4, 10.6], tint(lilac, -20), mat="metal", paint={"up": px(lambda g: screws(g, (60, 54, 70)))})
+    knob(a, 8, 1.1, 0.75, 6, (34, 32, 40), gem, 0.6)
+    for x in (5.2, 7.1, 8.9, 10.8): socket(a, x, 1.5, 11, brass, 0.45)
     a.save(); placed("amethytron_switch", at(1.2, 5))
 
-    # Vibroblock paddle: brass on a heavy base, with two red finger pieces.
-    a = Atlas("vibroblock_paddle", 128, 4)
-    a.box([5.5, 0, 6.5], [10.5, 1.3, 11], (46, 47, 53), paint={"up": lambda f: f.rect(2, 2, f.w - 2, f.h - 2, (66, 68, 76))})
-    a.box([6.6, 1.3, 8.6], [9.4, 2.6, 10], brass); a.box([7.6, 2.6, 8.9], [8.4, 3, 9.7], tint(brass, 30), skip=("down",))
-    for x in (6.7, 8.8): a.box([x, 1.6, 5.8], [x + 0.5, 2.2, 8.6], tint(brass, -20), skip=("south",)); a.box([x - 0.1, 1.2, 4.5], [x + 0.6, 2.8, 6], (196, 52, 40))
-    for x in (5.9, 9.4): a.box([x, 1.3, 7.2], [x + 0.7, 2.3, 7.9], tint(brass, 14), skip=("down",))
-    socket(a, 8, 0.8, 11, jackred, 0.45)
+    # Vibroblock paddle: two levers in a bridge of brass on a heavy base, with a red finger piece on each.
+    a = Atlas("vibroblock_paddle", 256, 4)
+    a.box([5.5, 0.2, 6.5], [10.5, 1.2, 11], (66, 68, 76), mat="metal", paint={"up": px(lambda g: screws(g, (150, 154, 162), 1))})
+    feet(a, (5.8, 9.4), (6.8, 9.9), 0.2, 0.8)
+    a.box([6.4, 1.2, 8.7], [7.1, 2.9, 9.7], brass, mat="metal"); a.box([8.9, 1.2, 8.7], [9.6, 2.9, 9.7], brass, mat="metal")
+    a.box([6.4, 2.9, 8.7], [9.6, 3.2, 9.7], tint(brass, 16), mat="metal"); a.box([7.7, 1.2, 8.9], [8.3, 2.9, 9.5], tint(brass, -24))
+    for x, d in ((7.2, -0.1), (8.5, 0.1)):
+        a.box([x, 1.7, 5.9], [x + 0.3, 2.3, 10.2], (196, 200, 206), mat="flat")
+        a.box([x + d - 0.05, 1.3, 4.5], [x + d + 0.35, 2.8, 6.1], (196, 52, 40)); a.box([x + d - 0.05, 1.5, 4.3], [x + d + 0.35, 2.6, 4.5], (196, 52, 40), mat="flat")
+    for x in (5.9, 9.5):  # A post on each side, with the screw that sets the gap
+        a.box([x, 1.2, 7.2], [x + 0.6, 2.4, 7.8], tint(brass, 10))
+        a.box([5.6 if x < 8 else 8.85, 1.85, 7.35], [7.15 if x < 8 else 10.4, 2.15, 7.65], STEEL, mat="flat")
+    socket(a, 8, 0.8, 11, jackred, 0.4)
     a.save(); placed("vibroblock_paddle", at(1.6, 7))
 
-    # Redstone Shack speaker: walnut with a cloth front.
-    a = Atlas("redstone_shack_speaker", 128, 4)
-    walnut = (104, 68, 44)
+    # Redstone Shack speaker: walnut around a front of dark cloth.
+    a = Atlas("redstone_shack_speaker", 256, 4)
+    walnut = (112, 74, 48)
 
-    def cloth(f):
-        f.rect(2, 2, f.w - 2, f.h - 2, (52, 48, 44))
-        for y in range(3, f.h - 3, 2): f.rect(3, y, f.w - 3, y + 1, (70, 64, 58))
-        f.disk(f.w / 2, f.h - 14, 8, (38, 36, 36)); f.disk(f.w / 2, f.h - 14, 3, (90, 88, 88)); f.disk(f.w / 2, 10, 4, (38, 36, 36)); f.disk(f.w / 2, 10, 1.4, (150, 148, 146))
-        f.rect(f.w - 8, f.h - 5, f.w - 4, f.h - 3, (206, 60, 46))
-    grain = lambda f: [f.rect(2 + x % 3, y, f.w - 2, y + 1, tint(walnut, -12)) for x, y in enumerate(range(3, f.h - 2, 4))]
-    a.box([4.5, 0, 5], [11.5, 11, 11], walnut, paint={"north": cloth, "east": grain, "west": grain, "up": grain})
+    def cones(g):  # 12 by 20: the small one for the high notes above the big one
+        for y in range(g.h):
+            for x in range(g.w): g.dot(x, y, (50, 46, 43) if (x + y) % 2 else (60, 55, 51))
+        g.disk(6, 4.5, 2.6, (30, 29, 30)); g.disk(6, 4.5, 1.1, (166, 164, 160))
+        g.disk(6, 13, 5.2, (30, 29, 30)); g.ring(6, 13, 3.4, (58, 57, 60)); g.disk(6, 13, 1.6, (92, 91, 94)); g.dot(5, 12, (136, 135, 138))
+    grain = px(lambda g: [g.rect((y * 5) % 4, y, g.w - (y * 3) % 5, y + 1, tint(walnut, -16)) for y in range(2, g.h - 1, 3)])
+    a.box([4.5, 0, 5.4], [11.5, 11, 11], walnut, paint={"east": grain, "west": grain, "up": grain}, mat="wood")
+    a.box([5, 0.5, 5.3], [11, 10.5, 5.4], (50, 46, 43), skip=("south", "up", "down", "east", "west"), paint={"north": px(cones)}, mat="flat")
+    for p, q in (([4.5, 10.5, 5], [11.5, 11, 5.4]), ([4.5, 0, 5], [11.5, 0.5, 5.4]), ([4.5, 0.5, 5], [5, 10.5, 5.4]), ([11, 0.5, 5], [11.5, 10.5, 5.4])): a.box(p, q, tint(walnut, 8), skip=("south",), mat="wood")
+    a.box([5.3, 0.8, 5.2], [6.4, 1.2, 5.3], (206, 60, 46), skip=("south",), mat="flat")
+    a.box([6.5, 0.9, 11], [9.5, 3.1, 11.05], (40, 38, 38), skip=("north",))
     socket(a, 8, 2, 11, jackred)
     a.save(); placed("redstone_shack_speaker", at(0.95, 1))
 
@@ -1841,67 +1967,90 @@ def gear():
     alu, green = (196, 201, 208), (76, 138, 70)
 
     def foot(a, top):
-        a.box([6, 0, 6], [10, 0.6, 10], (96, 100, 106), paint={"up": lambda f: [f.rect(x, y, x + 2, y + 2, (40, 42, 46)) for x in (2, f.w - 4) for y in (2, f.h - 4)]})
-        a.box([7.1, 0.6, 7.1], [8.9, 2.6, 8.9], green, skip=("down",))
-        a.box([7.4, 2.6, 7.4], [8.6, top, 8.6], alu, skip=("down",))
-        a.box([7.6, 1.1, 8.9], [8.4, 1.9, 9.65], (96, 100, 106), skip=("north", "south"))
+        """A plate on the floor, a clamp and the mast. The cable comes in at the box on the side."""
+        a.box([6, 0, 6], [10, 0.5, 10], (96, 100, 106), paint={"up": px(lambda g: screws(g, (44, 46, 50), 1))}, mat="metal")
+        a.box([6.6, 0.5, 6.6], [9.4, 0.9, 9.4], (110, 114, 120), skip=("down",), mat="metal")
+        a.box([7.1, 0.9, 7.1], [8.9, 2.6, 8.9], green, skip=("down",))
+        a.box([7.4, 2.6, 7.4], [8.6, top, 8.6], alu, skip=("down",), mat="metal")
+        a.box([7.4, 0.9, 8.9], [8.6, 2.1, 9.65], (74, 77, 84), skip=("north",))
         socket(a, 8, 1.5, 9.65, brass, 0.4)
-    whip = lambda a: [a.box([7, 9, 7], [9, 11.5, 9], green, paint={k: lambda f: f.slots(0, 0, f.w, f.h, (188, 120, 60), 2) for k in ("north", "south", "east", "west")}),
-                      a.box([7.7, 11.5, 7.7], [8.3, 31, 8.3], alu, skip=("down",)), a.box([7.55, 31, 7.55], [8.45, 32, 8.45], (214, 60, 46)),
-                      *(a.box(p, q, alu, turn=turn) for p, q, turn in (([8, 8.7, 7.8], [14, 9, 8.2], ("z", -22.5, (8, 9, 8))), ([2, 8.7, 7.8], [8, 9, 8.2], ("z", 22.5, (8, 9, 8))), ([7.8, 8.7, 8], [8.2, 9, 14], ("x", 22.5, (8, 9, 8))), ([7.8, 8.7, 2], [8.2, 9, 8], ("x", -22.5, (8, 9, 8)))))]
+    copper = px(lambda g: [g.rect(0, y, g.w, y + 1, (196, 126, 66)) for y in range(1, g.h - 1, 2)])
+    whip = lambda a: [a.box([7, 9, 7], [9, 11.5, 9], (58, 61, 68), paint={k: copper for k in ("north", "south", "east", "west")}),
+                      a.box([7.4, 11.5, 7.4], [8.6, 12.2, 8.6], brass, skip=("down",)), a.box([7.6, 12.2, 7.6], [8.4, 22, 8.4], alu, skip=("down",), mat="metal"), a.box([7.75, 22, 7.75], [8.25, 31.3, 8.25], alu, skip=("down",), mat="flat"), a.box([7.55, 31.3, 7.55], [8.45, 32, 8.45], (214, 60, 46), mat="flat"),
+                      *(a.box(p, q, alu, turn=turn, mat="flat") for p, q, turn in (([8, 8.7, 7.8], [14, 9.1, 8.2], ("z", -22.5, (8, 9, 8))), ([2, 8.7, 7.8], [8, 9.1, 8.2], ("z", 22.5, (8, 9, 8))), ([7.8, 8.7, 8], [8.2, 9.1, 14], ("x", 22.5, (8, 9, 8))), ([7.8, 8.7, 2], [8.2, 9.1, 8], ("x", -22.5, (8, 9, 8)))))]
 
     def beam(a):
-        a.box([7.6, 15.4, -9], [8.4, 16.2, 25], alu)
-        for z, half, c in ((-7, 8.5, alu), (0, 9.5, alu), (8, 10.5, alu), (15, 11.5, (214, 60, 46)), (23, 13, alu)): a.box([8 - half, 16.2, z - 0.25], [8 + half, 16.7, z + 0.25], c)
+        a.box([7.6, 15.4, -9], [8.4, 16.2, 25], alu, mat="metal")
+        for z, half, c in ((-7, 8.5, alu), (0, 9.5, alu), (8, 10.5, alu), (15, 11.5, (214, 60, 46)), (23, 13, alu)):
+            a.box([8 - half, 16.2, z - 0.25], [8 + half, 16.7, z + 0.25], c, mat="flat"); a.box([7.3, 15.3, z - 0.5], [8.7, 16.8, z + 0.5], (74, 77, 84), mat="flat")
     # The places on a wall are those in Aerial.java. The heads of these two don't turn with a model of their own.
     aerial("cactuscraft_whip", 9, 6, whip, 0.45, -3.6, fixed=True, foot=foot)
     aerial("cactuscraft_beam", 14, -4, beam, 0.46, -2, foot=foot, cap=(70, 74, 80), drawn=True)
     antennas(foot)
 
-    # Tellystone 33: a teletype. The paper is drawn by GearRenderer.
+    # Tellystone 33: a teletype with a punch for tape on its left. The paper and the head are drawn by GearRenderer.
     a = Atlas("tellystone_33", 256, 4)
     body, trim, key = (206, 198, 172), (128, 124, 112), (60, 62, 68)
 
-    def board(f):
-        f = f.turned()
-        for row in range(4):
-            for i in range(11): f.pixels(4 + i * 4 + row % 2 * 2, 2 + row * 4, ("k",), {"k": key if 0 < i < 10 else (170, 64, 48)})
-    a.box([1, 0, 2], [15, 3.4, 7], body, paint={"north": lambda f: f.rect(3, 5, f.w - 3, 6, trim)})
-    a.box([1.6, 3.4, 2.4], [14.4, 3.9, 6.8], trim, paint={"up": board}, skip=("down",))
-    a.box([1, 0, 7], [15, 8.2, 14], body, paint={"north": lambda f: (f.sunk(6, 3, f.w - 6, 14, (44, 45, 50)), f.rect(8, 11, f.w - 8, 12, (150, 152, 158)), f.rect(4, 15, 16, 17, trim)),
-                                                "south": lambda f: f.slots(8, 6, f.w - 8, 18, trim, 3), "up": lambda f: f.sunk(8, 5, f.w - 8, 14, (40, 41, 46))})
-    a.box([2.6, 7.5, 9], [13.4, 9, 10.5], (28, 29, 33), paint={"up": lambda f: f.rect(2, 2, f.w - 2, 3, (56, 58, 64))})
-    a.box([1.9, 7.9, 9.3], [2.6, 8.7, 10.1], CHIP); a.box([13.4, 7.9, 9.3], [14.1, 8.7, 10.1], CHIP)
+    def row(n):  # Round keys, one row to a step
+        def draw(g):
+            for i in range(10):
+                x = 1 + i * 2 + n % 2
+                if n == 3 and i in (0, 1, 8, 9): continue
+                g.dot(x, g.h - 1, (170, 64, 48) if i in (0, 9) else key)
+            if n == 3: g.rect(6, g.h - 1, 16, g.h, key)
+        return px(draw, True)
+    a.box([1, 0, 2], [15, 3, 7], body, paint={"north": px(lambda g: g.rect(2, g.h - 2, g.w - 2, g.h - 1, trim))})
+    a.box([1.4, 3, 2.3], [12.4, 3.2, 6], tint(trim, -20), skip=("down",))
+    for i in range(4): a.box([1.7, 3.2, 2.5 + i * 0.85], [12.1, 3.5 + i * 0.3, 3.35 + i * 0.85], trim, skip=("down",), paint={"up": row(3 - i)}, mat="flat")
+    a.box([12.7, 3, 2.5], [14.8, 4.2, 6], (92, 94, 100), skip=("down",), mat="metal", paint={"up": px(lambda g: (g.rect(1, 0, 3, g.h, (236, 214, 120)), [g.dot(1 + y % 2, y, (92, 74, 30)) for y in range(0, g.h, 2)]), True)})
+    a.box([1, 0, 7], [15, 8.2, 14], body, paint={"north": px(lambda g: (g.rect(3, 2, g.w - 3, 8, (40, 41, 46)), g.rect(3, 6, g.w - 3, 7, (150, 152, 158)))), "south": vents(trim, 4)})
+    for x in (1, 13.4): a.box([x, 3, 6], [x + 1.6, 8.2, 7], body, skip=("south", "down"))
+    a.box([2.6, 7, 6], [13.4, 8.2, 7], body, skip=("south", "east", "west"), paint={"north": px(lambda g: g.rect(1, 1, 7, 2, trim))})
+    a.box([2.6, 8.2, 8.8], [13.4, 8.9, 10.6], (28, 29, 33), skip=("down",)); a.box([2.6, 8.9, 9.2], [13.4, 9.2, 10.2], (28, 29, 33), skip=("down",))
+    for x in (1.9, 13.4): a.box([x, 8, 9.2], [x + 0.7, 9.2, 10.2], (150, 152, 158))
     socket(a, 8, 2, 14, jackred)
     a.save(); placed("tellystone_33", at(0.75, 1.5))
 
     # Xerocks telecopier: a flat bed with glass. The photos are drawn by GearRenderer.
     a = Atlas("xerocks_telecopier", 256, 4)
     body, stripe = (216, 214, 206), (194, 59, 46)
-    a.box([1.5, 0, 2], [14.5, 4.6, 14], body, paint={"north": lambda f: (f.rect(0, 13, f.w, 15, stripe), f.sunk(9, 5, f.w - 9, 9, (34, 35, 40))), "east": lambda f: f.rect(0, 13, f.w, 15, stripe), "west": lambda f: f.rect(0, 13, f.w, 15, stripe),
-                                                    "up": lambda f: (f.sunk(4, 5, f.w - 4, 41, (120, 150, 156)), f.rect(6, 7, 14, 8, (176, 204, 208)), f.rect(6, 9, 10, 10, (160, 190, 196)))})
-    a.box([2, 4.6, 12.6], [14, 6, 13.8], tint(body, -12))
-    a.box([10.6, 4.6, 2.3], [13.8, 5, 3.0], (60, 62, 68), paint={"up": lambda f: (f.rect(1, 1, 3, 2, (100, 210, 100)), f.rect(5, 1, 7, 2, (226, 172, 48)))}, skip=("down",))
+
+    def front(g):  # The slit where the paper comes out, with the shadow under its lip
+        g.rect(4, 2, g.w - 4, 4, (34, 35, 40)); g.rect(4, 4, g.w - 4, 5, (238, 236, 230))
+        g.rect(2, 6, 6, 7, (60, 62, 70))
+
+    def glass(g):  # The rulers along the bed, and the light of the room in the glass
+        g.rect(1, 1, g.w - 1, g.h - 1, (232, 230, 222)); g.rect(2, 2, g.w - 2, g.h - 2, (112, 144, 152))
+        for x in range(3, g.w - 2, 3): g.dot(x, 1, (120, 118, 112))
+        for y, n in ((3, 7), (4, 5), (5, 3), (6, 2), (7, 1)): g.rect(3, y, 3 + n, y + 1, (146, 178, 184))
+    a.box([1.5, 0, 2], [14.5, 1.2, 14], stripe); a.box([1.5, 1.2, 2], [14.5, 4.6, 14], body, paint={"north": px(front), "up": px(glass, True)}, skip=("down",))
+    a.box([2, 4.6, 12.8], [14, 6, 13.8], tint(body, -12), paint={"north": px(lambda g: g.rect(1, 1, g.w - 1, 2, (60, 62, 70)))})
+    for x in (3.4, 11.2): a.box([x, 4.6, 12.3], [x + 1.4, 5.4, 12.8], (74, 77, 84), skip=("down", "south"))
+    a.box([10.2, 4.6, 2.3], [13.8, 4.95, 3.5], (60, 62, 68), skip=("down",), mat="flat")
+    for x, c in ((12, (100, 210, 100)), (11.1, (226, 172, 48)), (10.4, (226, 226, 220))): a.box([x, 4.95, 2.6], [x + 0.55, 5.1, 3.2], c, skip=("down",), mat="flat")
+    a.box([5.5, 0.8, 14], [10.5, 3.2, 14.05], (60, 62, 70), skip=("north",))
     socket(a, 8, 2, 14, jackred)
     a.save(); placed("xerocks_telecopier", at(0.8, 2.5))
 
     # Quartztronics TNC-1200: the box between a radio and a serial port. Its lights are drawn by GearRenderer.
-    a = Atlas("quartztronics_tnc", 128, 4)
-    body = (74, 70, 82)
-    a.box([4, 0.2, 5], [12, 2.6, 12], body, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (30, 28, 34)), f.rect(2, f.h - 3, f.w - 2, f.h - 2, (142, 59, 140))), "up": lambda f: (f.slots(5, 5, f.w - 5, 13, tint(body, -30), 3), f.rect(5, 18, 14, 21, (142, 59, 140)))})
-    a.box([4.8, 0.8, 12], [7.2, 2.0, 12.35], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, BLUE)})
-    socket(a, 10, 1.4, 12, jackred)
-    for x in (4.5, 10.5):
-        for z in (5.5, 10.5): a.box([x, 0, z], [x + 1, 0.2, z + 1], CHIP)
+    a = Atlas("quartztronics_tnc", 256, 4)
+    body, magenta = (88, 84, 96), (152, 66, 150)
+    a.box([4.2, 0.3, 5.4], [11.8, 2.5, 11.7], body, paint={"up": px(lambda g: (g.rect(2, 2, 6, 3, magenta), g.rect(2, 4, 9, 5, tint(body, 30)), [g.rect(3, y, 12, y + 1, tint(body, -34)) for y in (8, 10)]), True)}, mat="metal")
+    a.box([4, 0.2, 5], [12, 2.6, 5.4], (34, 32, 38), paint={"north": px(lambda g: (g.rect(1, 3, 15, 4, magenta), g.rect(1, 1, 4, 2, (214, 210, 220)), g.dot(5, 2, (120, 116, 128)), g.dot(6, 2, (120, 116, 128))))})
+    a.box([4, 0.2, 11.7], [12, 2.6, 12], (34, 32, 38))
+    serial(a, 6, 1.4, 12); socket(a, 10, 1.4, 12, jackred)
+    feet(a, (4.5, 10.5), (5.5, 10.5), 0.2)
     a.save(); placed("quartztronics_tnc", at(1.15, 5))
 
     # Netherelec SmartStone: a finned metal stick with an antenna socket and USB. Its light is drawn by GearRenderer.
-    a = Atlas("netherelec_sdr", 128, 4)
-    body = (122, 26, 40)
-    a.box([6, 0.1, 5], [10, 1.7, 12], body, paint={"up": lambda f: (f.slots(1, 4, f.w - 1, 12, tint(body, -34), 2), f.rect(3, 16, f.w - 3, 21, (255, 179, 107)), f.rect(5, 18, f.w - 5, 19, body)),
-                                                  "north": lambda f: f.rect(0, 0, f.w, 1, tint(body, 30)), "east": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(body, -30), 3), "west": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(body, -30), 3)})
-    a.box([6.5, 0.6, 12], [7.7, 1.2, 12.3], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (30, 30, 34))})
-    socket(a, 9, 0.9, 12, brass)
+    a = Atlas("netherelec_sdr", 256, 4)
+    body = (132, 32, 44)
+    a.box([6.2, 0.1, 5.4], [9.8, 1.3, 11.6], body, mat="metal")
+    a.box([6, 0, 5], [10, 1.7, 5.6], tint(body, -14), mat="metal"); a.box([6, 0, 11.4], [10, 1.7, 12], tint(body, -14), mat="metal")
+    for i in range(5): a.box([6.2 + i * 0.78, 1.3, 5.6], [6.6 + i * 0.78, 1.65, 7.8], body, skip=("down", "north"), mat="flat")
+    a.box([6.4, 1.3, 8.2], [9.6, 1.5, 11], (255, 179, 107), skip=("down",), paint={"up": px(lambda g: (g.rect(1, 1, 4, 2, (122, 26, 40)), g.rect(1, 3, 5, 4, (200, 120, 70))), True)}, mat="flat")
+    usb(a, 7.1, 0.9, 12); socket(a, 9, 0.9, 12, brass, 0.5)
     a.save(); placed("netherelec_sdr", at(1.6, 6))
 
     # Stony studio camera: a tripod. In the world GearRenderer draws the head, because it turns.
@@ -1910,144 +2059,173 @@ def gear():
 
     def tripod(a):
         for p, q, turn in (([7.6, 0, 9.4], [8.4, 9.6, 10.2], ("x", -22.5, (8, 10, 8))), ([10.2, 0, 7.4], [11, 9.6, 8.2], ("z", 22.5, (8, 10, 8))), ([5, 0, 7.4], [5.8, 9.6, 8.2], ("z", -22.5, (8, 10, 8)))):
-            a.box([p[0] - (2 if turn[0] == "z" and turn[1] > 0 else -2 if turn[0] == "z" else 0), p[1], p[2] - (2 if turn[0] == "x" else 0)],
-                  [q[0] - (2 if turn[0] == "z" and turn[1] > 0 else -2 if turn[0] == "z" else 0), q[1], q[2] - (2 if turn[0] == "x" else 0)], tube, turn=turn)
-        a.box([7.2, 3, 7.2], [8.8, 9.4, 8.8], dark); a.box([6.4, 9.2, 6.4], [9.6, 10.6, 9.6], dark, paint={"up": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (70, 72, 80))})
-        a.box([7.2, 0.3, 7.2], [8.8, 3, 10], dark)
-        socket(a, 8, 1.4, 10, (232, 200, 50), 0.5)
+            dx, dz = (2 if turn[0] == "z" and turn[1] > 0 else -2 if turn[0] == "z" else 0), (2 if turn[0] == "x" else 0)
+            leg = lambda y0, y1, grow, c: a.box([p[0] - dx - grow, y0, p[2] - dz - grow], [q[0] - dx + grow, y1, q[2] - dz + grow], c, turn=turn, mat="flat")
+            leg(0.9, 5, 0, tube); leg(4.8, 9.6, 0.2, dark); leg(4.6, 5.4, 0.35, (92, 95, 102)); leg(0.2, 0.9, 0.2, CHIP)
+        a.box([7.5, 2.6, 7.5], [8.5, 9.4, 8.5], tube, mat="metal"); a.box([6.8, 8.6, 6.8], [9.2, 9.4, 9.2], dark)
+        a.box([6.4, 9.4, 6.4], [9.6, 10.2, 9.6], (92, 95, 102)); a.box([6.9, 10.2, 6.9], [9.1, 10.6, 9.1], dark)
+        a.box([7.1, 0.2, 7.1], [8.9, 2.6, 10], dark, paint={"up": px(lambda g: g.dot(1, 1, (214, 56, 40)))})  # The cable comes in at a box between the legs
+        socket(a, 8, 1.4, 10, video, 0.5)
     tripod(a)
     a.save(); placed("stony_studiocam", None)
 
-    def side(f): f.rect(0, 8, f.w, 10, (36, 84, 156)); f.slots(6, 12, 18, f.h - 2, (120, 118, 112))
-    a.box([6.1, 10.6, 3], [9.9, 14.6, 10], (212, 210, 200), paint={"east": side, "west": side})
-    a.box([6.7, 11.2, 1], [9.3, 13.8, 3], dark); a.box([6.4, 10.9, 0.2], [9.6, 14.1, 1.2], (60, 62, 70), paint={"north": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (26, 42, 80))})
-    a.box([6.2, 14.6, 6], [7.4, 15.9, 10.4], dark); a.box([8.6, 14.6, 3.4], [9.6, 15.3, 4.4], (214, 56, 40))
+    def side(g):  # A stripe along the body, the maker's plate, and slits for air
+        g.rect(0, 5, g.w, 6, (36, 84, 156)); g.rect(2, 2, 6, 3, (70, 72, 80))
+        for x in range(8, 13, 2): g.rect(x, 2, x + 1, 4, (128, 126, 120))
+    a.box([6.1, 10.6, 3], [9.9, 14.4, 10], (212, 210, 200), paint={"east": px(side), "west": px(side), "south": px(lambda g: (g.rect(1, 1, 3, 3, (60, 62, 70)), g.dot(5, 1, (214, 56, 40)), g.dot(5, 3, video), g.dot(5, 5, video)))})
+    a.box([6.4, 14.4, 5], [9.6, 14.7, 9.6], (188, 186, 176), skip=("down",))
+    a.box([6.8, 11.3, 1.4], [9.2, 13.7, 3], dark); a.box([6.6, 11.1, 2], [9.4, 13.9, 2.5], (78, 80, 88), mat="flat")
+    a.box([6.4, 10.9, 0.2], [9.6, 14.1, 1.4], (60, 62, 70), paint={"north": px(lambda g: (g.disk(3, 3, 3, (30, 32, 38)), g.disk(3, 3, 2.3, (30, 48, 92)), g.dot(1, 1, (150, 186, 230)), g.dot(2, 1, (92, 128, 190)), g.dot(4, 4, (60, 44, 110))))})
+    a.box([6.7, 14.7, 6.6], [7.3, 15.2, 7.4], (92, 95, 102)); a.box([6.2, 15.2, 5.2], [7.8, 16, 10.4], dark, paint={"south": px(lambda g: g.rect(1, 0, 2, 1, (90, 150, 190)))})
+    a.box([8.5, 14.7, 3.6], [9.5, 15.2, 4.6], (214, 56, 40), skip=("down",), mat="flat")
     a.save_texture()
     a.model("item/stony_studiocam", display={"gui": {"rotation": [20, 215, 0], "translation": [0, -0.6, 0], "scale": [0.72] * 3}})
 
     # Stony Trinibrick: a television. The picture is drawn by GearRenderer.
     a = Atlas("stony_trinibrick", 256, 4)
-    body = (44, 45, 51)
+    body = (52, 53, 60)
 
-    def front(f):
-        f.sunk(3, 4, 47, 38, (16, 18, 22))
-        f.rect(5, 6, 45, 36, (36, 42, 44)); f.rect(7, 8, 15, 9, (70, 80, 82)); f.rect(7, 9, 9, 14, (70, 80, 82))
-        f.rect(4, 42, 46, 43, (90, 92, 100))
-        for i in range(5): f.rect(4 + i * 3, 45, 6 + i * 3, 47, (196, 198, 204))
-        for y, s in ((9, "+"), (17, "-"), (26, "+"), (35, "-")):
-            f.pixels(48, y // 2 * 2, ("lll", "lwl", "ddd") if s == "+" else ("lll", "www", "ddd"), {"l": (96, 98, 106), "d": (70, 72, 80), "w": (226, 228, 232)})
-    a.box([1, 0.4, 2], [15, 12.5, 6], body, paint={"north": front, "up": lambda f: f.slots(6, 7, f.w - 6, f.h - 2, (28, 29, 33), 3)})
-    vents = lambda f: f.slots(4, 5, f.w - 4, f.h - 8, (24, 25, 29), 3)
-    a.box([2.2, 0.8, 6], [13.8, 11.4, 11], tint(body, -6), paint={"east": vents, "west": vents, "up": vents})
-    a.box([4, 1.4, 11], [12, 9, 14], tint(body, -12), paint={"south": lambda f: f.slots(4, 3, f.w - 4, 14, (24, 25, 29), 3)})
-    a.box([3, 1.4, 11], [12.4, 4.6, 14.1], tint(body, -4))
-    socket(a, 4, 3, 14.1, brass); socket(a, 8, 3, 14.1, (232, 200, 50)); socket(a, 11, 3, 14.1, (232, 200, 50))
-    for x in (2, 13): a.box([x, 0, 3], [x + 1, 0.4, 4], CHIP); a.box([x, 0, 9], [x + 1, 0.8, 10], CHIP)
+    def front(g):  # 28 by 24: the tube, slits of the speaker below it, and a column of controls
+        g.rect(2, 2, 24, 20, (18, 19, 23)); g.rect(3, 3, 23, 18, (34, 40, 42))
+        for i in range(5): g.rect(4 + i, 4 + i, 8 - i // 2, 5 + i, (58, 68, 70)) if i < 3 else None
+        for y in (20, 22): g.rect(3, y, 15, y + 1, (24, 25, 29))
+        g.rect(17, 21, 23, 22, (190, 192, 198))
+        for y in (13, 16): g.rect(25, y, 27, y + 1, (120, 122, 130)); g.rect(25, y + 1, 27, y + 2, (34, 35, 40))
+    a.box([1, 0.4, 2], [15, 12.5, 5], body, paint={"north": px(front)})
+    a.box([1.4, 0.7, 5], [14.6, 12, 7.6], tint(body, -6), paint={"up": vents((28, 29, 33), 2)}, skip=("north",))
+    side = vents((28, 29, 33), 2, 2, True)
+    a.box([2.4, 0.8, 7.6], [13.6, 10.6, 11.4], tint(body, -6), paint={"east": side, "west": side}, skip=("north",))
+    a.box([2.6, 9.7, 7.4], [13.4, 11.2, 11.6], tint(body, -2), turn=("x", 22.5, (8, 11.2, 7.4)), paint={"up": vents((28, 29, 33), 2)}, skip=("north", "down"))
+    a.box([4.6, 4.6, 11.4], [11.4, 8.6, 14], tint(body, -12), paint={"south": vents((24, 25, 29), 2)}, skip=("north",))
+    a.box([3, 1.4, 11.4], [12.4, 4.6, 14.1], tint(body, -4), paint={"south": px(lambda g: g.rect(1, 1, 5, 2, (150, 152, 158)))})
+    frame(a, 3.5, 3.3, 14, 11.2, 2, tint(body, 14), 0.35, 0.3)
+    for y in (9.2, 7.6): knob(a, 14, y, 0.55, 2, (150, 153, 160), (196, 198, 204), 0.4)
+    socket(a, 4, 3, 14.1, brass); socket(a, 8, 3, 14.1, video); socket(a, 11, 3, 14.1, video)
+    feet(a, (2, 13), (3,)); feet(a, (3, 12), (9.6,), 0.8)
     a.save(); placed("stony_trinibrick", at(0.74, 0))
 
     # Harrisite transmitter: gray steel with two meters. Needles, lamps and the number are drawn by GearRenderer.
     a = Atlas("harrisite_transmitter", 256, 4)
-    body, face = (120, 128, 132), (166, 172, 174)
+    body, face, line = (120, 128, 132), (166, 172, 174), (84, 88, 92)
 
-    def front(f):
-        f.rect(1, 1, f.w - 1, f.h - 1, face)
-        for x in (2, f.w - 3):
-            for y in (2, f.h - 3): f.dot(x, y, (70, 74, 78))
-        for x in (6, 20):
-            f.pixels(x, 14, ("dddddd", "wkkkrr", "wwwwww", "wwwwww", "wwwwww"), {"d": (70, 74, 78), "w": (240, 232, 204), "k": (60, 60, 60), "r": (196, 56, 40)})
-        f.rect(36, 4, 52, 12, (34, 14, 12))
-        f.pixels(38, 18, ("ggg.ggg", "gwg.www", "ggg.gwg"), {"g": (70, 74, 80), "w": (230, 230, 226)})
-        f.rect(16, 4, 32, 6, (180, 84, 40))
-    fins = lambda f: f.slots(4, 4, f.w - 4, f.h - 4, (62, 68, 72), 3)
-    a.box([1, 0.3, 3], [15, 8, 13], body, paint={"north": front, "up": fins, "east": fins, "west": fins})
-    a.box([1.4, 0.8, 13], [14.6, 7.4, 13.6], tint(body, -30), paint={"south": lambda f: (f.disk(39, 12, 8, (40, 42, 46)), f.disk(39, 12, 2, (120, 124, 130)))})
-    socket(a, 3.5, 5, 13.6, brass, 0.7); socket(a, 8, 2, 13.6, (232, 200, 50)); socket(a, 12, 2, 13.6, jackred)
-    for x in (1.5, 13.5):
-        for z in (4, 11): a.box([x, 0, z], [x + 1, 0.3, z + 1], CHIP)
-    for x in (0.8, 14.4): a.box([x, 2, 2.2], [x + 0.8, 6, 3], (196, 200, 204))
+    def front(g):  # 28 by 15
+        screws(g, line, 1)
+        for x in (3, 10): dial(g, x, 6, x + 6, 11); g.rect(x + 1, 12, x + 5, 13, line)
+        g.rect(18, 2, 26, 6, (34, 14, 12)); g.rect(18, 2, 26, 3, (22, 8, 8))
+        g.rect(7, 2, 15, 3, (180, 84, 40))
+        for x in (19, 22): g.rect(x, 8, x + 2, 10, (70, 74, 80)); g.dot(x, 8, (226, 226, 222)); g.rect(x, 11, x + 2, 12, line)
+
+    def behind(g):
+        fan(g, 19.5, 6.5, 4.6, (110, 114, 122), (72, 76, 82)); g.ring(19.5, 6.5, 4.9, (150, 156, 160)); g.ring(19.5, 6.5, 2.6, (150, 156, 160), 0.8)
+    fins = vents((66, 72, 76), 2)
+    a.box([1, 0.3, 3], [15, 8, 3.8], face, paint={"north": px(front)}, mat="metal")
+    a.box([1.4, 0.5, 3.8], [14.6, 7.6, 13], body, paint={"up": fins, "east": fins, "west": fins}, skip=("north",), mat="metal")
+    a.box([1.6, 0.8, 13], [14.4, 7.4, 13.6], tint(body, -30), paint={"south": px(behind)}, skip=("north",), mat="metal")
+    for x in (9.05, 12.55): frame(a, x - 2.5, 2.55, x + 0.45, 4.95, 3, line, 0.2, 0.2)
+    frame(a, 2, 5.05, 5.95, 6.95, 3, line, 0.2, 0.2)
+    socket(a, 3.5, 5, 13.6, brass, 0.7); socket(a, 8, 2, 13.6, video); socket(a, 12, 2, 13.6, jackred)
+    feet(a, (1.5, 13.5), (4, 11), 0.3)
+    for x in (0.7, 14.7): a.box([x, 1.8, 2], [x + 0.6, 6.2, 2.5], SILVER, mat="flat"); a.box([x, 1.8, 2.5], [x + 0.6, 2.4, 3], SILVER, mat="flat"); a.box([x, 5.6, 2.5], [x + 0.6, 6.2, 3], SILVER, mat="flat")
     a.save(); placed("harrisite_transmitter", at(0.8, 2))
 
-    # Stony Handycart: a camcorder that a player holds
+    # Stony Handycart: a camcorder that a player holds. The rod sends the picture.
     def camcorder(box):
         silver, black = (176, 180, 188), (40, 41, 47)
-        box([0.4, 0, 1.6], [2.4, 2.8, 7], silver, paint={k: lambda f: (f.rect(0, 4, f.w, 5, (36, 84, 156)), f.sunk(f.w // 2 - 9, 8, f.w // 2 + 9, 18, (60, 62, 70))) for k in ("east", "west")})
-        box([0.6, 0.6, 0.6], [2.2, 2.4, 1.6], black); box([0.4, 0.4, 0], [2.4, 2.6, 0.6], (62, 64, 72), paint={"north": lambda f: (f.disk(f.w / 2, f.h / 2, 7, (24, 26, 30)), f.disk(f.w / 2, f.h / 2, 5, (30, 48, 96)), f.disk(f.w / 2 - 2, f.h / 2 - 2, 1.4, (160, 196, 236)))})
-        box([0.8, 2.8, 2.4], [2.0, 3.6, 6.6], black); box([0.9, 3.0, 6.6], [1.9, 3.6, 7.6], (26, 27, 31))
-        box([0.8, 2.8, 1.6], [1.3, 3.2, 2.1], (220, 50, 40))
-        box([2.0, 2.8, 5.8], [2.15, 6.2, 5.95], (190, 194, 200))
+
+        def strap(g):  # The hand goes under it
+            g.rect(4, 3, g.w - 3, 8, (58, 60, 68)); g.rect(4, 3, g.w - 3, 4, (82, 85, 94)); g.rect(0, 1, g.w, 2, (36, 84, 156))
+
+        def lens(g): g.disk(4, 4.5, 3.8, (24, 26, 30)); g.disk(4, 4.5, 2.7, (30, 48, 96)); g.rect(2, 3, 4, 4, (150, 186, 230)); g.dot(5, 6, (74, 56, 130))
+        box([0.4, 0, 1.6], [2.4, 2.8, 7], silver, paint={"east": px(strap), "west": px(lambda g: g.rect(0, 1, g.w, 2, (36, 84, 156))), "south": px(lambda g: (g.rect(1, 3, 7, 10, (74, 77, 86)), g.rect(2, 4, 6, 5, (110, 114, 124))))})
+        box([0.05, 0.4, 2.6], [0.4, 2.2, 6.2], black, paint={"west": px(lambda g: g.rect(1, 1, g.w - 1, 2, (150, 153, 160)))})  # The little screen, folded in
+        box([0.7, 0.7, 0.9], [2.1, 2.3, 1.6], black); box([0.5, 0.5, 1.2], [2.3, 2.5, 1.4], (96, 99, 108), mat="flat")
+        box([0.4, 0.3, 0], [2.4, 2.55, 0.9], (62, 64, 72), paint={"north": px(lens)})
+        box([0.9, 2.8, 2.4], [1.9, 3.5, 6.2], (62, 64, 72)); box([0.8, 2.9, 6.2], [2.0, 3.8, 7.6], (26, 27, 31))
+        box([1.0, 3.5, 2.8], [1.8, 3.75, 4.6], black, paint={"up": px(lambda g: [g.rect(0, y, g.w, y + 1, (70, 73, 82)) for y in range(1, g.h, 2)])})  # A microphone
+        box([0.8, 2.8, 1.7], [1.3, 3.05, 2.2], (220, 50, 40), mat="flat")
+        box([1.95, 2.8, 5.7], [2.2, 3.2, 6.05], black, mat="flat"); box([2.0, 3.2, 5.8], [2.15, 6.2, 5.95], (190, 194, 200), mat="flat")
     part("stony_handycart", (2.8, 5, 7.6), 1.55, camcorder, 256)
 
     # Shurestone 55: the ribbed microphone of the fifties, on a table stand. Its lamp is drawn by GearRenderer.
-    a = Atlas("shurestone_55", 128, 4)
+    a = Atlas("shurestone_55", 256, 4)
     chrome, gap = (190, 194, 202), (40, 42, 48)
-    a.box([5.5, 0, 5.5], [10.5, 1.5, 10.5], (58, 60, 68), paint={"up": lambda f: f.rect(2, 2, f.w - 2, f.h - 2, (72, 75, 84))})
-    a.box([7.5, 1.5, 7.5], [8.5, 4.6, 8.5], chrome); a.box([7, 4.2, 7], [9, 5.2, 9], (110, 114, 124))
-    grille = lambda f: f.slots(2, 4, f.w - 2, f.h - 4, gap, 2, True)
-    a.box([6, 5.2, 6.4], [10, 11, 9.8], chrome, paint={"north": lambda f: (grille(f), f.rect(0, f.h // 2 - 1, f.w, f.h // 2 + 1, chrome)), "south": grille, "east": grille, "west": grille,
-                                                         "up": lambda f: f.slots(2, 2, f.w - 2, f.h - 2, gap, 3)})
-    a.box([6.6, 11, 6.9], [9.4, 11.5, 9.3], chrome, skip=("down",)); a.box([7.6, 5, 6.1], [8.4, 11.2, 6.4], (222, 225, 232), skip=("south",))
-    socket(a, 8, 0.8, 10.5, jackred)
+    a.box([5.5, 0, 5.5], [10.5, 1, 10.5], (50, 52, 60)); a.box([6, 1, 6], [10, 1.5, 10], (62, 64, 73), skip=("down",))
+    a.box([7.5, 1.5, 7.5], [8.5, 4, 8.5], chrome, mat="metal"); a.box([6.9, 3.9, 7], [9.1, 4.6, 9], (110, 114, 124))
+    ribs = px(lambda g: ([g.rect(x, 0, x + 1, g.h, gap) for x in range(1, g.w - 1, 2)], g.rect(0, g.h // 2, g.w, g.h // 2 + 1, chrome)))
+    sides = {k: ribs for k in ("north", "south", "east", "west")}
+    a.box([6.4, 4.6, 6.7], [9.6, 5.4, 9.5], tint(chrome, -12), mat="metal")
+    a.box([5.9, 5.4, 6.3], [10.1, 10, 9.9], chrome, paint=sides, mat="metal")
+    a.box([6.3, 10, 6.6], [9.7, 10.9, 9.6], chrome, paint={**sides}, skip=("down",), mat="metal")
+    a.box([6.9, 10.9, 7.1], [9.1, 11.5, 9.1], chrome, skip=("down",), mat="metal")
+    a.box([7.6, 5, 6], [8.4, 10.5, 6.3], (222, 225, 232), skip=("south",), mat="metal")
+    a.box([7, 7.2, 5.95], [9, 7.9, 6.3], (222, 225, 232), skip=("south",), mat="flat")
+    socket(a, 8, 0.7, 10.5, jackred, 0.45)
     a.save(); placed("shurestone_55", at(1.05, 1))
 
     # Iomegalith Slab: a flat drive for floppy discs. Its lamp and the disc in it are drawn by GearRenderer.
-    a = Atlas("iomegalith_slab", 128, 4)
+    a = Atlas("iomegalith_slab", 256, 4)
     shell = (44, 92, 120)
-
-    def face(f):
-        f.rect(4, 2, f.w - 4, 4, (14, 16, 20)); f.rect(f.w // 2 - 4, 1, f.w // 2 + 4, 2, tint(shell, -26))
-        f.rect(4, f.h - 2, 8, f.h - 1, (206, 208, 212))
-    a.box([4.5, 0.2, 3], [11.5, 1.8, 12], shell, paint={"north": face, "up": lambda f: (f.sunk(3, 5, f.w - 3, f.h - 4, tint(shell, 14)), f.rect(6, 8, 14, 9, WHITE), f.rect(6, 10, 11, 11, (120, 196, 226))),
-                                                      "east": lambda f: f.slots(4, 2, f.w - 4, f.h - 2, tint(shell, -30), 3), "west": lambda f: f.slots(4, 2, f.w - 4, f.h - 2, tint(shell, -30), 3)})
-    a.box([7.4, 0.6, 12], [8.6, 1.2, 12.3], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (30, 30, 34))})
-    for x in (5, 10.2):
-        for z in (3.6, 10.6): a.box([x, 0, z], [x + 0.8, 0.2, z + 0.8], CHIP, skip=("up",))
+    a.box([4.5, 0.2, 3], [11.5, 1.4, 12], shell, paint={"north": px(lambda g: (g.rect(2, 0, g.w - 2, 1, (14, 16, 20)), g.rect(2, 1, 4, 2, (206, 208, 212)))), "east": vents(tint(shell, -34), 1), "west": vents(tint(shell, -34), 1)})
+    a.box([4.8, 1.4, 3.3], [11.2, 1.8, 11.7], tint(shell, 8), skip=("down",), paint={"up": px(lambda g: (g.rect(1, 1, 5, 2, WHITE), g.rect(1, 3, 4, 4, (120, 196, 226)), g.rect(4, 6, 9, 11, tint(shell, -14)), g.rect(4, 6, 9, 7, tint(shell, -30)), [g.rect(2, y, 11, y + 1, tint(shell, -26)) for y in (13, 15)]), True)})
+    a.box([6.8, 1.4, 2.9], [9.2, 1.6, 3.3], tint(shell, -26), mat="flat")
+    usb(a, 8, 0.9, 12)
+    feet(a, (5, 10.2), (3.6, 10.6), 0.2, 0.8)
     a.save(); placed("iomegalith_slab", at(1.3, 4))
 
     # Hewlett-Pickaxe 8591: a spectrum analyzer. The trace, its lamp and the mark on the knob are drawn by GearRenderer.
     a = Atlas("pickaxe_8591", 256, 4)
-    body, panel, key = (206, 200, 182), (178, 172, 154), (232, 228, 214)
+    body, panel, key = (206, 200, 182), (178, 172, 154), (236, 232, 218)
 
-    def front(f):
-        f.sunk(2, 2, 38, 30, (58, 60, 62)); f.rect(4, 4, 36, 28, (10, 22, 20))
-        for x in (42, 48): f.raised(x, 18, x + 4, 22, key)
-        f.pixels(42, 18, ("..", "ww"), {"w": (60, 62, 66)}); f.pixels(48, 18, (".w", "ww"), {"w": (60, 62, 66)})
-        f.raised(42, 26, 48, 30, (112, 160, 206)); f.rect(4, 32, 20, 34, (28, 116, 184))
-    a.box([1, 0.3, 2], [15, 9, 14], body, paint={"north": front, "south": lambda f: f.slots(28, 6, f.w - 6, f.h - 8, panel, 3),
-                                                 "east": lambda f: f.slots(8, 8, f.w - 8, 20, panel, 3), "west": lambda f: f.slots(8, 8, f.w - 8, 20, panel, 3), "up": lambda f: f.sunk(6, 6, f.w - 6, f.h - 6, tint(body, -8))})
+    def front(g):  # 28 by 17: the screen, soft keys along it, the keys for numbers and the socket for a probe
+        g.rect(1, 1, 19, 15, (58, 60, 62)); g.rect(2, 2, 18, 14, (10, 22, 20))
+        for y in range(3, 14, 2): g.rect(20, y, 22, y + 1, key)
+        for y in (9, 11, 13):
+            for x in (23, 25): g.dot(x, y, key if (x, y) != (25, 13) else (112, 160, 206))
+        g.rect(2, 16, 8, 17, (28, 116, 184))
+    a.box([1.4, 0.4, 2.6], [14.6, 8.8, 13.6], body, paint={"east": vents(panel, 4), "west": vents(panel, 4)}, mat="metal")
+    a.box([1, 0.3, 2], [15, 9, 2.8], tint(body, 6), paint={"north": px(front)}); a.box([1, 0.3, 13.4], [15, 9, 14], tint(body, -14), paint={"south": px(lambda g: ([g.rect(4, y, 14, y + 1, panel) for y in range(4, 13, 2)], g.rect(18, 9, 22, 12, (50, 52, 58)), g.rect(19, 10, 21, 11, STEEL)))})
+    frame(a, 6.0, 2.05, 14.0, 8.05, 2, (74, 76, 80), 0.3, 0.25)
     knob(a, 12.5, 6.6, 1.1, 2, (70, 72, 78), (120, 122, 128), 0.42)
-    for x in (0.6, 14.6): a.box([x, 1.5, 2.6], [x + 0.8, 7.8, 3.6], (70, 72, 78))
+    a.box([2.3, 0.7, 1.6], [3.3, 1.7, 2], brass, skip=("south",), mat="flat"); a.box([2.6, 1, 1.55], [3, 1.4, 1.6], hole, skip=("south",), mat="flat")
+    for x in (0.5, 14.8): a.box([x, 1.5, 3.4], [x + 0.7, 2.5, 4.4], (70, 72, 78)); a.box([x, 6.8, 3.4], [x + 0.7, 7.8, 4.4], (70, 72, 78)); a.box([x + (0 if x < 8 else 0.3), 2.5, 3.6], [x + (0.4 if x < 8 else 0.7), 6.8, 4.2], (92, 94, 100), mat="flat")
     socket(a, 4, 3, 14, brass)
-    for x in (1.6, 12.8):
-        for z in (2.8, 11.6): a.box([x, 0, z], [x + 1.6, 0.3, z + 1.6], CHIP, skip=("up",))
+    feet(a, (1.6, 12.8), (2.8, 11.6), 0.3, 1.6)
     a.save(); placed("pickaxe_8591", at(0.8, 1.5))
 
     # Epstone LX-300: a dot matrix printer. The head, the paper and the lamps are drawn by GearRenderer.
     a = Atlas("epstone_lx300", 256, 4)
     body, dark = (222, 218, 202), (38, 39, 44)
 
-    def panel_(f):
-        f.sunk(38, 2, 50, 8, (92, 96, 104)); f.raised(6, 10, 12, 14, (150, 154, 162)); f.raised(14, 10, 20, 14, (150, 154, 162)); f.rect(4, 20, 16, 22, (29, 63, 140))
-    a.box([1, 0.2, 3], [15, 5.6, 13], body, paint={"north": panel_, "east": lambda f: f.slots(8, 8, f.w - 8, 16, tint(body, -34), 3), "west": lambda f: f.slots(8, 8, f.w - 8, 16, tint(body, -34), 3),
-                                                   "up": lambda f: f.rect(6, 8, f.w - 6, f.h - 8, dark)}, skip=())
+    def panel_(g):  # 28 by 11: three keys beside the lamps, and the maker's plate
+        g.rect(18, 1, 26, 5, (92, 96, 104)); g.rect(18, 1, 26, 2, (72, 76, 84))
+        for x in (18, 20): g.dot(x + 1, 3, (206, 208, 212))
+        g.rect(2, 1, 8, 2, (29, 63, 140)); g.rect(2, 7, g.w - 2, 8, tint(body, -30))
+    side = vents(tint(body, -40), 5)
+    a.box([1, 0.2, 3], [15, 5.6, 13], body, paint={"north": px(panel_), "east": side, "west": side, "up": px(lambda g: g.rect(3, 4, g.w - 3, g.h - 3, dark))})
     a.box([1, 5.6, 3], [15, 7, 5.6], body, skip=("down",)); a.box([1, 5.6, 11.4], [15, 7, 13], body, skip=("down",))
     a.box([1, 5.6, 5.6], [2.6, 7, 11.4], body, skip=("down", "north", "south")); a.box([13.4, 5.6, 5.6], [15, 7, 11.4], body, skip=("down", "north", "south"))
-    a.box([2.6, 6.1, 6.5], [13.4, 6.4, 6.8], STEEL); a.box([2.6, 5.7, 7.5], [13.4, 6.8, 8.1], (30, 31, 35))
-    a.box([15, 5.6, 7.3], [15.6, 6.9, 8.6], (70, 72, 78), skip=("west",))
-    a.box([3.8, 1.4, 13], [6.2, 2.6, 13.35], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, BLUE)})
-    for x in (1.6, 12.8):
-        for z in (3.8, 10.8): a.box([x, 0, z], [x + 1.6, 0.2, z + 1.4], CHIP, skip=("up",))
+    a.box([2.6, 6.1, 6.4], [13.4, 6.4, 6.7], STEEL, mat="flat")  # The head slides on it
+    a.box([2.6, 5.7, 7.5], [13.4, 6.8, 8.1], (30, 31, 35)); a.box([2.6, 5.9, 7.35], [13.4, 6.6, 8.25], (30, 31, 35))
+    for x in (2.9, 12.3): a.box([x, 5.6, 9.2], [x + 0.8, 6.6, 11.2], (92, 95, 102), paint={"up": px(lambda g: [g.dot(g.w - 1, y, (206, 208, 212)) for y in range(0, g.h, 2)])})  # Pins that pull the paper
+    a.box([15, 5.5, 7.4], [15.6, 6.9, 8.4], (70, 72, 78), skip=("west",)); a.box([15, 5.7, 7.2], [15.5, 6.7, 8.6], (70, 72, 78), skip=("west",))
+    serial(a, 5, 2, 13)
+    feet(a, (1.6, 12.8), (3.8, 10.8), 0.2, 1.4)
     a.save(); placed("epstone_lx300", at(0.8, 2))
 
     # The instant camera and what comes out of it
     def camera(box):
         white, black = (232, 230, 222), (38, 39, 44)
         rainbow = ((226, 60, 48), (240, 150, 40), (246, 212, 60), (90, 180, 80), (60, 130, 210))
-        box([0, 0, 0.6], [4.6, 1.5, 4], white, paint={"north": lambda f: (f.sunk(3, 5, f.w - 3, 8, black), [f.rect(0, 1 + i // 2, f.w, 2 + i // 2, c) for i, c in enumerate(rainbow[::2])])})
-        box([0.2, 1.5, 1], [4.4, 3.4, 3.6], black)
-        box([0.35, 1.7, 0.8], [4.25, 3.3, 1], white, skip=("south",), paint={"north": lambda f: [f.rect(f.w // 2 - 2 + i, f.h - 4, f.w // 2 - 1 + i, f.h, c) for i, c in enumerate(rainbow)]})
-        box([1.5, 1.75, 0.3], [3.1, 3.2, 0.8], black, skip=("south",), paint={"north": lambda f: (f.disk(f.w / 2, f.h / 2, 5, (84, 88, 98)), f.disk(f.w / 2, f.h / 2, 3.5, (24, 34, 60)), f.disk(f.w / 2 - 1, f.h / 2 - 1, 1.2, (150, 190, 230)))})
-        box([0.5, 2.6, 0.65], [1.3, 3.2, 0.8], (190, 214, 226), skip=("south",)); box([3.4, 2.6, 0.65], [4.1, 3.2, 0.8], (60, 66, 80), skip=("south",))
-        box([3.6, 1.8, 0.6], [4.0, 2.2, 0.8], (214, 60, 46), skip=("south",))
+        box([0, 0, 0.6], [4.6, 1.4, 4], white, paint={"north": px(lambda g: (g.rect(1, 2, g.w - 1, 4, black), g.rect(1, 4, g.w - 1, 5, (206, 203, 194)))), "south": px(lambda g: g.rect(2, 2, g.w - 2, 3, (190, 187, 178)))})
+        box([0.1, 1.4, 1.1], [4.5, 2.3, 3.9], black); box([0.2, 2.3, 1.1], [4.4, 3.3, 3.2], black)
+        box([0.5, 2.3, 3.2], [1.4, 3.0, 3.5], (26, 27, 31), paint={"south": px(lambda g: g.rect(1, 1, g.w - 1, 2, (110, 130, 160)))})  # Where the eye goes
+        box([2.2, 2.3, 3.2], [3.9, 2.5, 3.6], (62, 64, 72), mat="flat")
+        box([0.3, 1.5, 0.8], [4.3, 3.3, 1.1], white, skip=("south",), paint={"north": px(lambda g: [g.rect(g.w // 2 - 2 + i, g.h - 2, g.w // 2 - 1 + i, g.h, c) for i, c in enumerate(rainbow)])})
+        box([1.4, 1.8, 0.5], [3.2, 3.2, 0.8], black, skip=("south",))
+        box([1.6, 1.9, 0.2], [3.0, 3.1, 0.5], (62, 64, 72), skip=("south",), paint={"north": px(lambda g: (g.disk(3, 2.5, 2.4, (24, 26, 32)), g.disk(3, 2.5, 1.5, (34, 50, 92)), g.dot(2, 1, (150, 186, 230))))})
+        box([0.35, 3.3, 0.8], [4.25, 3.4, 2.4], (226, 224, 216), mat="flat")
+        box([0.4, 2.55, 0.65], [1.25, 3.2, 0.8], (190, 214, 226), skip=("south",), mat="flat"); box([3.4, 2.6, 0.65], [4.1, 3.2, 0.8], (60, 66, 80), skip=("south",), mat="flat")
+        box([3.6, 1.7, 0.6], [4.05, 2.15, 0.8], (214, 60, 46), skip=("south",), mat="flat")
     part("polarock_600", (4.6, 3.4, 4), 2.1, camera)
     write(ASSETS / "models/item/photo.json", {"parent": "builtin/entity", "gui_light": "front", "display": {
         "ground": {"translation": [0, 2, 0], "scale": [0.5] * 3}, "head": {"rotation": [0, 180, 0], "translation": [0, 13, 7]}, "fixed": {"rotation": [0, 180, 0]},
