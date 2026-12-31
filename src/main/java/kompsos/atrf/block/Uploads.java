@@ -43,6 +43,7 @@ public final class Uploads {
     static final ModConfigSpec.BooleanValue DAY_AND_NIGHT = SPEC.comment("Whether short waves come back from the sky, low ones at night and high ones by day.").define("radio.dayAndNight", true);
     static final ModConfigSpec.BooleanValue ESTIMATE_LAND = SPEC.comment("Whether hills count where nothing is loaded.").define("radio.estimateLand", true);
     static final ModConfigSpec.BooleanValue WEATHER = SPEC.comment("Whether there is noise and lightning on short waves.").define("radio.weather", true);
+    static final ModConfigSpec.BooleanValue INTERFERENCE = SPEC.comment("Whether a radio that sends disturbs televisions and other radios next to it.").define("radio.interference", true);
     public static final ModConfigSpec CONFIG = SPEC.build();
 
     /** Ticks without a byte after which a file is given up. */

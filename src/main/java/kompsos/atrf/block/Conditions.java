@@ -55,6 +55,11 @@ public final class Conditions implements Air.Conditions {
     }
 
     @Override
+    public boolean interference() {
+        return Uploads.INTERFERENCE.get();
+    }
+
+    @Override
     public boolean hiss() {
         return Uploads.WEATHER.get();
     }

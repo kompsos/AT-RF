@@ -15,13 +15,21 @@ public final class Air {
         /** Clear until the signal is too weak, then gone. Only the strongest station is heard. */
         FM(5),
         /** Television. Takes much more room. */
-        TV(3000);
+        TV(3000),
+        /** Half of AM, without the wave in the middle: farther with the same power, but only right when tuned to a few Hz. */
+        LSB(2), USB(2),
+        /** Morse: a wave that is there or not. The receiver makes a tone of it. Reaches farthest. */
+        CW(0.5);
 
         /** How far off a receiver can be tuned before it hears much less, in kHz. */
         final double width;
 
         Mode(double width) {
             this.width = width;
+        }
+
+        public boolean sideband() {
+            return this == LSB || this == USB;
         }
     }
 
@@ -97,6 +105,9 @@ public final class Air {
         /** All distances are as many times shorter as they are. */
         double reach();
 
+        /** Whether strong transmitters disturb what is next to them. */
+        boolean interference();
+
         /** Whether there is noise on short waves. */
         boolean hiss();
 
@@ -107,11 +118,22 @@ public final class Air {
     /**
      * What one transmitter sends in one tick.
      *
+     * @param hz what the frequency has on top of whole kHz, from 0 to 999
      * @param power decibels above one watt
      * @param burst sound and data, or null for television
      * @param picture for television
+     * @param rough it disturbs television and other radios next to it
      */
-    public record Emission(Antenna from, int khz, Mode mode, double power, Burst burst, Frame picture) {}
+    public record Emission(Antenna from, int khz, int hz, Mode mode, double power, Burst burst, Frame picture, boolean rough) {
+        public Emission(Antenna from, int khz, Mode mode, double power, Burst burst, Frame picture) {
+            this(from, khz, 0, mode, power, burst, picture, false);
+        }
+
+        /** Hz above another frequency. */
+        double above(int khz, int hz) {
+            return (this.khz - khz) * 1000.0 + this.hz - hz;
+        }
+    }
 
     /**
      * What a device sends through a radio in one tick.
@@ -164,6 +186,9 @@ public final class Air {
     /** What the wires inside a receiver hear when there is no antenna, compared to a whip. Only what is strong and near. */
     public static final double BARE = -36;
 
+    /** A radio disturbs others up to so many blocks away, when it is so strong there. */
+    private static final double CLOSE = 32, TOO_STRONG = 60;
+
     public static final Air WORLD = new Air();
 
     /** Null for a world without weather, sky and horizon. */
@@ -208,7 +233,9 @@ public final class Air {
             if (best == null) best = h;
             else second = Math.max(second, h.strength);
         }
-        return best == null ? new Show(null, -30, 60) : new Show(best.what.picture, best.strength, best.strength - Math.max(0, second));
+        if (best == null) return new Show(null, -30, 60);
+        final double over = disturbed(tick, at, khz, 0, land);
+        return new Show(best.what.picture, best.strength, Math.min(best.strength - Math.max(0, second), over > 0 ? Math.max(8, 26 - 1.5 * over) : 60));
     }
 
     /** Everything that reaches an antenna on any frequency near this one, strongest first. */
@@ -216,11 +243,27 @@ public final class Air {
         final List<Heard> found = new ArrayList<>();
         for (Emission e : of(tick - 1)) {
             if (!e.from.world().equals(at.world()) || Math.abs(e.khz - khz) > width || e.from.equals(at)) continue;
-            final double strength = e.power + START + e.from.toward(at, e.khz) + at.toward(e.from, e.khz) - way(tick, e.from, at, e.khz, land);
+            final double strength = strength(tick, e, at, land);
             if (strength > -20) found.add(new Heard(e, strength));
         }
         found.sort((a, b) -> Double.compare(b.strength, a.strength));
         return found;
+    }
+
+    private double strength(long tick, Emission e, Antenna at, Land land) {
+        return e.power + START + e.from.toward(at, e.khz) + at.toward(e.from, e.khz) - way(tick, e.from, at, e.khz, land);
+    }
+
+    /** By how many decibels a radio nearby on another frequency is too strong. 0 when none is. */
+    private double disturbed(long tick, Antenna at, int khz, double width, Land land) {
+        final Conditions world = conditions;
+        if (world == null || !world.interference()) return 0;
+        double most = 0;
+        for (Emission e : of(tick - 1)) {
+            if (!e.rough || !e.from.world().equals(at.world()) || Math.abs(e.khz - khz) <= width || e.from.equals(at) || e.from.distance(at) > CLOSE) continue;
+            most = Math.max(most, strength(tick, e, at, land) - TOO_STRONG);
+        }
+        return most;
     }
 
     /** What is lost between two antennas, and in the noise at the second one. */
@@ -247,9 +290,14 @@ public final class Air {
         return world.crash(at, tick) - 20 * Math.log10(Math.max(1, khz / 3500.0)) - (mode == Mode.FM ? 25 : 0) + Math.min(0, at.gain);
     }
 
-    private static double off(int a, int b, double width) {
-        final double off = (a - b) / width;
+    private static double off(double hz, double width) {
+        final double off = hz / 1000 / width;
         return 6 * off * off;
+    }
+
+    /** No station is exactly on its frequency. In AM that is heard when two are on the same one. */
+    private static double error(Antenna a) {
+        return Math.floorMod((int) Math.floor(a.x) * 7919 + (int) Math.floor(a.z) * 104_729 + (int) Math.floor(a.y) * 31, 41) - 20;
     }
 
     /** What comes out of a receiver that is tuned to a frequency. */
@@ -259,10 +307,16 @@ public final class Air {
 
     /** The same for a receiver that is this good. Only the best one gets the high tones, when something on the air has them. */
     public Reception listen(long tick, Antenna at, int khz, Mode mode, Land land, Random random, Quality quality) {
+        return listen(tick, at, khz, 0, mode, land, random, quality);
+    }
+
+    /** The same with a frequency to the Hz. */
+    public Reception listen(long tick, Antenna at, int khz, int hz, Mode mode, Land land, Random random, Quality quality) {
         final List<Heard> all = new ArrayList<>();
+        final double disturbed = Math.min(10, disturbed(tick, at, khz, mode.width * 4, land) / 2);
         for (Heard h : receive(tick, at, khz, mode.width * 4, land)) {
             if (h.what.burst == null) continue;
-            all.add(new Heard(h.what, h.strength - off(h.what.khz, khz, mode.width) - (h.what.mode == mode ? 0 : 15)));
+            all.add(new Heard(h.what, h.strength - off(h.what.above(khz, hz), mode.width) - Detector.cost(h.what.mode, mode) - disturbed));
         }
         all.sort((a, b) -> Double.compare(b.strength, a.strength));
         final double strength = all.isEmpty() ? -30 : all.getFirst().strength, second = all.size() < 2 ? -30 : all.get(1).strength;
@@ -275,14 +329,17 @@ public final class Air {
         final double noise = Math.max(still, Math.min(Math.hypot(still, Math.pow(10, (crash - strength) / 20)), 2 / level));
         final double[] mixed = new double[Tone.TICK];
         double[] fineMixed = null;
-        if (quality == Quality.CLEAR) for (Heard h : all) if (h.what.burst.fine() != null) fineMixed = new double[Tone.TICK * 2];
+        if (quality == Quality.CLEAR) for (Heard h : all) if (h.what.burst.fine() != null && h.what.mode == mode && !mode.sideband() && mode != Mode.CW) fineMixed = new double[Tone.TICK * 2];
         for (Heard h : all) {
             if (h.strength < -10 || mode == Mode.FM && h != all.getFirst()) continue;
             final double part = Math.pow(10, (h.strength - strength) / 20);
-            final short[] from = h.what.burst.sound();
+            final double[] from = Detector.sound(h.what, before(tick, h.what), mode, h.what.above(khz, hz), tick);
             for (int i = 0; i < mixed.length; i++) mixed[i] += from[i] * part;
-            if (fineMixed != null) for (int i = 0; i < fineMixed.length; i++) fineMixed[i] += h.what.burst.fineAt(i) * part;
+            if (fineMixed == null) continue;
+            final boolean same = h.what.mode == mode;
+            for (int i = 0; i < fineMixed.length; i++) fineMixed[i] += (same ? h.what.burst.fineAt(i) : from[i / 2]) * part;
         }
+        if (mode == Mode.AM && all.size() > 1 && all.getFirst().what.mode == Mode.AM) whistle(all, mixed, fineMixed, tick);
         for (int i = 0; i < sound.length; i++) {
             sound[i] = (short) Math.clamp((mixed[i] + (random.nextGaussian() * noise) * Tone.LOUD * 0.7) * level * 0.9, -32000, 32000);
         }
@@ -291,11 +348,40 @@ public final class Air {
             fine = new short[fineMixed.length];
             for (int i = 0; i < fine.length; i++) fine[i] = (short) Math.clamp((fineMixed[i] + (random.nextGaussian() * noise) * Tone.LOUD * 0.7) * level * 0.9, -32000, 32000);
         }
-        if (all.isEmpty() || all.getFirst().what.burst.frames().isEmpty() && all.getFirst().what.burst.sender() == null) return new Reception(strength, sound, null, List.of(), fine);
-        final Burst burst = all.getFirst().what.burst;
+        if (all.isEmpty()) return new Reception(strength, sound, null, List.of(), fine);
+        final Emission best = all.getFirst().what;
+        final Burst burst = best.burst;
+        // Data needs the right mode, and on a sideband the right frequency too. Morse has none.
+        final boolean fits = best.mode == mode && mode != Mode.CW && (!mode.sideband() || Math.abs(best.above(khz, hz)) <= 30);
+        if (!fits || burst.frames().isEmpty() && burst.sender() == null) return new Reception(strength, sound, null, List.of(), fine);
         final double certain = Math.min(strength, strength - Math.max(second, crash)); // Data can't be told apart from another station either.
         final List<byte[]> frames = new ArrayList<>();
         for (byte[] frame : burst.frames()) if (random.nextDouble() < 1 / (1 + Math.exp((9 - certain) * 1.2))) frames.add(frame);
         return new Reception(strength, sound, certain > 9 ? burst.sender() : null, frames, fine);
+    }
+
+    /** What the same station sent in the tick before, or null. */
+    private Emission before(long tick, Emission now) {
+        if (now.mode == Mode.FM) return null;
+        for (Emission e : of(tick - 2)) if (e.burst != null && e.khz == now.khz && e.hz == now.hz && e.mode == now.mode && e.from.equals(now.from)) return e;
+        return null;
+    }
+
+    /** Several AM stations at once: the waves in their middles make a tone together, or let the volume swing. */
+    private static void whistle(List<Heard> all, double[] mixed, double[] fine, long tick) {
+        final Heard best = all.getFirst();
+        final double[] tones = new double[mixed.length];
+        for (Heard h : all.subList(1, all.size())) {
+            if (h.strength < -10 || h.what.mode != Mode.AM) continue;
+            final double part = Math.pow(10, (h.strength - best.strength) / 20), apart = Math.abs(h.what.above(best.what.khz, best.what.hz) + error(h.what.from) - error(best.what.from));
+            if (apart > 3000) continue;
+            if (apart >= 50) Detector.tone(tones, apart, Tone.LOUD * part, tick);
+            else {
+                Detector.swing(mixed, apart, part, tick);
+                if (fine != null) for (int i = 0; i < fine.length; i++) fine[i] *= 1 - part * (0.5 - 0.5 * Math.cos(2 * Math.PI * apart * ((tick * Tone.TICK) % (Tone.RATE * 1000L) + i / 2) / Tone.RATE));
+            }
+        }
+        for (int i = 0; i < mixed.length; i++) mixed[i] += tones[i];
+        if (fine != null) for (int i = 0; i < fine.length; i++) fine[i] += tones[i / 2];
     }
 }

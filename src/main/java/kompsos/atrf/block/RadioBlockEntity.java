@@ -156,7 +156,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             if (power && canSend() && antenna != null) burst = new Air.Burst(key.tick(700));
             if (burst != null) {
                 sending = true;
-                Air.WORLD.send(now, new Air.Emission(antenna, khz, mode, 10 * Math.log10(watts) + feed.boost(), burst, null));
+                Air.WORLD.send(now, new Air.Emission(antenna, khz, 0, mode, 10 * Math.log10(watts) + feed.boost(), burst, null, true));
                 feed.sent(now);
                 play(burst.sound(), burst.fine(), 0.25);
             } else {

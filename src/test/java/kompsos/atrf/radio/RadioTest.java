@@ -222,6 +222,11 @@ class RadioTest {
         }
 
         @Override
+        public boolean interference() {
+            return true;
+        }
+
+        @Override
         public boolean hiss() {
             return hiss;
         }
@@ -301,6 +306,120 @@ class RadioTest {
         assertEquals(23, Waves.over(edge, 145), 1);
         assertEquals(30, Waves.over(edge, 700), 1);
         assertEquals(0, Waves.over(Waves.edge(-5, 500, 500), 145));
+    }
+
+    /** Many ticks of a tone from one station, as a receiver hears it. */
+    private static short[] heard(Air.Mode sent, int hzOff, Air.Mode mode, double tone, Air.Emission... others) {
+        final Air air = new Air();
+        final Tone from = new Tone();
+        final short[] all = new short[Tone.TICK * 40];
+        for (int tick = 0; tick < 42; tick++) {
+            air.send(tick, new Air.Emission(HERE, 7000 + Math.floorDiv(hzOff, 1000), Math.floorMod(hzOff, 1000), sent, 10, new Air.Burst(from.tick(tone)), null, false));
+            for (Air.Emission other : others) air.send(tick, other);
+            final short[] sound = air.listen(tick, away(50), 7000, 0, mode, OPEN, new Random(tick), Quality.ROUGH).sound();
+            if (tick >= 2) System.arraycopy(sound, 0, all, (tick - 2) * Tone.TICK, Tone.TICK);
+        }
+        return all;
+    }
+
+    /** The loudest tone, and what part of the whole sound it is. */
+    private static double[] loudest(short[] sound) {
+        double all = 0, best = 0;
+        int at = 0;
+        for (short s : sound) all += (double) s * s;
+        for (int hz = 20; hz < 5000; hz++) {
+            final double c = Math.cos(2 * Math.PI * hz / Tone.RATE), d = Math.sin(2 * Math.PI * hz / Tone.RATE);
+            double re = 0, im = 0, x = 1, y = 0;
+            for (short v : sound) {
+                re += v * x;
+                im += v * y;
+                final double next = x * c - y * d;
+                y = x * d + y * c;
+                x = next;
+            }
+            final double power = 2 * (re * re + im * im) / sound.length;
+            if (power <= best) continue;
+            best = power;
+            at = hz;
+        }
+        return new double[]{at, best / all};
+    }
+
+    private static void sounds(double hz, double part, short[] sound) {
+        final double[] is = loudest(sound);
+        assertEquals(hz, is[0], 1.1);
+        assertTrue(is[1] > part, hz + " Hz is only " + is[1] + " of the sound"); // A click in every tick would take some of it.
+    }
+
+    @Test
+    void modesHaveToFit() {
+        sounds(1000, 0.99, heard(Air.Mode.AM, 0, Air.Mode.AM, 1000));
+        sounds(1000, 0.98, heard(Air.Mode.USB, 0, Air.Mode.USB, 1000));
+        sounds(1100, 0.98, heard(Air.Mode.USB, 100, Air.Mode.USB, 1000));
+        sounds(900, 0.98, heard(Air.Mode.LSB, 100, Air.Mode.LSB, 1000));
+        sounds(2000, 0.98, heard(Air.Mode.USB, 0, Air.Mode.LSB, 1000)); // Upside down
+        sounds(2500, 0.98, heard(Air.Mode.LSB, 0, Air.Mode.USB, 500));
+        sounds(2000, 0.9, heard(Air.Mode.FM, 0, Air.Mode.AM, 1000));
+        sounds(700, 0.98, heard(Air.Mode.CW, 0, Air.Mode.CW, 1000)); // The receiver makes the tone.
+        sounds(820, 0.98, heard(Air.Mode.CW, 120, Air.Mode.CW, 1000));
+        sounds(500, 0.98, heard(Air.Mode.CW, 500, Air.Mode.USB, 1000));
+        assertTrue(loudest(heard(Air.Mode.CW, 0, Air.Mode.AM, 1000))[1] < 0.05);
+    }
+
+    @Test
+    void stationsOnOneFrequencyWhistle() {
+        final Air.Emission other = new Air.Emission(new Air.Antenna("world", 60, 80, 8, 0, Double.NaN), 7001, Air.Mode.AM, 10, new Air.Burst(new short[Tone.TICK]), null);
+        final double[] is = loudest(heard(Air.Mode.AM, 0, Air.Mode.AM, 0, other));
+        assertEquals(1000, is[0], 41);
+        assertTrue(is[1] > 0.9);
+    }
+
+    @Test
+    void textNeedsTheRightMode() {
+        final Teletype.Receiver good = new Teletype.Receiver(), wrong = new Teletype.Receiver(), side = new Teletype.Receiver(), off = new Teletype.Receiver(), upper = new Teletype.Receiver();
+        final Teletype.Sender sender = new Teletype.Sender();
+        sender.send(WORDS);
+        final Air air = new Air();
+        final StringBuilder[] heard = {new StringBuilder(), new StringBuilder(), new StringBuilder(), new StringBuilder(), new StringBuilder()};
+        final Random random = new Random(1);
+        int packets = 0;
+        for (int tick = 0; tick < 2000; tick++) {
+            final short[] sound = sender.tick();
+            if (sound != null) {
+                air.send(tick, new Air.Emission(HERE, 7000, Air.Mode.FM, 10, new Air.Burst(sound, this, List.of(new byte[1])), null));
+                air.send(tick, new Air.Emission(HERE, 7100, Air.Mode.LSB, 10, new Air.Burst(sound), null));
+            }
+            heard[0].append(good.hear(air.listen(tick, away(100), 7000, Air.Mode.FM, OPEN, random).sound()));
+            final Air.Reception am = air.listen(tick, away(100), 7000, Air.Mode.AM, OPEN, random);
+            packets += am.frames().size() + (am.sender() == null ? 0 : 1);
+            heard[1].append(wrong.hear(am.sound()));
+            heard[2].append(side.hear(air.listen(tick, away(100), 7100, 20, Air.Mode.LSB, OPEN, random, Quality.ROUGH).sound()));
+            heard[3].append(off.hear(air.listen(tick, away(100), 7100, 250, Air.Mode.LSB, OPEN, random, Quality.ROUGH).sound()));
+            heard[4].append(upper.hear(air.listen(tick, away(100), 7100, 0, Air.Mode.USB, OPEN, random, Quality.ROUGH).sound()));
+        }
+        assertEquals(WORDS, heard[0].toString());
+        assertEquals(WORDS, heard[2].toString());
+        for (int i : new int[]{1, 3, 4}) assertFalse(heard[i].toString().contains("HELLO"), i + ": " + heard[i]);
+        assertEquals(0, packets);
+    }
+
+    @Test
+    void strongRadiosDisturbWhatIsNextToThem() {
+        final Air air = new Air();
+        air.conditions = new Sky(1);
+        final Air.Antenna set = new Air.Antenna("world", 0, 80, 0, 0, Double.NaN), station = away(-300);
+        final Frame picture = new Frame(new Picture());
+        int tick = 0;
+        for (double[] row : new double[][]{{10, 1, 1}, {10, 0, 0}, {40, 1, 0}, {28, 1, 1}}) { // blocks, whether it is a radio, whether there are lines
+            air.send(tick, new Air.Emission(station, 175_250, Air.Mode.TV, 20, null, picture));
+            air.send(tick, new Air.Emission(station, 146_000, Air.Mode.FM, 0, new Air.Burst(new short[Tone.TICK]), null));
+            final double alone = air.listen(tick + 1, set, 146_000, Air.Mode.FM, OPEN, new Random(1)).strength();
+            air.send(tick, new Air.Emission(away(row[0]), 144_500, 0, Air.Mode.FM, 20, new Air.Burst(new short[Tone.TICK]), null, row[1] == 1));
+            final Air.Show show = air.watch(tick + 1, set, 175_250, OPEN);
+            assertEquals(row[2] == 1, show.clash() < 26, row[0] + " blocks: " + show.clash());
+            assertEquals(row[2] == 1, air.listen(tick + 1, set, 146_000, Air.Mode.FM, OPEN, new Random(1)).strength() < alone);
+            tick += 3;
+        }
     }
 
     /** Wires inside a radio hear 50 watts on 2 meters about 180 blocks away, and a small CB 70. */
