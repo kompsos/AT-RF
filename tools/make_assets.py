@@ -1979,7 +1979,7 @@ def gear():
     socket(a, 8, 2, 11, jackred)
     a.save(); placed("redstone_shack_speaker", at(0.95, 1))
 
-    # Antennas. The head of the beam turns, so in the world it is drawn by GearRenderer.
+    # Antennas
     alu, green = (196, 201, 208), (76, 138, 70)
 
     def foot(a, top):
@@ -1999,9 +1999,9 @@ def gear():
         a.box([7.6, 15.4, -9], [8.4, 16.2, 25], alu, mat="metal")
         for z, half, c in ((-7, 8.5, alu), (0, 9.5, alu), (8, 10.5, alu), (15, 11.5, (214, 60, 46)), (23, 13, alu)):
             a.box([8 - half, 16.2, z - 0.25], [8 + half, 16.7, z + 0.25], c, mat="flat"); a.box([7.3, 15.3, z - 0.5], [8.7, 16.8, z + 0.5], (74, 77, 84), mat="flat")
-    # The places on a wall are those in Aerial.java. The heads of these two don't turn with a model of their own.
+    # The places on a wall are those in Aerial.java. The head of the first doesn't turn.
     aerial("cactuscraft_whip", 9, 6, whip, 0.45, -3.6, fixed=True, foot=foot)
-    aerial("cactuscraft_beam", 14, -4, beam, 0.46, -2, foot=foot, cap=(70, 74, 80), drawn=True)
+    aerial("cactuscraft_beam", 14, -4, beam, 0.46, -2, foot=foot, cap=(70, 74, 80))
     antennas(foot)
 
     # Tellystone 33: a teletype with a punch for tape on its left. The paper and the head are drawn by GearRenderer.
@@ -2069,7 +2069,7 @@ def gear():
     usb(a, 7.1, 0.9, 12); socket(a, 9, 0.9, 12, brass, 0.5)
     a.save(); placed("netherelec_sdr", at(1.6, 6))
 
-    # Stony studio camera: a tripod. In the world GearRenderer draws the head, because it turns.
+    # Stony studio camera: a tripod, and on it the head that GearRenderer turns, with a lens that comes out
     a = Atlas("stony_studiocam", 256, 4)
     tube, dark = (150, 154, 162), (44, 46, 52)
 
@@ -2084,17 +2084,26 @@ def gear():
         socket(a, 8, 1.4, 10, video, 0.5)
     tripod(a)
     a.save(); placed("stony_studiocam", None)
+    legs = len(a.elements)
 
     def side(g):  # A stripe along the body, the maker's plate, and slits for air
         g.rect(0, 5, g.w, 6, (36, 84, 156)); g.rect(2, 2, 6, 3, (70, 72, 80))
         for x in range(8, 13, 2): g.rect(x, 2, x + 1, 4, (128, 126, 120))
     a.box([6.1, 10.6, 3], [9.9, 14.4, 10], (212, 210, 200), paint={"east": px(side), "west": px(side), "south": px(lambda g: (g.rect(1, 1, 3, 3, (60, 62, 70)), g.dot(5, 1, (214, 56, 40)), g.dot(5, 3, video), g.dot(5, 5, video)))})
     a.box([6.4, 14.4, 5], [9.6, 14.7, 9.6], (188, 186, 176), skip=("down",))
-    a.box([6.8, 11.3, 1.4], [9.2, 13.7, 3], dark); a.box([6.6, 11.1, 2], [9.4, 13.9, 2.5], (78, 80, 88), mat="flat")
-    a.box([6.4, 10.9, 0.2], [9.6, 14.1, 1.4], (60, 62, 70), paint={"north": px(lambda g: (g.disk(3, 3, 3, (30, 32, 38)), g.disk(3, 3, 2.3, (30, 48, 92)), g.dot(1, 1, (150, 186, 230)), g.dot(2, 1, (92, 128, 190)), g.dot(4, 4, (60, 44, 110))))})
+    a.box([6.8, 11.3, 2.2], [9.2, 13.7, 3], dark); a.box([6.6, 11.1, 2.6], [9.4, 13.9, 3], (78, 80, 88), mat="flat")
     a.box([6.7, 14.7, 6.6], [7.3, 15.2, 7.4], (92, 95, 102)); a.box([6.2, 15.2, 5.2], [7.8, 16, 10.4], dark, paint={"south": px(lambda g: g.rect(1, 0, 2, 1, (90, 150, 190)))})
+    head = a.elements[:]
+    a.elements = []
+    a.box([6.4, 10.9, 0.2], [9.6, 14.1, 1.4], (60, 62, 70), paint={"north": px(lambda g: (g.disk(3, 3, 3, (30, 32, 38)), g.disk(3, 3, 2.3, (30, 48, 92)), g.dot(1, 1, (150, 186, 230)), g.dot(2, 1, (92, 128, 190)), g.dot(4, 4, (60, 44, 110))))})
+    a.box([7, 11.5, 1.4], [9, 13.5, 6], tint(dark, 18), skip=("north", "south"))
+    lens = a.elements[:]
+    a.elements = []
     a.box([8.5, 14.7, 3.6], [9.5, 15.2, 4.6], (214, 56, 40), skip=("down",), mat="flat")
+    lamp = a.elements[:]
     a.save_texture()
+    a.elements = head[legs:]; a.model("block/stony_studiocam_head"); a.elements = lens; a.model("block/stony_studiocam_lens")
+    a.elements = head + lens + lamp
     a.model("item/stony_studiocam", display={"gui": {"rotation": [20, 215, 0], "translation": [0, -0.6, 0], "scale": [0.72] * 3}})
 
     # Stony Trinibrick: a television. The picture is drawn by GearRenderer.
@@ -2137,7 +2146,7 @@ def gear():
     a.box([1, 0.3, 3], [15, 8, 3.8], face, paint={"north": px(front)}, mat="metal")
     a.box([1.4, 0.5, 3.8], [14.6, 7.6, 13], body, paint={"up": fins, "east": fins, "west": fins}, skip=("north",), mat="metal")
     a.box([1.6, 0.8, 13], [14.4, 7.4, 13.6], tint(body, -30), paint={"south": px(behind)}, skip=("north",), mat="metal")
-    for x in (9.05, 12.55): frame(a, x - 2.5, 2.55, x + 0.45, 4.95, 3, line, 0.2, 0.2)
+    for x in (7.05, 10.55): frame(a, x, 2.55, x + 2.9, 4.95, 3, line, 0.2, 0.2)
     frame(a, 2, 5.05, 5.95, 6.95, 3, line, 0.2, 0.2)
     socket(a, 3.5, 5, 13.6, brass, 0.7); socket(a, 8, 2, 13.6, video); socket(a, 12, 2, 13.6, jackred)
     feet(a, (1.5, 13.5), (4, 11), 0.3)

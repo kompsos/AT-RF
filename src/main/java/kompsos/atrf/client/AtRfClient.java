@@ -61,7 +61,7 @@ public final class AtRfClient {
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 AtRf.GEAR_ENTITIES.values().forEach(type -> event.registerBlockEntityRenderer(type.get(), GearRenderer::new)));
         bus.addListener((ModelEvent.RegisterAdditional event) ->
-                Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), GearRenderer.HEADS.values(), LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
+                Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), GearRenderer.HEADS.values(), GearRenderer.CAMERA, LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
 
         bus.addListener((RegisterKeyMappingsEvent event) -> event.register(HeldView.WALK));
         bus.addListener((RegisterClientExtensionsEvent event) -> event.registerItem(new IClientItemExtensions() {
