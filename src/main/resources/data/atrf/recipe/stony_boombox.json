@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "1HI",
+    "2R2",
+    "I3I"
+  ],
+  "key": {
+    "1": {
+      "item": "minecraft:lightning_rod"
+    },
+    "2": {
+      "item": "minecraft:note_block"
+    },
+    "3": {
+      "item": "minecraft:glowstone_dust"
+    },
+    "H": {
+      "tag": "c:rods/wooden"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "result": {
+    "id": "atrf:stony_boombox",
+    "count": 1
+  }
+}

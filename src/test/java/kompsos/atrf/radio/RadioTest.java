@@ -374,6 +374,49 @@ class RadioTest {
         assertTrue(is[1] > 0.9);
     }
 
+    /** A tone of 8 kHz, which only a broadcast station and a radio for it have. */
+    @Test
+    void broadcastsHaveHighTones() {
+        final short[] fine = new short[Tone.TICK * 2];
+        for (int i = 0; i < fine.length; i++) fine[i] = (short) (Math.sin(2 * Math.PI * 8000 * i / (Tone.RATE * 2.0)) * 12000);
+        final Air air = new Air();
+        final Air.Antenna mast = new Air.Antenna("world", 0, 70, 0, 0, Double.NaN), here = new Air.Antenna("world", 300, 70, 0, -6, Double.NaN);
+        air.send(5, new Air.Emission(mast, 98_100, Air.Mode.WFM, 20, Air.Burst.fine(fine), null));
+        final Air.Reception good = air.listen(6, here, 98_100, Air.Mode.WFM, (a, b, khz) -> 0, new Random(1), Quality.CLEAR);
+        double with = 0, without = 0;
+        for (int i = 0; i < fine.length; i++) {
+            with += good.fine()[i] * Math.sin(2 * Math.PI * 8000 * i / (Tone.RATE * 2.0));
+            without += good.fine()[i] * Math.sin(2 * Math.PI * 7000 * i / (Tone.RATE * 2.0));
+        }
+        assertTrue(Math.abs(with) > 20 * Math.abs(without), with + " and " + without);
+        assertNull(air.listen(6, here, 98_100, Air.Mode.WFM, (a, b, khz) -> 0, new Random(1), Quality.CLEAN).fine());
+        assertTrue(air.listen(6, here, 98_300, Air.Mode.WFM, (a, b, khz) -> 0, new Random(1), Quality.CLEAR).strength() < good.strength() - 20);
+        assertEquals(107_900, Broadcast.next(88_100, -1));
+        assertEquals(Air.Mode.WFM, Broadcast.mode(50_000, 98_100, Air.Mode.AM));
+        assertEquals(Air.Mode.FM, Broadcast.mode(98_100, 144_000, Air.Mode.WFM));
+        assertEquals(Air.Mode.FM, Air.Mode.saved("", true, List.of(Air.Mode.AM, Air.Mode.FM)));
+        assertEquals(Air.Mode.USB, Air.Mode.saved("USB", false, List.of(Air.Mode.AM, Air.Mode.USB)));
+    }
+
+    /** Ten radios on sideband may not take a noticeable part of a tick. */
+    @Test
+    void sidebandIsFast() {
+        final Air air = new Air();
+        final Air.Antenna mast = new Air.Antenna("world", 0, 70, 0, 0, Double.NaN), here = new Air.Antenna("world", 300, 70, 0, 0, Double.NaN);
+        final Tone tone = new Tone();
+        final Random random = new Random(1);
+        long spent = 0;
+        for (int tick = 5; tick < 205; tick++) {
+            air.send(tick, new Air.Emission(mast, 7000, 100, Air.Mode.USB, 20, new Air.Burst(tone.tick(1000)), null, false));
+            final long start = System.nanoTime();
+            for (int i = 0; i < 10; i++) air.listen(tick + 1, here, 7000, 0, Air.Mode.USB, (a, b, khz) -> 0, random, Quality.ROUGH);
+            if (tick > 105) spent += System.nanoTime() - start;
+        }
+        final double each = spent / 1e6 / 99;
+        System.out.println("Ten radios on sideband: " + each + " ms in a tick");
+        assertTrue(each < 5, each + " ms");
+    }
+
     @Test
     void textNeedsTheRightMode() {
         final Teletype.Receiver good = new Teletype.Receiver(), wrong = new Teletype.Receiver(), side = new Teletype.Receiver(), off = new Teletype.Receiver(), upper = new Teletype.Receiver();

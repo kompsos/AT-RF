@@ -30,14 +30,14 @@ final class RadioScreen extends Screen {
     private final List<Runnable> labels = new ArrayList<>();
     private NativeImage water;
     private DynamicTexture texture;
-    private int left, top, drawn, ticks, lastKhz, wanted;
+    private int left, top, drawn, ticks, last, wanted;
     private double wheel;
 
     RadioScreen(RadioBlockEntity radio) {
         super(radio.getBlockState().getBlock().getName());
         this.radio = radio;
         drawn = radio.scopes;
-        lastKhz = wanted = radio.khz();
+        last = wanted = hertz();
     }
 
     private void act(String what, int value) {
@@ -72,7 +72,7 @@ final class RadioScreen extends Screen {
         button(62, y, 16, () -> Component.literal("-"), () -> act("volume", radio.volume() - 1));
         button(130, y, 16, () -> Component.literal("+"), () -> act("volume", radio.volume() + 1));
         button(150, y, 62, () -> word(radio.squelch() ? "quiet" : "open"), () -> act("squelch", 0));
-        if (radio.rig.mode == null) button(216, y, 28, () -> Component.literal(radio.mode().name()), () -> act("mode", 0));
+        if (radio.rig.modes.size() > 1) button(216, y, 28, () -> Component.literal(radio.mode().name()), () -> act("mode", 0));
         if (radio.rig.watts != radio.rig.mostWatts) button(248, y, 32, () -> Component.literal(radio.watts() + "W"), () -> act("watts", 0));
         else if (radio.rig == Rig.SCANNER) button(248, y, 32, () -> word(radio.searching() ? "stop" : "scan"), () -> act("scan", 0));
         for (int i = 0; i < radio.rig.bands.size(); i++) {
@@ -105,7 +105,7 @@ final class RadioScreen extends Screen {
             tag.putBoolean("watch", true);
             PacketDistributor.sendToServer(new GearPayload(radio.getBlockPos(), tag));
         }
-        if (radio.khz() != lastKhz) lastKhz = wanted = radio.khz();
+        if (hertz() != last) last = wanted = hertz();
         labels.forEach(Runnable::run);
     }
 
@@ -113,8 +113,25 @@ final class RadioScreen extends Screen {
 
     /** Several steps can be on their way to the server, so each starts from the last one that was asked for. */
     private void tune(int khz) {
-        wanted = khz;
+        wanted = khz * 1000;
         act("tune", khz);
+    }
+
+    /** The same in Hz, for sideband and Morse. */
+    private void tuneFinely(int hz) {
+        wanted = hz;
+        act("hz", hz);
+    }
+
+    private int hertz() {
+        return radio.khz() * 1000 + radio.hz();
+    }
+
+    /** Turns the knob so many steps. The least step is the one of the wheel or the keys. */
+    private void turn(int steps, int least) {
+        if (radio.rig == Rig.MIDLANTERN) tune(radio.rig.step(wanted / 1000, steps, hasControlDown() ? 10 : 1));
+        else if (!radio.mode().fine()) tune(wanted / 1000 + steps * (hasControlDown() ? 100 : hasShiftDown() ? 10 : least));
+        else tuneFinely(wanted + steps * (hasAltDown() ? 10 : hasControlDown() ? 100_000 : hasShiftDown() ? 10_000 : 1000));
     }
 
     @Override
@@ -122,19 +139,14 @@ final class RadioScreen extends Screen {
         wheel += up;
         final int steps = (int) wheel;
         wheel -= steps;
-        if (steps != 0) tune(radio.rig.step(wanted, steps, size(radio.rig.step)));
+        if (steps != 0) turn(steps, radio.rig.step);
         return true;
-    }
-
-    /** How many kHz a step has, or how many channels. */
-    private int size(int least) {
-        return radio.rig == Rig.MIDLANTERN ? hasControlDown() ? 10 : 1 : hasControlDown() ? 100 : hasShiftDown() ? 10 : least;
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN) tune(radio.rig.step(wanted, -1, size(1)));
-        else if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP) tune(radio.rig.step(wanted, 1, size(1)));
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN) turn(-1, 1);
+        else if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP) turn(1, 1);
         else return super.keyPressed(key, scan, modifiers);
         return true;
     }
@@ -158,7 +170,7 @@ final class RadioScreen extends Screen {
         g.drawCenteredString(font, word("volume", radio.volume()), left + 104, top + HIGH - 38, 0xE0E0DC);
         final String missing = !radio.on() ? null : radio.warming() ? "warming" : !radio.hasAntenna() ? "no_antenna" : null;
         if (missing != null) g.drawCenteredString(font, word(missing), width / 2, top + HIGH + 4, 0xFFB050);
-        else g.drawCenteredString(font, word(radio.rig == Rig.MIDLANTERN ? "channels" : "help"), width / 2, top + HIGH + 4, 0x9A9A94);
+        else g.drawCenteredString(font, word(radio.rig == Rig.MIDLANTERN ? "channels" : radio.mode().fine() ? "help_fine" : "help"), width / 2, top + HIGH + 4, 0x9A9A94);
     }
 
     @Override
@@ -178,6 +190,13 @@ final class RadioScreen extends Screen {
             g.pose().scale(3, 3, 1);
             g.drawString(font, String.format(Locale.ROOT, "%d.%03d", radio.khz() / 1000, radio.khz() % 1000), 0, 0, 0xFF7FF6FF, false);
             g.pose().popPose();
+            if (radio.mode().fine() && radio.rig != Rig.MIDLANTERN) {
+                g.pose().pushPose();
+                g.pose().translate(left + 18 + 3 * font.width(String.format(Locale.ROOT, "%d.%03d", radio.khz() / 1000, radio.khz() % 1000)), top + 12, 0);
+                g.pose().scale(2, 2, 1);
+                g.drawString(font, String.format(Locale.ROOT, "%02d", radio.hz() / 10), 0, 0, 0xFF4FB4BE, false);
+                g.pose().popPose();
+            }
             g.drawString(font, "MHz", left + 136, top + 28, 0xFF4FB4BE, false);
             g.drawString(font, radio.mode().name(), left + 170, top + 12, 0xFFFFC860, false);
             if (radio.sending()) g.drawString(font, "TX", left + 190, top + 12, 0xFFFF5040, false);
@@ -242,7 +261,7 @@ final class RadioScreen extends Screen {
         g.drawString(font, "HOLLOWCRAFTERS", x0 + 10, y1 - 14, 0xFF96321F, false);
         final int hand = x0 + 10 + (int) (radio.dial * (x1 - x0 - 20));
         g.fill(hand, y0 + 14, hand + 2, y1 - 20, 0xFFD8341E);
-        g.drawCenteredString(font, Component.literal(radio.khz() + " kHz"), width / 2, top + 108, radio.on() ? 0xF6DCA0 : 0x8A7C60);
+        g.drawCenteredString(font, Component.literal(radio.khz() + (radio.mode().fine() ? String.format(Locale.ROOT, ".%02d kHz  ", radio.hz() / 10) : " kHz  ") + radio.mode().name()), width / 2, top + 108, radio.on() ? 0xF6DCA0 : 0x8A7C60);
         g.fill(left + 94, top + 124, left + 194, top + 142, 0xFF0C1418);
         if (radio.on()) meter(g, left + 97, top + 127);
     }

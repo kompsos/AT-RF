@@ -107,6 +107,7 @@ public final class AtRfPonder implements PonderPlugin {
         add(helper, gear(gear -> gear.antenna), RadioScenes::antennas, RADIO);
         add(helper, Stream.of(gear(gear -> gear == Cast.TELETYPE || gear == Cast.FAX || gear == Cast.RADIO), ids(AtRf.AUDIO_CABLE, AtRf.CAMERA, AtRf.PHOTO_ITEM)).flatMap(s -> s), RadioScenes::messages, RADIO);
         add(helper, gear(gear -> gear == Cast.MICROPHONE), RadioScenes::microphone, RADIO);
+        add(helper, gear(gear -> gear == Cast.BROADCASTER || gear == Cast.BOOMBOX), RadioScenes::broadcast, RADIO);
         add(helper, gear(gear -> gear == Cast.AMPLIFIER), StationScenes::amplifier, RADIO);
         add(helper, gear(gear -> gear == Cast.TUNER), StationScenes::tuner, RADIO);
         add(helper, gear(gear -> gear == Cast.SWITCH), StationScenes::antennaSwitch, RADIO);

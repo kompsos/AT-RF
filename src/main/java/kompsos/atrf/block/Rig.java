@@ -7,13 +7,13 @@ import java.util.List;
 
 /** What a radio can do. Frequencies are in kHz. */
 public enum Rig {
-    HOLLOWCRAFTERS(540, 30_000, 10, 0, 0, Air.Mode.AM, List.of(3_500, 7_000, 14_000, 21_000, 28_000)),
-    KENWOODLAND(1_800, 148_000, 1, 10, 100, null, List.of(3_500, 7_000, 14_000, 21_000, 28_000, 144_000)),
-    /** Forty channels for everyone, see {@link #channel}. */
-    MIDLANTERN(26_965, 27_405, 10, 4, 4, Air.Mode.AM, List.of(26_965, 27_065, 27_185, 27_285, 27_405)),
-    ICOAL(144_000, 148_000, 1, 5, 50, Air.Mode.FM, List.of(144_000, 145_000, 146_000, 147_000)),
+    HOLLOWCRAFTERS(540, 30_000, 10, 0, 0, List.of(Air.Mode.AM, Air.Mode.CW), List.of(3_500, 7_000, 14_000, 21_000, 28_000)),
+    KENWOODLAND(1_800, 148_000, 1, 10, 100, List.of(Air.Mode.AM, Air.Mode.FM, Air.Mode.LSB, Air.Mode.USB, Air.Mode.CW), List.of(3_500, 7_000, 14_000, 21_000, 28_000, 144_000)),
+    /** Forty channels for everyone, see {@link #channel}. On sideband it may send with more power. */
+    MIDLANTERN(26_965, 27_405, 10, 4, 4, List.of(Air.Mode.AM, Air.Mode.LSB, Air.Mode.USB), List.of(26_965, 27_065, 27_185, 27_285, 27_405)),
+    ICOAL(144_000, 148_000, 1, 5, 50, List.of(Air.Mode.FM), List.of(144_000, 145_000, 146_000, 147_000)),
     /** Only listens, and looks for stations by itself. */
-    SCANNER(25_000, 1_300_000, 1, 0, 0, null, List.of(27_000, 50_000, 144_000, 440_000, 900_000));
+    SCANNER(25_000, 1_300_000, 1, 0, 0, List.of(Air.Mode.AM, Air.Mode.FM, Air.Mode.WFM), List.of(27_000, 98_100, 144_000, 440_000, 900_000));
 
     /** The frequencies of the forty channels in the order of their numbers. There are gaps, and 23 to 25 were added later. */
     private static final int[] CHANNELS = {26_965, 26_975, 26_985, 27_005, 27_015, 27_025, 27_035, 27_055, 27_065, 27_075, 27_085, 27_105, 27_115, 27_125, 27_135, 27_155, 27_165, 27_175, 27_185, 27_205,
@@ -23,18 +23,18 @@ public enum Rig {
     static final List<Gear.Socket> SMALL = List.of(new Gear.Socket(CableItem.Kind.ANTENNA, 4.5, 2.2), new Gear.Socket(CableItem.Kind.AUDIO, 8, 1.6), new Gear.Socket(CableItem.Kind.AUDIO, 11, 1.6));
 
     public final int low, high, step, watts, mostWatts;
-    /** The only mode it knows, or null for one with both. */
-    public final Air.Mode mode;
+    /** The modes it knows. It starts with the first. */
+    public final List<Air.Mode> modes;
     /** Where the buttons for bands lead. */
     public final List<Integer> bands;
 
-    Rig(int low, int high, int step, int watts, int mostWatts, Air.Mode mode, List<Integer> bands) {
+    Rig(int low, int high, int step, int watts, int mostWatts, List<Air.Mode> modes, List<Integer> bands) {
         this.low = low;
         this.high = high;
         this.step = step;
         this.watts = watts;
         this.mostWatts = mostWatts;
-        this.mode = mode;
+        this.modes = modes;
         this.bands = bands;
     }
 
@@ -42,8 +42,7 @@ public enum Rig {
     public Quality quality() {
         return switch (this) {
             case HOLLOWCRAFTERS, MIDLANTERN -> Quality.ROUGH;
-            case ICOAL, SCANNER -> Quality.CLEAN;
-            case KENWOODLAND -> Quality.CLEAR;
+            case ICOAL, SCANNER, KENWOODLAND -> Quality.CLEAN;
         };
     }
 

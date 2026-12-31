@@ -128,7 +128,7 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
                 }
                 continue;
             }
-            final double at = (h.what().khz() - khz) / step + steps / 2, wide = Math.max(0.5, (h.what().mode() == Air.Mode.FM ? 5 : 2) / step);
+            final double at = (h.what().khz() - khz) / step + steps / 2, wide = Math.max(0.5, (h.what().mode() == Air.Mode.WFM ? 60 : h.what().mode() == Air.Mode.FM ? 5 : 2) / step);
             for (int i = (int) Math.max(0, Math.ceil(at - wide * 2)); i <= Math.min(steps - 1, at + wide * 2); i++) {
                 final double off = (i - at) / wide;
                 power[i] += Math.pow(10, (h.strength() - 8 * off * off + random.nextGaussian() * 2) / 10);

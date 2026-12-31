@@ -1,7 +1,6 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.radio.Air;
-import kompsos.atrf.radio.Quality;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -15,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 public final class SdrBlockEntity extends GearBlockEntity {
     static final int USB = 0;
 
-    final SdrTuner tuner = new SdrTuner(8192, 20, Quality.CLEAR) {
+    final SdrTuner tuner = new SdrTuner(8192, 20) {
         @Override
         Level level() {
             return level;

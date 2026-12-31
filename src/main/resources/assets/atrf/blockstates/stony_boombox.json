@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "atrf:block/stony_boombox"
+    },
+    "facing=east": {
+      "model": "atrf:block/stony_boombox",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "atrf:block/stony_boombox",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "atrf:block/stony_boombox",
+      "y": 270
+    }
+  }
+}

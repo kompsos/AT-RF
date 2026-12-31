@@ -44,7 +44,7 @@ static void bar(void) {
 	if (big) return;
 	fill(0, 0, screen_w, BAR, NAVY);
 	if (!strcmp(source, "video")) strcpy(s, strcmp(video, "yes") ? "Video, nothing is plugged in" : "Video");
-	else if (strcmp(antenna, "yes")) sprintf(s, "Channel %d, no antenna", channel);
+	else if (strcmp(antenna, "yes") && strength <= 0) sprintf(s, "Channel %d, no antenna", channel);
 	else sprintf(s, "Channel %d  %d dB", channel, strength);
 	text(8, 7, WHITE, CLEAR, s);
 	button(screen_w - 306, 40, "-"); button(screen_w - 262, 40, "+");

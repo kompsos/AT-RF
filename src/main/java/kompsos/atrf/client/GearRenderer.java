@@ -21,6 +21,9 @@ import kompsos.atrf.block.SdrBlockEntity;
 import kompsos.atrf.block.TeletypeBlockEntity;
 import kompsos.atrf.block.TelevisionBlockEntity;
 import kompsos.atrf.block.TransmitterBlockEntity;
+import kompsos.atrf.block.BoomboxBlockEntity;
+import kompsos.atrf.block.BroadcasterBlockEntity;
+import kompsos.atrf.radio.Broadcast;
 import kompsos.atrf.block.VideoCameraBlockEntity;
 import kompsos.atrf.vm.Printer;
 import net.minecraft.client.Minecraft;
@@ -67,6 +70,8 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
             else if (gear instanceof PhotoFaxBlockEntity fax) fax(fax, partial, stack, buffers, light);
             else if (gear instanceof TelevisionBlockEntity tv) television(tv, stack, buffers, light);
             else if (gear instanceof TransmitterBlockEntity sender) transmitter(sender, stack, buffers, light);
+            else if (gear instanceof BroadcasterBlockEntity sender) broadcaster(sender, stack, buffers, light);
+            else if (gear instanceof BoomboxBlockEntity box) boombox(box, stack, buffers, light);
             else if (gear instanceof PrinterBlockEntity printer) printer(printer, partial, stack, buffers, light);
             else if (gear instanceof AnalyzerBlockEntity analyzer) analyzer(analyzer, stack, buffers, light);
             else if (gear instanceof SdrBlockEntity sdr) lamp(stack, buffers, 7.7F, 1.0F, 5, 0.5F, sdr.cable(0) != null, 0x66B8FF, light);
@@ -122,8 +127,10 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         mark(stack, buffers, 8, 2.15, 2.42, 0.62, radio.khz(), 0.35, 0xB8BCC4, light);
         if (!radio.on()) return;
         final String digits = String.format(Locale.ROOT, "%d.%03d", radio.khz() / 1000, radio.khz() % 1000);
-        final float wide = Minecraft.getInstance().font.width(digits) * 0.13F;
-        text(stack, buffers, digits, 16 - 11.4 + wide, 5.95, 3.17, 0.13F, 0x7FF6FF, Shapes3d.GLOW);
+        final boolean fine = radio.mode().fine();
+        final String shown = fine ? digits + String.format(Locale.ROOT, ".%02d", radio.hz() / 10) : digits;
+        final float size = fine ? 0.09F : 0.13F, wide = Minecraft.getInstance().font.width(shown) * size;
+        text(stack, buffers, shown, 16 - 11.4 + wide, 5.95, 3.17, size, 0x7FF6FF, Shapes3d.GLOW);
         text(stack, buffers, radio.mode().name(), 16 - 4.6, 5.95, 3.17, 0.06F, 0xFFC860, Shapes3d.GLOW);
         if (radio.sending()) text(stack, buffers, "TX", 16 - 5.9, 5.95, 3.17, 0.06F, 0xFF5040, Shapes3d.GLOW);
         final int bars = Math.round(Mth.lerp(partial, radio.lastNeedle, radio.needle) / 60 * 16);
@@ -242,6 +249,24 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         if (!sender.on()) return;
         final String channel = String.valueOf(sender.channel());
         text(stack, buffers, channel, 4 + Minecraft.getInstance().font.width(channel) * 0.11, 6.75, 2.95, 0.22F, 0xFF6A3A, Shapes3d.GLOW);
+    }
+
+    private static void broadcaster(BroadcasterBlockEntity sender, PoseStack stack, MultiBufferSource buffers, int light) {
+        lamp(stack, buffers, 12.55F, 4.0F, 3, 0.6F, sender.on(), 0x6CE86C, light);
+        lamp(stack, buffers, 13.75F, 4.0F, 3, 0.6F, sender.sending(), 0xFF5040, light);
+        for (int i = 0; i < BroadcasterBlockEntity.LAMPS; i++) lamp(stack, buffers, 10.0F - i * 0.62F, 1.6F, 3, 0.45F, sender.sending() && i < sender.loud(), i < 5 ? 0x6CE86C : i < 7 ? 0xFFB840 : 0xFF5040, light);
+        mark(stack, buffers, 16 - 12.7, 3, 2.22, 0.75, sender.khz(), 0.002, 0xE8EAF0, light);
+        if (!sender.on()) return;
+        final String digits = Broadcast.name(sender.khz());
+        text(stack, buffers, digits, 8 + Minecraft.getInstance().font.width(digits) * 0.075, 4.55, 2.95, 0.15F, 0x6CF0E0, Shapes3d.GLOW);
+    }
+
+    private static void boombox(BoomboxBlockEntity box, PoseStack stack, MultiBufferSource buffers, int light) {
+        lamp(stack, buffers, 13.9F, 5.4F, 5.5F, 0.4F, box.on(), 0xFF5040, light);
+        final float hand = 10.9F - (float) box.dial() * 4.6F;
+        Shapes3d.box(stack.last(), white(buffers), hand - 0.1F, 5.95F, 5.36F, hand + 0.1F, 7.35F, 5.42F, box.on() ? 0xFF6A3A : 0x9C3322, box.on() ? Shapes3d.GLOW : light);
+        text(stack, buffers, box.fm() ? "FM" : "AM", 16 - 3.1, 7.1, 5.25, 0.1F, 0xE8EAF0, box.on() ? Shapes3d.GLOW : light);
+        mark(stack, buffers, 16 - 13.3, 6.65, 4.74, 0.45, box.khz(), box.fm() ? 0.002 : 0.04, 0x303238, light);
     }
 
     /** What a television writes over the picture for a while, or null. */

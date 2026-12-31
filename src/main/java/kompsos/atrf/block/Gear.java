@@ -45,7 +45,9 @@ public enum Gear {
     SHURESTONE_55(new AABB(5.5, 0, 5.5, 10.5, 11.5, 10.5), List.of(new Socket(CableItem.Kind.AUDIO, 8, 0.8)), MicrophoneBlockEntity::new),
     IOMEGALITH_SLAB(new AABB(4.5, 0, 3, 11.5, 1.8, 12), List.of(new Socket(CableItem.Kind.USB, 8, 0.9)), FloppyDriveBlockEntity::new),
     PICKAXE_8591(new AABB(1, 0, 2, 15, 9, 14), List.of(new Socket(CableItem.Kind.ANTENNA, 4, 3)), AnalyzerBlockEntity::new),
-    EPSTONE_LX300(new AABB(1, 0, 3, 15, 7, 13), List.of(new Socket(CableItem.Kind.SERIAL, 5, 2)), PrinterBlockEntity::new);
+    EPSTONE_LX300(new AABB(1, 0, 3, 15, 7, 13), List.of(new Socket(CableItem.Kind.SERIAL, 5, 2)), PrinterBlockEntity::new),
+    STONY_FM98(new AABB(1, 0, 3, 15, 6, 14), List.of(new Socket(CableItem.Kind.ANTENNA, 3.5, 3.4), new Socket(CableItem.Kind.AUDIO, 12, 2)), BroadcasterBlockEntity::new),
+    STONY_BOOMBOX(new AABB(1, 0, 5, 15, 10, 10.5), List.of(), BoomboxBlockEntity::new);
 
     /** A socket in the back. */
     public record Socket(CableItem.Kind kind, double x, double y) {}

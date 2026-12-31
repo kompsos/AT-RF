@@ -4,7 +4,7 @@
 #define BINS 128
 #define LINES 60
 #define WIDE 78
-static int span = 128, khz, strength, percent, photos, step, left, bottom, rows, shown_photos = -1, shown_line = -1, taken;
+static int span = 128, khz, hz, strength, percent, photos, step, left, bottom, rows, shown_photos = -1, shown_line = -1, taken;
 static char mode[8], doing[16], net[8], can[12], lines[LINES][WIDE + 1];
 static int at_line, column, dirty = 1;
 static unsigned char bins[BINS], photo[60000];
@@ -23,13 +23,20 @@ static void tell(const char *name, const char *what, int n) {
 	close(fd);
 }
 static void command(const char *what) { tell("/mnt/atrf/radio/control", what, strlen(what)); }
-static void tune(int to) { char s[30]; sprintf(s, "tune %d\n", to); command(s); khz = to; }
+static void tune(int to) { char s[30]; sprintf(s, "tune %d\n", to); command(s); khz = to; hz = 0; }
+/* Sideband and Morse need 10 Hz. */
+static int fine(void) { return !strcmp(mode, "usb") || !strcmp(mode, "lsb") || !strcmp(mode, "cw"); }
+static void turn(int by) {
+	char s[30];
+	int all = khz * 1000 + hz + by;
+	sprintf(s, "tune %d.%03d\n", all / 1000, all % 1000); command(s); khz = all / 1000; hz = all % 1000;
+}
 
 static int state(void) {
 	char s[120];
 	int n = slurp("/mnt/atrf/radio/state", s, sizeof s - 1), got;
 	s[n > 0 ? n : 0] = 0;
-	got = sscanf(s, "%d %7s %d %15s %d %d %7s %11s %d", &khz, mode, &strength, doing, &percent, &photos, net, can, &span);
+	got = sscanf(s, "%d %7s %d %15s %d %d %7s %11s %d %d", &khz, mode, &strength, doing, &percent, &photos, net, can, &span, &hz);
 	if (span < BINS) span = BINS;
 	return got >= 8;
 }
@@ -80,14 +87,15 @@ static void top(void) {
 	char s[80];
 	int i;
 	fill(0, 0, screen_w, 32, NAVY);
-	if (!strcmp(doing, "unplugged")) strcpy(s, "No radio or antenna");
+	if (!strcmp(doing, "unplugged")) strcpy(s, "No radio is plugged in");
 	else if (!strcmp(mode, "none")) strcpy(s, "The radio is off");
+	else if (fine()) sprintf(s, "%d.%02d %s %d dB", khz, hz / 10, mode, strength);
 	else sprintf(s, "%d kHz  %s  %d dB", khz, mode, strength);
 	text(8, 8, WHITE, CLEAR, s);
 	if (strcmp(doing, "idle") && strcmp(doing, "unplugged")) { sprintf(s, "%s %d%%", doing, percent); text(190, 8, YELLOW, CLEAR, strcmp(doing, "text") && strcmp(doing, "data") ? s : doing); }
 	if (!strcmp(can, "receives")) { sprintf(s, "%d kHz", span); button(screen_w - 354, 80, s); }
 	button(screen_w - 270, 40, "-"); button(screen_w - 226, 40, "+");
-	button(screen_w - 182, 48, mode[0] == 'f' ? "FM" : "AM");
+	button(screen_w - 182, 48, !strcmp(mode, "usb") ? "USB" : !strcmp(mode, "lsb") ? "LSB" : !strcmp(mode, "cw") ? "CW" : !strcmp(mode, "wfm") ? "WFM" : mode[0] == 'f' ? "FM" : "AM");
 	button(screen_w - 130, 60, "Save"); button(screen_w - 66, 58, "Leave");
 }
 static void paper(void) {
@@ -99,7 +107,7 @@ static void paper(void) {
 	}
 	fill(8 + column * 8, y0 + 4 + rows * 16 - 3, 8, 2, RED);
 	fill(0, screen_h - 18, screen_w, 18, NAVY);
-	text(8, screen_h - 17, WHITE, CLEAR, strcmp(can, "receives") ? "Type to send. Arrows tune, page up and down by 10. Click a signal. Esc leaves" : "Arrows tune, page up and down by 10. Click a signal to hear it. Esc leaves");
+	text(8, screen_h - 17, WHITE, CLEAR, fine() ? "Up and down tune by 1 kHz, left and right by 10 Hz. Click a signal. Esc leaves" : strcmp(can, "receives") ? "Type to send. Arrows tune, page up and down by 10. Click a signal. Esc leaves" : "Arrows tune, page up and down by 10. Click a signal to hear it. Esc leaves");
 	if (taken) { fill(screen_w - 172, y0 + 4, 164, 124, BLACK); sprite(200, screen_w - 170, y0 + 6, 1); }
 }
 static void save(void) {
@@ -115,7 +123,7 @@ static void save(void) {
 }
 int main(void) {
 	struct event e;
-	char in[2000];
+	char in[2000], before[8];
 	long next = 0, slow = 0;
 	int n, buttons = 0;
 	if (!state()) { puts("radio: there is no radio card, and no adapter on a serial port"); return 1; }
@@ -128,8 +136,10 @@ int main(void) {
 			if (e.type == KEY) {
 				if (e.keys[0] == 27) {
 					if (e.n == 1) goto end;
-					if (e.keys[2] == 'A' || e.keys[2] == 'C') tune(khz + 1);
-					if (e.keys[2] == 'B' || e.keys[2] == 'D') tune(khz - 1);
+					if (fine() && e.keys[2] == 'C') turn(10);
+					else if (fine() && e.keys[2] == 'D') turn(-10);
+					else if (e.keys[2] == 'A' || e.keys[2] == 'C') tune(khz + 1);
+					else if (e.keys[2] == 'B' || e.keys[2] == 'D') tune(khz - 1);
 					if (e.keys[2] == '5') tune(khz + 10);
 					if (e.keys[2] == '6') tune(khz - 10);
 				} else {
@@ -144,7 +154,7 @@ int main(void) {
 				if (e.y < 32) {
 					if (x >= -66) goto end;
 					if (x >= -130) save();
-					else if (x >= -182) command(mode[0] == 'f' ? "mode am\n" : "mode fm\n");
+					else if (x >= -182) command("mode next\n");
 					else if (x >= -226) tune(khz + 1);
 					else if (x >= -270) tune(khz - 1);
 					else if (x >= -354) { char s[30]; sprintf(s, "span %d\n", span >= 8192 ? BINS : span * 4 > 8192 ? 8192 : span * 4); command(s); }
@@ -153,7 +163,9 @@ int main(void) {
 		}
 		if (now() >= next) {
 			next = now() + 250;
+			strcpy(before, mode);
 			if (!state()) break;
+			if (strcmp(before, mode)) dirty = 1;
 			if (slurp("/mnt/atrf/radio/scope", bins, BINS) == BINS) signals();
 			if ((n = slurp("/mnt/atrf/radio/text", in, sizeof in)) > 0) type(in, n);
 			if ((!strcmp(doing, "photo-in") && percent != shown_line && now() > slow) || photos != shown_photos) {

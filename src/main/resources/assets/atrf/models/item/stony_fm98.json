@@ -1,0 +1,124 @@
+{
+  "parent": "atrf:block/stony_fm98",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        -0.38,
+        3.71,
+        0
+      ],
+      "scale": [
+        0.827,
+        0.827,
+        0.827
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.0,
+        5.53,
+        -0.0
+      ],
+      "scale": [
+        0.531,
+        0.531,
+        0.531
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.0,
+        5.53,
+        -0.0
+      ],
+      "scale": [
+        0.531,
+        0.531,
+        0.531
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.0,
+        3.09,
+        2.22
+      ],
+      "scale": [
+        0.451,
+        0.451,
+        0.451
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.0,
+        3.09,
+        2.22
+      ],
+      "scale": [
+        0.451,
+        0.451,
+        0.451
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        4.63,
+        0.0
+      ],
+      "scale": [
+        0.329,
+        0.329,
+        0.329
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        4.19,
+        0.0
+      ],
+      "scale": [
+        0.822,
+        0.822,
+        0.822
+      ]
+    }
+  }
+}

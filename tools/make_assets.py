@@ -2363,6 +2363,60 @@ def gear():
     for x in (0.7, 14.7): a.box([x, 1.8, 2], [x + 0.6, 6.2, 2.5], SILVER, mat="flat"); a.box([x, 1.8, 2.5], [x + 0.6, 2.4, 3], SILVER, mat="flat"); a.box([x, 5.6, 2.5], [x + 0.6, 6.2, 3], SILVER, mat="flat")
     a.save(); placed("harrisite_transmitter", at(0.8, 2))
 
+    # Stony FM-98: a flat transmitter for radio stations. The frequency, the lamps and the row of level lamps are drawn by GearRenderer.
+    a = Atlas("stony_fm98", 256, 4)
+    body, face, line = (58, 62, 74), (70, 76, 92), (38, 41, 52)
+
+    def front(g):  # 28 by 11
+        screws(g, line, 1)
+        g.rect(8, 2, 18, 6, (12, 30, 34)); g.rect(8, 2, 18, 3, (6, 16, 20))
+        g.rect(8, 7, 18, 10, line)
+        g.rect(2, 7, 6, 8, (206, 210, 218)); g.rect(2, 9, 5, 10, (120, 126, 140))
+        g.rect(0, 0, 28, 1, (48, 98, 176))
+    fins = vents((34, 36, 45), 2)
+    a.box([1, 0.3, 3], [15, 5.8, 3.8], face, paint={"north": px(front)}, mat="metal")
+    a.box([1.4, 0.5, 3.8], [14.6, 5.5, 13], body, paint={"up": fins, "east": fins, "west": fins}, skip=("north",), mat="metal")
+    a.box([1.6, 0.8, 13], [14.4, 5.3, 13.6], tint(body, -14), paint={"south": px(lambda g: fan(g, 14, 4.5, 3.4, (92, 97, 110), (50, 53, 64)))}, skip=("north",), mat="metal")
+    frame(a, 5.95, 2.8, 11.05, 4.8, 3, (128, 134, 148), 0.2, 0.2)
+    knob(a, 12.7, 3, 1.25, 3, (34, 36, 43), (92, 97, 110), 0.7)
+    socket(a, 3.5, 3.4, 13.6, brass, 0.7); socket(a, 12, 2, 13.6, jackred)
+    feet(a, (1.5, 13.5), (4, 11), 0.3)
+    for x in (0.7, 14.7): a.box([x, 1.2, 2], [x + 0.6, 4.8, 2.5], SILVER, mat="flat"); a.box([x, 1.2, 2.5], [x + 0.6, 1.8, 3], SILVER, mat="flat"); a.box([x, 4.2, 2.5], [x + 0.6, 4.8, 3], SILVER, mat="flat")
+    a.save(); placed("stony_fm98", at(0.82, 2.4))
+
+    # Stony Boomblock: two speakers, two cassette decks, a handle and a telescopic antenna. The hand of the dial is drawn by GearRenderer.
+    a = Atlas("stony_boombox", 256, 4)
+    silver, black = (176, 180, 188), (44, 46, 53)
+
+    def front(g):  # 28 by 15
+        for x in (4.9, 23.1):
+            g.disk(x, 9.6, 4.6, (112, 116, 126)); g.disk(x, 9.6, 3.9, (30, 31, 36)); g.ring(x, 9.6, 2.7, (62, 64, 72)); g.disk(x, 9.6, 1.3, (150, 154, 164))
+        g.rect(8, 1, 18, 4, (238, 230, 200))
+        for i, x in enumerate(range(9, 18)): g.rect(x, 1, x + 1, 3 if i % 2 == 0 else 2, (74, 70, 62))
+        for y in (5, 10):
+            g.rect(10, y, 18, y + 4, black); g.rect(12, y + 1, 16, y + 3, (92, 74, 62))
+            for x in (11, 16): g.rect(x, y + 1, x + 1, y + 3, (206, 208, 214))
+        g.rect(4, 0, 7, 4, black)
+        g.rect(9, 14, 19, 15, (48, 98, 176))
+
+    def lid(g):  # Keys of the cassette decks
+        for x in range(9, 19, 2): g.rect(x, 1, x + 1, 3, (206, 208, 214))
+    a.box([1, 0.3, 5.5], [15, 7.8, 6.3], silver, paint={"north": px(front), "up": px(lambda g: g.rect(9, 0, 19, 1, black))}, mat="metal")
+    a.box([1.2, 0.4, 6.3], [14.8, 7.6, 10], black, paint={"up": px(lid)}, skip=("north",))
+    a.box([1.8, 1, 10], [14.2, 6.6, 10.5], tint(black, -8), paint={"south": vents((26, 27, 32), 2)}, skip=("north",))
+    frame(a, 5.95, 5.8, 11.05, 7.4, 5.5, (128, 132, 142), 0.2, 0.15)
+    a.box([13.4, 6.2, 5.1], [14.4, 7.2, 5.5], (196, 66, 50), skip=("south",), mat="flat")  # Power
+    a.box([11.7, 5.9, 5.2], [12.7, 6.3, 5.5], (206, 208, 214), skip=("south",), mat="flat")  # FM or AM
+    knob(a, 11.1, 6.65, 0.6, 5.5, black, (150, 154, 164), 0.5); knob(a, 13.3, 6.65, 0.95, 5.5, (206, 208, 214), None, 0.7)
+    for x in (2, 13.3): a.box([x, 7.8, 7.4], [x + 0.7, 9.3, 8.6], black, skip=("down",))
+    a.box([2, 9.3, 7.4], [14, 10, 8.6], silver, mat="metal")
+    a.box([12.6, 7.6, 9.2], [13.4, 8.2, 10], black)
+    a.box([12.85, 8.2, 9.45], [13.15, 12, 9.75], (206, 208, 214), turn=("z", -22.5, (13, 8, 9.6)), mat="flat")
+    a.box([12.92, 12, 9.52], [13.08, 15.4, 9.68], (226, 228, 232), turn=("z", -22.5, (13, 8, 9.6)), mat="flat")
+    a.box([12.82, 15.4, 9.42], [13.18, 15.8, 9.78], black, turn=("z", -22.5, (13, 8, 9.6)), mat="flat")
+    feet(a, (1.6, 13.4), (6, 9), 0.3)
+    a.save(); placed("stony_boombox", at(0.8, 0))
+
     # Stony Handycart: a camcorder that a player holds. The rod sends the picture.
     def camcorder(box):
         silver, black = (176, 180, 188), (40, 41, 47)
@@ -2655,7 +2709,7 @@ def data():
         "rolls": 1, "entries": [{"type": "minecraft:item", "name": "atrf:serial_port"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
 
     gear = ("hollowcrafters_s38", "kenwoodland_ts440", "midlantern_cb", "icoal_mobile", "redstone_shack_scanner", "amethytron_amplifier", "amethytron_tuner", "amethytron_switch", "vibroblock_paddle", "redstone_shack_speaker", "cactuscraft_whip", "cactuscraft_beam", *(f"cactuscraft_{n}" for n in ("dipole", "folded_dipole", "inverted_v", "loop", "ground_plane", "j_pole", "discone", "turnstile")),
-            *(f"skyhopper_{n}" for n in ("log_periodic", "quad", "helix", "dish")), "redstone_shack_telescope", "redstone_shack_rabbit_ears", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab", "pickaxe_8591", "epstone_lx300")
+            *(f"skyhopper_{n}" for n in ("log_periodic", "quad", "helix", "dish")), "redstone_shack_telescope", "redstone_shack_rabbit_ears", "tellystone_33", "xerocks_telecopier", "quartztronics_tnc", "netherelec_sdr", "stony_studiocam", "stony_trinibrick", "harrisite_transmitter", "shurestone_55", "iomegalith_slab", "pickaxe_8591", "epstone_lx300", "stony_fm98", "stony_boombox")
     for name in ("cobble_hub", "phone_jack", *gear):
         write(DATA / f"loot_table/blocks/{name}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": f"atrf:{name}"}], "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
@@ -2722,6 +2776,8 @@ def data():
     shaped("stony_studiocam", 1, "IGI", "R3Q", "HHH")
     shaped("stony_trinibrick", 1, "PGP", "3QR", "PIP")
     shaped("harrisite_transmitter", 1, "I3I", "QDR", "IAI")
+    shaped("stony_fm98", 1, "I3I", "QMR", "IAI")
+    shaped("stony_boombox", 1, "1HI", "2R2", "I3I")
     shaped("shurestone_55", 1, "NIN", "NAN", "IRI")
     shaped("stony_handycart", 1, "1I ", "GQ3", "IRI")
     shaped("hopperauge_wintv", 1, "I3Q", "IGR", " O ")

@@ -27,7 +27,10 @@ final class Detector {
 
     /** Decibels that a mode takes when a station sends in another one. Less than 0 for the narrow ones, which let less noise in. */
     static double cost(Air.Mode sent, Air.Mode heard) {
+        if (sent.fm() && heard.fm()) return sent == heard ? sent == Air.Mode.WFM ? 6 : 0 : heard == Air.Mode.FM ? 10 : 20;
+        if (sent == Air.Mode.WFM) sent = Air.Mode.FM;
         return switch (heard) {
+            case WFM -> 35;
             case FM -> sent == Air.Mode.FM ? 0 : 25;
             case LSB, USB -> sent.sideband() || sent == Air.Mode.CW ? -6 : sent == Air.Mode.FM ? 15 : 0;
             case CW -> sent == Air.Mode.CW ? -12 : sent == Air.Mode.FM ? 15 : 0;
@@ -69,8 +72,12 @@ final class Detector {
         final short[] from = sent.burst().sound();
         final double[] to = new double[Tone.TICK];
         final Air.Mode mode = sent.mode();
-        if (mode == heard && (mode == Air.Mode.AM || mode == Air.Mode.FM)) {
+        if (mode == heard && (mode == Air.Mode.AM || mode.fm())) {
             for (int i = 0; i < to.length; i++) to[i] = from[i];
+            return to;
+        }
+        if (mode.fm() && heard.fm()) { // Much too loud for the narrow one, which cuts it off, and hardly there in the wide one.
+            for (int i = 0; i < to.length; i++) to[i] = heard == Air.Mode.WFM ? from[i] * 0.08 : Math.clamp(from[i] * 5.0, -Tone.LOUD, Tone.LOUD);
             return to;
         }
         final boolean beats = heard.sideband() || heard == Air.Mode.CW; // These add a wave of their own.
@@ -87,10 +94,10 @@ final class Detector {
             }
             return to;
         }
-        if (!beats || mode == Air.Mode.FM) { // Nothing but its loudness is left, so that every tone is twice as high and speech is a quack.
+        if (!beats || mode.fm()) { // Nothing but its loudness is left, so that every tone is twice as high and speech is a quack.
             double sum = 0;
             for (int i = 0; i < to.length; i++) sum += to[i] = 2 * Math.abs(from[i]);
-            for (int i = 0; i < to.length; i++) to[i] = (to[i] - sum / to.length) * (heard == Air.Mode.FM ? 0.1 : 1);
+            for (int i = 0; i < to.length; i++) to[i] = (to[i] - sum / to.length) * (heard.fm() ? 0.1 : 1);
             return to;
         }
         // Everything moves up or down by as much as the receiver is off.

@@ -19,13 +19,32 @@ public final class Air {
         /** Half of AM, without the wave in the middle: farther with the same power, but only right when tuned to a few Hz. */
         LSB(2), USB(2),
         /** Morse: a wave that is there or not. The receiver makes a tone of it. Reaches farthest. */
-        CW(0.5);
+        CW(0.5),
+        /** What broadcast stations use, between 88 and 108 MHz. Takes twenty times as much room as FM, for high tones and little noise. */
+        WFM(100);
 
         /** How far off a receiver can be tuned before it hears much less, in kHz. */
         final double width;
 
         Mode(double width) {
             this.width = width;
+        }
+
+        /** The one that was saved. Older worlds only know whether it was FM. */
+        public static Mode saved(String name, boolean fm, List<Mode> known) {
+            for (Mode mode : known) if (mode.name().equals(name)) return mode;
+            final Mode old = fm ? FM : AM;
+            return known.contains(old) ? old : known.getFirst();
+        }
+
+        /** Whether it matters to a few Hz how a receiver is tuned. */
+        public boolean fine() {
+            return sideband() || this == CW;
+        }
+
+        /** Clear or gone, and only the strongest station. */
+        public boolean fm() {
+            return this == FM || this == WFM;
         }
 
         public boolean sideband() {
@@ -319,7 +338,7 @@ public final class Air {
     public double crash(long tick, Antenna at, int khz, Mode mode) {
         final Conditions world = conditions;
         if (world == null || mode == Mode.TV) return -100;
-        return world.crash(at, tick) - 20 * Math.log10(Math.max(1, khz / 3500.0)) - (mode == Mode.FM ? 25 : 0) + Math.min(0, at.gain);
+        return world.crash(at, tick) - 20 * Math.log10(Math.max(1, khz / 3500.0)) - (mode.fm() ? 25 : 0) + Math.min(0, at.gain);
     }
 
     private static double off(double hz, double width) {
@@ -354,8 +373,8 @@ public final class Air {
         final double strength = all.isEmpty() ? -30 : all.getFirst().strength, second = all.size() < 2 ? -30 : all.get(1).strength;
         final short[] sound = new short[Tone.TICK];
         // Two that are as strong ruin each other. The noise is what is left when both are taken away.
-        final double clash = mode == Mode.FM ? Math.max(0, 8 - (strength - second)) * 3 : 0;
-        final double clear = mode == Mode.FM ? (strength > 10 ? Math.min(strength + 15, 50) : 25 - (10 - strength) * 4) - clash : strength;
+        final double clash = mode.fm() ? Math.max(0, 8 - (strength - second)) * 3 : 0;
+        final double clear = mode.fm() ? (strength > 10 ? Math.min(strength + 15, 50) : 25 - (10 - strength) * 4) - clash : strength;
         final double still = Math.pow(10, -clear / 20), level = 1 / Math.max(1, 0.35 + still * 0.8), crash = crash(tick, at, khz, mode);
         // Lightning is louder than everything else, but the receiver only gets so loud.
         final double noise = Math.max(still, Math.min(Math.hypot(still, Math.pow(10, (crash - strength) / 20)), 2 / level));
@@ -363,7 +382,7 @@ public final class Air {
         double[] fineMixed = null;
         if (quality == Quality.CLEAR) for (Heard h : all) if (h.what.burst.fine() != null && h.what.mode == mode && !mode.sideband() && mode != Mode.CW) fineMixed = new double[Tone.TICK * 2];
         for (Heard h : all) {
-            if (h.strength < -10 || mode == Mode.FM && h != all.getFirst()) continue;
+            if (h.strength < -10 || mode.fm() && h != all.getFirst()) continue;
             final double part = Math.pow(10, (h.strength - strength) / 20);
             final double[] from = Detector.sound(h.what, before(tick, h.what), mode, h.what.above(khz, hz), tick);
             for (int i = 0; i < mixed.length; i++) mixed[i] += from[i] * part;
@@ -394,7 +413,7 @@ public final class Air {
 
     /** What the same station sent in the tick before, or null. */
     private Emission before(long tick, Emission now) {
-        if (now.mode == Mode.FM) return null;
+        if (now.mode.fm()) return null;
         for (Emission e : of(tick - 2)) if (e.burst != null && e.khz == now.khz && e.hz == now.hz && e.mode == now.mode && e.from.equals(now.from)) return e;
         return null;
     }

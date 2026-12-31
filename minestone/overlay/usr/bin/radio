@@ -3,7 +3,8 @@
 R=/mnt/atrf/radio
 say() { echo "radio: $1" >&2; exit 1; }
 [ -d $R ] || say "this computer is too old for a radio"
-state() { set -- $(cat $R/state); khz=$1 mode=$2 strength=$3 doing=$4 percent=$5 photos=$6 net=$7 can=$8; }
+state() { set -- $(cat $R/state); khz=$1 mode=$2 strength=$3 doing=$4 percent=$5 photos=$6 net=$7 can=$8 hz=${10:-0}
+	at=$khz; [ "$hz" = 0 ] || at=$khz.$(printf %03d $hz); }
 state
 [ "$khz" != none ] && [ "$khz" != off ] || say "this computer has no radio card, and no radio adapter on a serial port and no USB receiver"
 card() { # The radio is always the last one
@@ -15,9 +16,9 @@ what=$1
 case "$what" in
 "")
 	echo "card      $(cat /mnt/atrf/hardware/radio)"
-	[ "$doing" = unplugged ] && { echo "radio     not plugged in. A card or adapter needs an audio cable to a radio, a USB receiver an antenna"; exit 0; }
+	[ "$doing" = unplugged ] && { echo "radio     not plugged in. A card or adapter needs an audio cable to a radio"; exit 0; }
 	if [ "$mode" = none ]; then echo "radio     off, or something else is on the cable"
-	else echo "radio     $khz kHz $mode, signal $strength dB, $can"; fi
+	else echo "radio     $at kHz $mode, signal $strength dB, $can"; fi
 	case $doing in idle) ;; photo-in) echo "photo     coming in, $percent%" ;; photo) echo "photo     sending, $percent%" ;; *) echo "sending   $doing" ;; esac
 	echo "photos    $photos received"
 	if [ "$net" = on ]; then echo "network   $(cat $R/address)"; else echo "network   off"; fi
@@ -25,7 +26,8 @@ case "$what" in
 
 radio screen             see the signals, read and write
 radio tune 7050          change the frequency, in kHz
-radio mode fm            or am
+radio mode fm            or am, and usb, lsb or cw on many radios.
+                         wfm is for the stations from 88 to 108 MHz
 radio say Hello          send text
 radio listen             show text that comes in
 radio scan               list the signals it hears
@@ -38,10 +40,11 @@ radio network on         join other computers by radio
 radio stop               stop sending
 T
 	;;
-tune) case "$1" in ""|*[!0-9]*) say "use radio tune 7050" ;; esac
-	echo "tune $1" > $R/control; sleep 1; state; echo "$khz kHz" ;;
-mode) case "$1" in am|fm) ;; *) say "use radio mode am, or radio mode fm" ;; esac
-	echo "mode $1" > $R/control; sleep 1; state; echo "$mode" ;;
+tune) case "$1" in ""|*[!0-9.]*|*.*.*|.*) say "use radio tune 7050, or with sideband radio tune 7050.25" ;; esac
+	echo "tune $1" > $R/control; sleep 1; state; echo "$at kHz" ;;
+mode) case "$1" in am|fm|usb|lsb|cw|wfm) ;; *) say "use radio mode am, fm, usb, lsb, cw or wfm" ;; esac
+	echo "mode $1" > $R/control; sleep 1; state; echo "$mode"
+	[ "$mode" = "$1" ] || say "this radio has no $1 on this frequency" ;;
 say) [ $# -gt 0 ] || say "use radio say Hello"
 	[ "$can" = sends ] || say "this radio only receives"
 	printf '%s\n' "$*" > $R/text; echo "Sending." ;;
@@ -51,7 +54,7 @@ scan) cat $R/stations > /dev/null; echo "Listening for 10 seconds."
 	for i in 1 2 3 4 5 6 7 8 9 10; do sleep 1; cat $R/stations; done | awk 'NF == 3 { mode[$1] = $2; if ($3 > best[$1]) best[$1] = $3 }
 		END { for (k in best) { printf "%8d kHz  %s  %d dB\n", k, mode[k], best[k] | "sort -n"; n++ } if (!n) print "Nobody is sending." }' ;;
 pick) case "$1" in ""|*[!0-9]*) say "use radio pick 7050" ;; esac
-	echo "pick $1" > $R/control; sleep 1; state; echo "$khz kHz $mode, $strength dB" ;;
+	echo "pick $1" > $R/control; sleep 1; state; echo "$at kHz $mode, $strength dB" ;;
 volume) case "$1" in [0-5]) echo "volume $1" > $R/control ;; *) say "use radio volume 0 to 5" ;; esac ;;
 play) [ -f "$1" ] || say "use radio play FILE.wav"
 	[ "$can" = sends ] || say "this radio only receives"

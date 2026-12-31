@@ -1770,6 +1770,38 @@ public final class SelfTest {
             picture("g5-" + at.getX());
             step("leave", () -> GAME.screen.onClose(), null, 5);
         }
+        // A station for everyone
+        final BlockPos sender = ROW.east(12), portable = ROW.east(14), voice = ROW.east(13).south(), mast2 = ROW.offset(12, 3, -2);
+        step("a station", () -> {
+            gearAt(sender, Gear.STONY_FM98);
+            gearAt(portable, Gear.STONY_BOOMBOX);
+            gearAt(voice, Gear.SHURESTONE_55);
+            server(level -> {
+                for (int y = 0; y < 3; y++) level.setBlockAndUpdate(mast2.below(y + 1), Blocks.SMOOTH_STONE.defaultBlockState());
+            });
+            gearAt(mast2, Gear.CACTUSCRAFT_WHIP);
+            server(level -> {
+                ((GearBlockEntity) level.getBlockEntity(sender)).plug(0, mast2);
+                ((GearBlockEntity) level.getBlockEntity(sender)).plug(1, voice);
+            });
+        }, () -> GAME.level.getBlockEntity(portable) instanceof kompsos.atrf.block.BoomboxBlockEntity, 40);
+        view(ROW.getX() + 13.5, -60, ROW.getZ() + 2.6, 180, 12);
+        final java.util.function.Supplier<kompsos.atrf.block.BoomboxBlockEntity> music = () -> gear(portable);
+        final java.util.function.Supplier<kompsos.atrf.block.BroadcasterBlockEntity> station = () -> gear(sender);
+        step("the station sends", () -> use(sender, new Vec3(13, 4, 3)), () -> station.get().sending(), 40);
+        step("another frequency", () -> use(sender, new Vec3(2.8, 3, 3)), () -> station.get().khz() == 98_300, 20);
+        step("the scanner knows the mode by itself", () -> act(scanner, "tune", 98_300), () -> ((RadioBlockEntity) gear(scanner)).mode() == Air.Mode.WFM && ((RadioBlockEntity) gear(scanner)).meter() > 10, 60);
+        step("the portable radio", () -> use(portable, new Vec3(8, 3, 5)), () -> music.get().on(), 20);
+        step("it has medium wave", () -> use(portable, new Vec3(12.2, 6.6, 5)), () -> !music.get().fm() && music.get().khz() == 1000, 20);
+        step("back to FM", () -> use(portable, new Vec3(12.2, 6.6, 5)), () -> music.get().fm(), 20);
+        step("the same frequency", () -> use(portable, new Vec3(2, 6.6, 5)), () -> music.get().khz() == 98_300, 20);
+        picture("g7-station");
+        view(ROW.getX() + 14.5, -60.9 + 1, ROW.getZ() + 1.7, 180, 45);
+        picture("g7-portable");
+        view(ROW.getX() + 12.5, -60.9 + 1, ROW.getZ() + 1.7, 180, 45);
+        picture("g7-sender");
+        view(ROW.getX() + 14.5, -58.6, ROW.getZ() - 1.4, 10, 45);
+        picture("g7-behind");
         // All antennas, on their feet and on a wall
         final List<Gear> all = java.util.Arrays.stream(Gear.values()).filter(g -> g.antenna).toList();
         step("all antennas", () -> server(level -> {
@@ -2037,6 +2069,25 @@ public final class SelfTest {
         }, () -> ((RadioBlockEntity) gear(a)).sending(), 60);
         step("wait for it", () -> {}, () -> paper(TestBench.TELETYPE_B).contains("HELLO OVERWORLD. 73 DE KOMPSOS"), 200);
         picture("r1-teletype");
+        for (BlockPos radio : List.of(a, b)) {
+            step("another mode", () -> act(radio, "mode", 0), () -> ((RadioBlockEntity) gear(radio)).mode() == Air.Mode.FM, 20);
+            step("the lower sideband", () -> act(radio, "mode", 0), () -> ((RadioBlockEntity) gear(radio)).mode() == Air.Mode.LSB, 20);
+            step("between two kHz", () -> act(radio, "hz", radio == a ? 7_050_250 : 7_050_270), () -> ((RadioBlockEntity) gear(radio)).hz() >= 250, 20);
+        }
+        step("type on sideband", () -> {
+            for (char c : "SIDEBAND 88".toCharArray()) GAME.screen.charTyped(c, 0);
+            GAME.screen.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
+        }, () -> ((RadioBlockEntity) gear(a)).sending(), 60);
+        step("it arrives", () -> {}, () -> paper(TestBench.TELETYPE_B).contains("SIDEBAND 88"), 200);
+        step("close the teletype", () -> GAME.screen.onClose(), null, 5);
+        picture("r1-sideband");
+        step("look at the radio", () -> GearBlock.onOpen.accept(gear(b)), () -> GAME.screen != null, 20);
+        pause(10);
+        picture("r1-sideband-screen");
+        for (BlockPos radio : List.of(a, b)) {
+            for (int i = 0; i < 3; i++) step("back to AM", () -> act(radio, "mode", 0), null, 5);
+            step("where they were", () -> act(radio, "tune", 7000), () -> ((RadioBlockEntity) gear(radio)).mode() == Air.Mode.AM && ((RadioBlockEntity) gear(radio)).khz() == 7000 && ((RadioBlockEntity) gear(radio)).hz() == 0, 20);
+        }
         step("leave", () -> GAME.screen.onClose(), null, 5);
 
         hold(new ItemStack(AtRf.CAMERA.get()));
@@ -2358,6 +2409,10 @@ public final class SelfTest {
         step("a photo", () -> server(level -> ((PhotoFaxBlockEntity) level.getBlockEntity(TestBench.FAX_A)).send(new kompsos.atrf.radio.Picture(stripes()))), null, 5);
         command("clear; radio scan; radio pick 7128; radio");
         step("it was found", () -> RESULTS.add(text().strip()), () -> text().contains("7130 kHz"), 5);
+        command("clear; radio mode usb; radio tune 7130.25; radio | head -3");
+        step("it is on sideband", () -> RESULTS.add(text().strip()), () -> text().contains("7130.250 kHz usb"), 5);
+        command("clear; radio mode am; radio tune 7130; radio | head -3");
+        step("and back", () -> {}, () -> text().contains("7130 kHz am"), 5);
         step("wait for the end of it", () -> {}, () -> ((PhotoFaxBlockEntity) gear(TestBench.FAX_A)).done() == 0, 500);
         step("send it again", () -> server(level -> ((PhotoFaxBlockEntity) level.getBlockEntity(TestBench.FAX_A)).send(new kompsos.atrf.radio.Picture(stripes()))), null, 5);
         step("receiver on the screen", () -> type("radio screen\r"), () -> computer().screen.graphics(), 400);

@@ -104,7 +104,7 @@ final class RadioScenes {
             stage.data(here, radio(true, khz, false, 0));
             scene.idle(4);
         }
-        stage.say("Two radios understand each other on the same frequency and in the same mode, AM or FM", knob(here));
+        stage.say("Two radios understand each other on the same frequency and in the same mode, such as AM or FM", knob(here));
         waves(stage, other, mast, 90);
         stage.data(there, radio(true, KHZ, true, 0));
         stage.data(here, radio(true, KHZ, false, 60));
@@ -247,6 +247,60 @@ final class RadioScenes {
             tag.putInt("watts", 100);
             tag.putBoolean("sending", sending);
         };
+    }
+
+    private static Consumer<CompoundTag> sender(boolean on, int khz, int loud) {
+        return tag -> {
+            tag.putBoolean("on", on);
+            tag.putInt("khz", khz);
+            tag.putInt("watts", 100);
+            tag.putBoolean("sending", on);
+            tag.putInt("loud", loud);
+        };
+    }
+
+    private static Consumer<CompoundTag> boombox(boolean on, int khz) {
+        return tag -> {
+            tag.putBoolean("on", on);
+            tag.putBoolean("fm", true);
+            tag.putInt("station", khz);
+            tag.putInt("medium", 1000);
+            tag.putInt("volume", 3);
+        };
+    }
+
+    static void broadcast(SceneBuilder scene, SceneBuildingUtil util) {
+        final Stage stage = new Stage(scene, util, "broadcast", "A radio station for everyone", 7, 0.95F);
+        final BlockPos microphone = Stage.at(6, 1, 1), sender = Stage.at(4, 1, 2), box = Stage.at(1, 1, 2);
+        stage.put(microphone, Cast.MICROPHONE).put(sender, Cast.BROADCASTER).put(box, Cast.BOOMBOX);
+        final BlockPos mast = mast(stage, Stage.at(4, 1, 4), 2, Cast.WHIP);
+        stage.prepare(sender, sender(false, 98_100, 0)).prepare(box, boombox(false, 97_500)).ready();
+
+        stage.show(microphone, sender);
+        raise(stage, mast, 2);
+        stage.plug(sender, 0, mast);
+        stage.plug(sender, 1, microphone);
+        scene.idle(14);
+        stage.say("This transmitter needs an antenna, and an Audio Cable to a microphone or a computer", back(sender));
+        stage.click(Stage.point(sender, 13, 4, 3), 24);
+        stage.data(sender, sender(true, 98_100, 0));
+        stage.say("The left side switches it on, and the knob on the right chooses the frequency. It sends for as long as it is on", Stage.point(sender, 8, 4, 3));
+
+        stage.show(box);
+        stage.click(Stage.point(box, 8, 3, 5), 24);
+        stage.data(box, boombox(true, 97_500));
+        stage.say("A portable radio needs no cables. Click it to switch it on", Stage.point(box, 8, 3, 5));
+        for (int khz = 97_700; khz <= 98_100; khz += 200) {
+            stage.click(Stage.point(box, 2.2, 6.7, 5), 10);
+            stage.data(box, boombox(true, khz));
+            scene.idle(4);
+        }
+        stage.data(sender, sender(true, 98_100, 6));
+        waves(stage, mast, box, 90);
+        stage.say("Tune it to the station with the large knob, and everybody around hears it. Sneak and click for larger steps", Stage.point(box, 2.7, 6.7, 5));
+        stage.data(sender, sender(true, 98_100, 0));
+        stage.say("The small knob beside it is the volume, and the switch on the left chooses between FM and AM", Stage.point(box, 5, 6.7, 5));
+        scene.markAsFinished();
     }
 
     static void television(SceneBuilder scene, SceneBuildingUtil util) {

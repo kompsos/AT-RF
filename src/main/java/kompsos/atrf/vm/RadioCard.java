@@ -1,6 +1,7 @@
 package kompsos.atrf.vm;
 
 import kompsos.atrf.radio.Air;
+import kompsos.atrf.radio.Broadcast;
 import kompsos.atrf.radio.Picture;
 import kompsos.atrf.radio.SlowScan;
 import kompsos.atrf.radio.Teletype;
@@ -40,6 +41,30 @@ public final class RadioCard extends Nic {
         boolean canSend();
 
         void tune(int khz);
+
+        /** What the frequency has on top of whole kHz, from 0 to 999. Only sideband and Morse need it. */
+        default int hz() {
+            return 0;
+        }
+
+        /** Tunes to a frequency in Hz. */
+        default void tuneFinely(long hz) {
+            tune((int) (hz / 1000));
+        }
+
+        /** The modes that it knows. */
+        default List<Air.Mode> modes() {
+            return List.of(Air.Mode.AM, Air.Mode.FM);
+        }
+
+        /** The mode that a button leads to. Below 10 MHz people use the lower sideband, and the upper one above, so that one comes first. */
+        default Air.Mode nextMode() {
+            final boolean low = khz() < 10_000;
+            final List<Air.Mode> all = new ArrayList<>(List.of(Air.Mode.AM, Air.Mode.FM, low ? Air.Mode.LSB : Air.Mode.USB, low ? Air.Mode.USB : Air.Mode.LSB, Air.Mode.CW));
+            if (Broadcast.has(khz())) all.add(Air.Mode.WFM);
+            all.retainAll(modes());
+            return all.get((all.indexOf(mode()) + 1) % all.size());
+        }
 
         void mode(Air.Mode mode);
 
@@ -244,14 +269,15 @@ public final class RadioCard extends Nic {
         final String doing = !cable ? "unplugged" : typing.busy() ? "text" : photo != null ? "photo" : soundRuns ? "sound" : out != null ? "data" : scanning.line() >= 0 ? "photo-in" : "idle";
         final int percent = photo != null ? (int) (photo.done() * 100) : scanning.line() >= 0 ? scanning.line() * 100 / Picture.HEIGHT : 0;
         state = (radio == null ? "0 none 0 " : radio.khz() + " " + radio.mode().name().toLowerCase(Locale.ROOT) + " " + (int) Math.max(0, radio.strength()) + " ")
-                + doing + " " + percent + " " + photos + " " + (data ? "on" : "off") + " " + (radio == null || radio.canSend() ? "sends" : "receives") + " " + (radio == null ? 128 : radio.span());
+                + doing + " " + percent + " " + photos + " " + (data ? "on" : "off") + " " + (radio == null || radio.canSend() ? "sends" : "receives") + " " + (radio == null ? 128 : radio.span())
+                + " " + (radio == null ? 0 : radio.hz());
         return cable ? out : null;
     }
 
     private void obey(String[] words, Tuner radio) {
         switch (words[0]) {
             case "tune" -> {
-                if (radio != null && words.length > 1 && words[1].matches("\\d{1,7}")) radio.tune(Integer.parseInt(words[1]));
+                if (radio != null && words.length > 1 && words[1].matches("\\d{1,7}(\\.\\d{1,3})?")) radio.tuneFinely(new java.math.BigDecimal(words[1]).movePointRight(3).longValue());
             }
             case "pick" -> {
                 if (radio != null && words.length > 1 && words[1].matches("\\d{1,7}")) radio.pick(Integer.parseInt(words[1]));
@@ -263,7 +289,9 @@ public final class RadioCard extends Nic {
                 if (radio != null && words.length > 1 && words[1].matches("\\d")) radio.volume(Integer.parseInt(words[1]));
             }
             case "mode" -> {
-                if (radio != null && words.length > 1) radio.mode(words[1].equals("fm") ? Air.Mode.FM : Air.Mode.AM);
+                if (radio == null || words.length < 2) return;
+                if (words[1].equals("next")) radio.mode(radio.nextMode());
+                for (Air.Mode mode : radio.modes()) if (mode.name().equalsIgnoreCase(words[1])) radio.mode(mode);
             }
             case "photo" -> {
                 final Picture ready = takeLoaded();

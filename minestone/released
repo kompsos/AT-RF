@@ -23,6 +23,7 @@
 102c48e119c04f2ff9ace1d0a06b71438d527544  usr/lib/atrf/disks
 1069d7506a10639fe94d55c9c4653b864ca5deb5  usr/lib/atrf/run
 1090526bea2b2a3e5c664424ead58d1a50f43f76  etc/profile.d/minestone.sh
+116051bf9bdde8faa89baa16ce386f12be507833  usr/lib/atrf/released
 11bbda94c755ebee97af18ea05d6eabfd3abbca6  usr/lib/os-release
 1212c2e34106ccd591b51e03ed5abf815ff7d3eb  usr/lib/atrf/share-files
 12e06bd85f28567293ff45043c866b345dee4272  etc/init.d/automation
@@ -40,6 +41,7 @@
 1b75989f0a954c7b451b491a37d9ed51af26e4e1  usr/share/desktop/caves.c
 1b9f62a6c6bea0b0561c6fa4ce577a3cbb20a2e9  usr/lib/atrf/autologin
 1c250d8e8ae2f97da4d37ba8e8bd24fe26ebc897  usr/share/keymaps/se.bmap
+1d8854780a1b88a1b1393e43a6d8467d6a586744  usr/lib/atrf/radio-screen
 1dfef5b87160137ceef37fcc93890da8aac208d5  usr/share/keymaps/nl.bmap
 1ebdcfa5d01a50abf7e769092c24a304b87a3606  etc/init.d/rcK
 1f52ca8bf500593ba3fc7bc2b92e0c2340f7d62e  usr/bin/view
@@ -73,6 +75,7 @@
 2dd43c75571b64a47682fee0017aa06e16f1b0b8  usr/share/terminfo/v/vt100-putty
 2ed22426b77929b736c6807d1da0ba6afb938dec  etc/motd
 30446109b32fe53a32c776c4715cdea820bee0b5  usr/share/desktop/desktop.c
+32164029a2ffd7d1eb8369e8bdd138dce8e7a6ec  usr/lib/atrf/released
 331a3d7288c57cdaef7116e227c057e6b9b3a953  etc/motd
 350b0078f897d3aa5c9b8f428eb5ae636bd5c1cd  usr/bin/minestone-help
 3549ca7f106f5e37dddb5d928844050e4a8d10ce  usr/lib/os-release
@@ -118,6 +121,7 @@
 4e7cea47d80cbe5a78bddf7867b93d29282637eb  etc/init.d/S02klogd
 4ff7bb7b463fa910cc23d3b13a6c4e59d48af2f1  usr/bin/automation
 4ff97d69454324ea470286dbb313ca34caf5c551  usr/lib/lua/5.4/posix/stdio.so
+51a2829f8aedcbd9853b1b0c7533330af54a38e7  usr/share/desktop/radio.c
 52239dd675861e0181182c1ffcbb765237883e6d  etc/issue
 5311501ec34c4b4e62e9d369b8791ca8321f0d80  etc/motd
 534de65d4dd60db45af94b8394d5a324cfaf70cf  etc/network/nfs_check
@@ -128,6 +132,7 @@
 56066a35baf9d5b7781777386716b02192a70f7f  usr/lib/lua/5.4/posix/fnmatch.so
 565bd900c334f80938789990af25a912af988b22  etc/hosts
 56b829cc2bcfbd0bd7f51d34ad7b8900824f8214  etc/issue
+57a48bc86d61f67d6bf94373ca0c7b6818b6f4c2  usr/lib/atrf/radio-screen
 5847c5cc4ba18f5dada42a928ba331d0c7e987cc  usr/bin/minestone-help
 5c0547868617cad51d77666a2a068a815b5a6448  etc/protocols
 5c8b7602ad47134496064c1e188c26e20446f3df  usr/share/drivers/door
@@ -157,6 +162,7 @@
 6e7cb1419d59504934404622e2b924c5d04775ab  etc/init.d/S02sysctl
 6f8c8e0d6e34be554ab07e10caa84b10c7a33230  usr/share/terminfo/x/xterm-xfree86
 7020c83bf47447113bf8467387dd9f8ffc64e043  etc/issue
+70bf20e691581d2cccda4bfd41fbbf2a4caee5f3  usr/share/desktop/tv.c
 727810076d9ad66d81a559e313184b7380ffa586  usr/share/lua/5.4/socket/tp.lua
 7390fe1f71c2eb7300f53734e14b77984d5c1cf2  usr/share/drivers/hopper
 73fe3f91d044321e202b78bb1dc3e96ee5989c72  usr/share/lua/5.4/ltn12.lua
@@ -214,9 +220,11 @@ a0cf254d1556ac340c61cb82425cd20fdbd1c223  usr/lib/atrf/desktop
 a13ed76a58e54b80d3fb9b68b2d84f1b2e262c8c  usr/lib/atrf/released
 a14579e76af5d2cffdca014d99604c3bd05f4a79  usr/bin/radio
 a182e28f2264c74b6c499fd6ca24a50c0fb3fda9  etc/motd
+a20b2a9bcf1e2ef6b8b9c6f29885522216f4d14c  usr/share/desktop/radio.c
 a30d5a8c269a2b3aa0842dcde928cd14376fd696  etc/issue
 a422d01c00036eaee95988990875df55ac234a4c  usr/sbin/dropbear
 a5593dccc4de22683c16a3a1906571db7b93cf2f  usr/lib/atrf/desktop
+a59c236c6958e4dbf9c69213cdb9459a8d1e01fe  usr/bin/radio
 a69dae09507beafed78096756d92345978756e6f  usr/share/desktop/tv.c
 a8bc7e0abb37a56da821c93697a61cb93a377f0b  usr/share/keymaps/es.bmap
 a8f39849d1e8f1226d14b131df28faef2df5d8c5  usr/bin/minestone-help
@@ -288,7 +296,9 @@ dcb0ed96e8a90d83041dddf4d21d510153550c60  usr/share/drivers/target
 defe6fb053cdb7f917fac0365241d17f91c87ff9  usr/share/keymaps/jp.bmap
 df4b4d8fa4137e85510ddb04c84cc7b0bfc518f6  usr/share/terminfo/d/dumb
 e02bf93f77bdd324347132622e98c6d2b4247e27  usr/bin/desktop
+e081401a43ade70ed72b2e4ef677c384c77b7a86  usr/lib/atrf/tv-screen
 e08ff5764502380a394e9c65d8431ac7330446e4  usr/bin/minestone-help
+e12689a499dee433539259ec2c318efcf43feeea  usr/bin/radio
 e1658e94692f7e1f51a6fe13ecf03ca6e64474e9  usr/lib/tcc/include/float.h
 e2b6f35cd07a9033a1036284c19c47a5078c503f  usr/bin/system
 e2f6b743e78cc13102d8733e78150b2de889e613  usr/lib/lua/5.4/posix/fcntl.so

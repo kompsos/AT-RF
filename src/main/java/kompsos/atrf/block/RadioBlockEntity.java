@@ -2,6 +2,7 @@ package kompsos.atrf.block;
 
 import it.unimi.dsi.fastutil.longs.LongSet;
 import kompsos.atrf.radio.Air;
+import kompsos.atrf.radio.Broadcast;
 import kompsos.atrf.radio.Tone;
 import kompsos.atrf.vm.RadioCard;
 import kompsos.atrf.vm.SoundCard;
@@ -15,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -30,6 +32,8 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     private static final int COLD = 160, WARM = 240;
     /** How loud they hum. */
     private static final double HUM = 0.03;
+    /** What the CB sends with on sideband. */
+    private static final int SIDEBAND_WATTS = 12;
     /** How many kHz the scanner looks through in a tick, and how many ticks it waits after a station went silent. */
     private static final int STRIDE = 5000, STAY = 100;
     /** What the meter shows when there is no antenna to send with. */
@@ -43,7 +47,9 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     /** Looks for stations by itself, and stays at one for as long as there is something to hear. */
     private boolean scanning, found;
     private int silent;
-    private Air.Mode mode = rig.mode == null ? Air.Mode.AM : rig.mode;
+    private Air.Mode mode = rig.modes.getFirst();
+    /** What the frequency has on top of whole kHz, for sideband and Morse. */
+    private int hz;
 
     // What it does right now
     private boolean sending;
@@ -81,7 +87,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     }
 
     public int watts() {
-        return watts;
+        return rig == Rig.MIDLANTERN && mode.sideband() ? SIDEBAND_WATTS : watts;
     }
 
     public boolean sending() {
@@ -136,21 +142,40 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     @Override
     public void tune(int to) {
-        scanning = false;
-        turn(to);
+        tuneFinely(to * 1000L);
     }
 
-    private void turn(int to) {
-        to = rig.fit(to, khz);
-        if (to == khz) return;
-        khz = to;
+    @Override
+    public int hz() {
+        return hz;
+    }
+
+    @Override
+    public void tuneFinely(long to) {
+        scanning = false;
+        turn((int) Math.floorDiv(to, 1000L), (int) Math.floorMod(to, 1000L));
+    }
+
+    @Override
+    public List<Air.Mode> modes() {
+        return rig.modes;
+    }
+
+    private void turn(int to, int rest) {
+        final int fitted = rig.fit(to, khz);
+        if (!mode.fine() || fitted != to || to == rig.high || rig == Rig.MIDLANTERN) rest = 0;
+        if (fitted == khz && rest == hz) return;
+        if (rig.modes.contains(Air.Mode.WFM)) mode = Broadcast.mode(khz, fitted, mode);
+        khz = fitted;
+        hz = rest;
         changed();
     }
 
     @Override
     public void mode(Air.Mode to) {
-        if (to == mode || rig.mode != null || to == Air.Mode.TV) return;
+        if (to == mode || !rig.modes.contains(to) || to == Air.Mode.WFM && !Broadcast.has(khz)) return;
         mode = to;
+        if (!mode.fine()) hz = 0;
         changed();
     }
 
@@ -200,16 +225,16 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             if (burst != null) {
                 sending = true;
                 swr = antenna.swr(khz);
-                Air.WORLD.send(now, new Air.Emission(antenna, khz, 0, mode, 10 * Math.log10(watts) + feed.boost() - Air.Antenna.careful(swr), burst, null, true));
+                Air.WORLD.send(now, new Air.Emission(antenna, khz, hz, mode, 10 * Math.log10(watts()) + feed.boost() - Air.Antenna.careful(swr), burst, null, true));
                 feed.sent(now, swr);
                 play(burst.sound(), burst.fine(), 0.25);
             } else {
-                final Air.Reception reception = Air.WORLD.listen(now, antenna == null ? ears() : antenna, khz, mode, AntennaBlockEntity::loss, random, rig.quality());
+                final Air.Reception reception = Air.WORLD.listen(now, antenna == null ? ears() : antenna, khz, hz, mode, AntennaBlockEntity::loss, random, rig.quality());
                 if (rig.old()) tubes(reception.sound());
                 heard = reception.strength();
                 // A repeater would never stop if the noise went on to the next radio.
                 if (heard > 0) out.send(now, new Air.Burst(reception.sound(), reception.sender(), reception.frames(), reception.fine(), rig.quality()));
-                if (!squelch || heard > (mode == Air.Mode.FM ? 6 : Air.AUDIBLE)) play(reception.sound(), reception.fine(), 1);
+                if (!squelch || heard > (mode.fm() ? 6 : Air.AUDIBLE)) play(reception.sound(), reception.fine(), 1);
             }
         }
         if (on) {
@@ -256,8 +281,10 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         }
         if (Math.abs(x - (old ? OLD_KNOB_X : KNOB_X)) > 2.2 || y > 4.2) return false;
         if (!level.isClientSide) {
-            act("tune", rig.step(khz, x > (old ? OLD_KNOB_X : KNOB_X) ? 1 : -1, old ? 10 : 1));
-            say(player, "radio.tuned", khz);
+            final int way = x > (old ? OLD_KNOB_X : KNOB_X) ? 1 : -1;
+            if (mode.fine()) act("hz", khz * 1000 + hz + way * 50);
+            else act("tune", rig.step(khz, way, old ? 10 : 1));
+            say(player, "radio.tuned", hz == 0 ? String.valueOf(khz) : String.format(java.util.Locale.ROOT, "%d.%02d", khz, hz / 10));
         }
         return true;
     }
@@ -290,13 +317,13 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             if (next == null || h.what().khz() < next.khz()) next = h.what();
         }
         if (next == null) {
-            turn(to);
+            turn(to, 0);
             return;
         }
         found = true;
         silent = 0;
+        turn(next.khz(), 0);
         mode(next.mode());
-        turn(next.khz());
         changed();
     }
 
@@ -317,7 +344,11 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
                 tune(value);
                 return;
             }
-            case "mode" -> mode(mode == Air.Mode.AM ? Air.Mode.FM : Air.Mode.AM);
+            case "hz" -> {
+                tuneFinely(value);
+                return;
+            }
+            case "mode" -> mode(nextMode());
             case "volume" -> volume = Mth.clamp(value, 0, MOST_VOLUME);
             case "watts" -> watts = watts == rig.watts ? rig.mostWatts : rig.watts;
             case "scan" -> {
@@ -365,7 +396,9 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         tag.putInt("khz", khz);
         tag.putInt("volume", volume);
         tag.putInt("watts", watts);
-        tag.putBoolean("fm", mode == Air.Mode.FM);
+        tag.putBoolean("fm", mode == Air.Mode.FM); // Versions before there was sideband look at this.
+        tag.putString("mode", mode.name());
+        tag.putInt("hz", hz);
         if (rig.old()) tag.putInt("warm", warm);
         if (scanning) tag.putBoolean("scanning", true);
         if (found) tag.putBoolean("found", true);
@@ -380,7 +413,8 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         khz = rig.fit(tag.getInt("khz"), tag.getInt("khz"));
         volume = tag.getInt("volume");
         watts = tag.getInt("watts") == rig.mostWatts ? rig.mostWatts : rig.watts;
-        mode = rig.mode != null ? rig.mode : tag.getBoolean("fm") ? Air.Mode.FM : Air.Mode.AM;
+        mode = Air.Mode.saved(tag.getString("mode"), tag.getBoolean("fm"), rig.modes);
+        hz = mode.fine() ? Math.clamp(tag.getInt("hz"), 0, 999) : 0;
         warm = tag.contains("warm") ? tag.getInt("warm") : on ? WARM : 0;
         scanning = tag.getBoolean("scanning");
         found = tag.getBoolean("found");

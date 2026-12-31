@@ -77,17 +77,26 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Sound**: the Creeptive Noteblaster plays songs. `play` lists them. The card decides how good recordings sound: the Noteblaster 16 plays 22,050
   samples in a second, the Noteblaster 32 plays 44,100 as a CD does, and the Creeptive Music Card only plays songs. Computers with a
   system from before 0.18.0 play recordings at the old rate, with less noise.
-- **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM and FM. The Kenwoodland S-38 is an old tube
-  receiver. Both need an antenna and an **Antenna Cable** (48 blocks). Click the knobs to use them, or sneak and click for the close-up, which
+- **Radios**: the Kenwoodland TS-440S sends and receives from 1.8 to 30 MHz and from 144 to 148 MHz in AM, FM, sideband (LSB and USB) and
+  Morse (CW). The Kenwoodland S-38 is an old tube receiver that needs some seconds to get warm. An antenna on an **Antenna Cable** (48 blocks) makes them hear far, and
+  sending needs one. Without it, receivers and televisions only pick up strong stations nearby. Click the knobs to use them, or sneak and click for the close-up, which
   shows the signals nearby on the Kenwoodland. A lever that powers it keys a tone, for Morse code.
-- **Antennas**: the Cactuscraft Ringo whip hears all around, the Cactuscraft beam reaches farther where it points. Height and
+- **Modes**: two radios have to use the same one. FM is clear until it is gone, AM hisses with distance and stations on one frequency whistle, sideband reaches
+  farther but sounds odd until it is tuned to some 30 Hz (hold Alt while you turn the wheel), and Morse reaches farthest. People use LSB below 10 MHz and USB above.
+- **How far**: short waves come back from the sky and reach thousands of blocks, the low ones at night and the high ones by day. Everything above 30 MHz ends
+  a little behind the horizon, so height helps. Hills, caves, long cables and an antenna for other frequencies take a part. Thunderstorms crash on AM, and a radio that sends
+  disturbs sets right next to it. The close-up of a radio that sends shows how well the antenna fits as SWR: near 1 is good, and above 2 it sends with less power.
+- **Radio stations**: a Stony FM-98 transmitter with an antenna sends the sound of its **Audio Cable**, from a microphone or a computer, on 88.1 to 107.9 MHz for as long as it is on.
+  The Stony Boomblock plays it without any cable and is heard 32 blocks away. The scanner and the USB receivers get these stations too.
+- **Antennas**: the Cactuscraft Ringo whip hears all around, the Cactuscraft beam reaches farther where it points, from 50 to 230 MHz. Height and
   power help. Hills and distance add noise, and two stations on one frequency disturb each other.
   Fourteen more kinds have frequencies they are made for: dipoles, an inverted V, a loop, a ground plane, a J-pole, a discone, a turnstile, a
   log periodic, a quad, a helix, a dish, and a telescope and rabbit ears that a click pulls out and a sneak click pushes in, which changes what they are
   best at. The tooltips say which frequencies. All hang on a wall when you click the side of a block.
-- **More radios**: the Kenwoodland CB, the 2100 for the 2 meter band, and the Redstone Shack Scanner that looks for stations by itself.
-- **How good a radio sounds**: the Kenwoodland S-38 and CB are muffled and a bit noisy, the 2100, the scanner and the Pebble stick have less
-  noise, and the Kenwoodland TS-440S and the SmartStone are clear, with high tones when a computer sends a good recording. A weak signal hisses on all of them.
+- **More radios**: the Kenwoodland CB with its 40 channels, the 2100 for the 2 meter band, and the Redstone Shack Scanner, whose scan button runs through all frequencies and
+  stays at a station for as long as there is something to hear.
+- **How good a radio sounds**: the Kenwoodland S-38 and CB are muffled and a bit noisy, and all others have less
+  noise. Stations between 88 and 108 MHz are the clearest, with high tones when a computer sends a good recording. A weak signal hisses on all of them.
 - **Between radio and antenna**: a Kenwoodland amplifier (ten times the power), a tuner (an antenna works far outside its frequencies) and a switch for
   three antennas go into the antenna cable.
 - **Morse**: click the left half of the Kenwoodland paddle for dots and the right half for dashes. It tells you what you sent.
@@ -119,7 +128,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   `towav song.mp3` makes a WAV file of it on the computer itself, which takes about twice as long as the sound. So does opening it in Files.
   Computers from before 0.11.1 only get this when their system is upgraded from the disc.
 - **USB receiver**: the Redstone Shack SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
-  socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
+  socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio mode` chooses the mode, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.
 - **Sticks for a laptop in your hands**: the Redstone Shack Pebble is a radio and the Stony PocketTV a television, each in the USB socket itself, with no
   cable. Sneak and use the laptop in the air with a stick in the other hand to put it in, and with that hand empty to take it out. Then open `radio screen`
@@ -159,11 +168,12 @@ supply. A computer that is picked up keeps its parts, and its item looks the way
 - Everyone who can use a disc can read what is on it. Files on a disc that is thrown away stay in `atrf/media`.
 - A copy of a disc made in creative mode is the same disc, with the same files.
 - The server settings are in `atrf-server.toml`: `uploads.enabled`, `uploads.permissionLevel` (2 is for operators only), `uploads.largestFileMb`,
-  `uploads.kilobytesPerSecond` for each player, `discs.totalMb` for all discs together, and `chunks.keepLoaded`.
+  `uploads.kilobytesPerSecond` for each player, `discs.totalMb` for all discs together, `chunks.keepLoaded`, and for radio and television `radio.reach`
+  (2 is twice as far), `radio.dayAndNight`, `radio.estimateLand`, `radio.weather` and `radio.interference`.
 
 ## Running while nobody is there
 
-A computer that is on, a television transmitter that is on and a radio that is on and can send keep their chunk loaded,
+A computer that is on, a television or radio station that is on and a radio that is on and can send keep their chunk loaded,
 also right after the server starts, and with it the chunks of their antenna. They let go a few seconds after they are switched off, and
 right after they are taken away. A laptop in the hands of a player doesn't do this. `chunks.keepLoaded = false` turns it off for the whole server.
 
