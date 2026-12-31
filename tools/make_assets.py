@@ -1266,7 +1266,7 @@ def parts():
     for name, color, style, shell in (("seagravel_rock_40", sand, 0, None), ("seagravel_boulder_170", amber, 0, None), ("western_diggital_cavern_80", sky, 1, dark), ("western_diggital_quarry_500", navy, 1, dark),
                                       ("maxtorch_lantern_250", flame, 2, None), ("maxtorch_beacon_800", (206, 74, 40), 2, dark), ("quantumine_bigboot_340", violet, 3, None)):
         part(name, (3.4, 1.4, 4.4), 3, disk(color, style, shell=shell or (186, 190, 197)))
-    for name, color, style, shell in (("maxtorch_candle_200", flame, 2, None), ("seagravel_pebble_40", sand, 0, None), ("western_diggital_burrow_120", sky, 1, dark)):
+    for name, color, style, shell in (("maxtorch_candle_200", (228, 178, 70), 2, None), ("seagravel_pebble_40", (92, 116, 150), 0, None), ("western_diggital_burrow_120", (72, 158, 146), 1, dark)):
         part(name, (3.2, 0.9, 4.4), 3, disk(color, style, 3.2, 0.9, shell or (186, 190, 197)))
 
     # -------------------------------------------------------------- cards
