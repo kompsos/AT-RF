@@ -744,6 +744,44 @@ def boards():
 ROUND = set()  # Names of discs
 
 
+AWAY = {"polarock_600", "stony_handycart", "sandstone_stick", "netherelec_pebble", "hopperauge_pockettv"}  # Whoever holds a camera stands behind it, and sticks are held by the side
+
+
+def turned(p, turn):
+    """A point after the turns of a display, which go around z, y and x."""
+    x, y, z = p
+    rx, ry, rz = (math.radians(a) for a in turn)
+    x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+    x, z = x * math.cos(ry) + z * math.sin(ry), z * math.cos(ry) - x * math.sin(ry)
+    return x, y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+
+
+def in_hand(name, points, display):
+    """
+    How a model is held, lies on the ground and hangs in a frame: by its middle and with its front to whoever looks at it.
+    Many devices are low, and where the game holds a whole block they would be below the edge of the screen.
+    """
+    low, high = [min(c) for c in zip(*points)], [max(c) for c in zip(*points)]
+    size, middle = [b - a for a, b in zip(low, high)], [(a + b) / 2 - 8 for a, b in zip(low, high)]
+    large, side = max(size), size[0] < 0.4 * size[2] and size[0] < 0.6 * size[1]  # Cards have their parts on the east
+    flat = size[1] < 0.35 * min(size[0], size[2])
+    was = display.get("firstperson_righthand", {}).get("scale", [0.4])[0]
+    scale = was if was > 0.5 else min(1.8, max(0.4, 8 * (large / 16) ** 0.35 / large))
+
+    def put(turn, scale, at):
+        t = turned([m * scale for m in middle], turn)
+        return {"rotation": list(turn), "translation": [round(a - b, 2) for a, b in zip(at, t)], "scale": [round(scale, 3)] * 3}
+    if name not in AWAY:
+        height = size[1] * scale
+        display["firstperson_righthand"] = put((18 if flat else 0, 250 if side else 160, 0), scale, (0, 4.2 + 0.35 * max(0, height - 4) - height / 2, 0))
+        display["firstperson_lefthand"] = display["firstperson_righthand"]  # The game mirrors it
+    display["thirdperson_righthand"] = display["thirdperson_lefthand"] = put((75, 45, 0), scale * 0.85, (0, 2.5, 0))
+    display["ground"] = put((0, 0, 0), scale * 0.62, (0, 2 + size[1] * scale * 0.31, 0))
+    if name == "dellslate_keyboard" or was > 0.5 and size[1] < 0.6 * min(size[0], size[2]): flat = True  # In a frame, a part shows its label and not its edge
+    wide, tall = (size[2], size[1]) if side else (size[0], size[2]) if flat else (size[0], size[1])
+    display["fixed"] = put((0, 90, 0) if side else (-90, 0, 0) if flat else (0, 0, 0), min(4, 12 / max(wide, tall)), (0, 0, 0))
+
+
 def fit():
     """Makes every model fill its slot in the inventory and stand in the middle of it."""
     for path in sorted((ASSETS / "models/item").glob("*.json")):
@@ -766,6 +804,11 @@ def fit():
                     p[u], p[v] = o[u] + du * math.cos(a) - dv * math.sin(a), o[v] + du * math.sin(a) + dv * math.cos(a)
                 points.append(p)
         own.setdefault("display", {})["gui"] = slot_view(points, gui.get("rotation", (0, 0, 0)), 17.5 if path.stem in ROUND else 14.8)  # The corners of discs are empty
+        if path.stem not in ROUND and not path.stem.startswith(("cactuscraft_", "skyhopper_", "redstone_shack_telescope", "redstone_shack_rabbit")) and path.stem != "logo":
+            display = {**whole["display"], **own["display"]}
+            in_hand(path.stem, points, display)
+            own["display"] = display
+        if path.stem in ROUND: own["display"]["fixed"] = {"rotation": [-90, 0, 0], "translation": [0, 0, 0], "scale": [3] * 3}
         write(path, own)
 
 

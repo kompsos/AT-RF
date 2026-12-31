@@ -17,6 +17,108 @@
         0.805,
         0.805
       ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.01,
+        3.92,
+        -0.03
+      ],
+      "scale": [
+        0.521,
+        0.521,
+        0.521
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.01,
+        3.92,
+        -0.03
+      ],
+      "scale": [
+        0.521,
+        0.521,
+        0.521
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.02,
+        2.88,
+        1.5
+      ],
+      "scale": [
+        0.443,
+        0.443,
+        0.443
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.02,
+        2.88,
+        1.5
+      ],
+      "scale": [
+        0.443,
+        0.443,
+        0.443
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        4.59,
+        0.02
+      ],
+      "scale": [
+        0.323,
+        0.323,
+        0.323
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        2.8,
+        0.04
+      ],
+      "scale": [
+        0.8,
+        0.8,
+        0.8
+      ]
     }
   }
 }

@@ -159,6 +159,39 @@ public final class SelfTest {
             held();
             return;
         }
+        if ("hands".equals(System.getenv("ATRF_ONLY"))) { // How every item looks in the hand, for the player and for others.
+            final var ids = net.minecraft.core.registries.BuiltInRegistries.ITEM.keySet().stream().filter(id -> id.getNamespace().equals(AtRf.ID)).sorted().toList();
+            step("a wall of frames, and everything on the ground", () -> server(level -> {
+                for (int i = 0; i < ids.size(); i++) {
+                    final ItemStack stack = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(ids.get(i)));
+                    final BlockPos at = new BlockPos(-20 - i / 6, -60 + i % 6, -20);
+                    level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+                    final var frame = new net.minecraft.world.entity.decoration.ItemFrame(level, at.south(), net.minecraft.core.Direction.SOUTH);
+                    frame.setItem(stack);
+                    level.addFreshEntity(frame);
+                    final var item = new net.minecraft.world.entity.item.ItemEntity(level, -20.5 - i / 6 * 0.9, -60, -17.5 + i % 6 * 0.9, stack.copy(), 0, 0, 0);
+                    item.setNeverPickUp();
+                    level.addFreshEntity(item);
+                }
+            }), null, 40);
+            emptyHand();
+            for (int i = 0; i < 4; i++) {
+                view(-22.5 - i * 6.5, -58.6, -15, 180, 0);
+                picture("frames-" + i);
+                view(-22.5 - i * 6.5, -58.5, -12, 180, 42);
+                picture("ground-" + i);
+            }
+            view(-8, -60, -8, 135, 8);
+            for (var id : ids) {
+                hold(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id)));
+                pause(9);
+                picture("hand-" + id.getPath());
+                step("look at it from the front", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), null, 2);
+                picture("other-" + id.getPath());
+                step("look ahead again", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), null, 1);
+            }
+            return;
+        }
         if ("sticks".equals(System.getenv("ATRF_ONLY"))) {
             sticks();
             return;
