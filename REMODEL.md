@@ -10,6 +10,7 @@ Based on 0.17.1. Everything is drawn by `tools/make_assets.py`; nothing in the r
 - No noise, no blurred edges, no shading that follows the outline. Wear and screws only where the real thing has them.
 - What sticks out is modelled, what is flat is painted.
 - Every item fills its slot and stands in the middle of it (`fit()`).
+- In the hand an item shows its front to whoever holds it, and nothing of its body is below the picture. In an item frame it shows its front or its label (`in_hand()`; `AWAY` lists what points away from the player instead). To see all of them: self test `hands`.
 
 ## Done
 

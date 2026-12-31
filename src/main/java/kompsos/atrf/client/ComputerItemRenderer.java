@@ -47,6 +47,8 @@ public final class ComputerItemRenderer extends BlockEntityWithoutLevelRenderer 
         ComputerBlockEntity computer = shown.get(key);
         if (computer == null) shown.put(new Key(stack.getItem(), stack.copy().getComponents()), computer = create(stack));
         final BlockState state = computer.getBlockState();
+        // The item model holds it for an open screen. Shut, it is so low that it would be below the picture.
+        if (context.firstPerson() && state.getBlock() instanceof LaptopBlock && !state.getValue(LaptopBlock.OPEN)) pose.translate(0, 9 / 16.0, 0);
         if (state.getRenderShape() == RenderShape.MODEL) game.getBlockRenderer().renderSingleBlock(state, pose, buffers, light, overlay);
         if (computer instanceof DeskBlockEntity desk) game.getBlockEntityRenderDispatcher().getRenderer(desk).render(desk, 0, pose, buffers, light, overlay);
         else if (computer instanceof LaptopBlockEntity laptop) game.getBlockEntityRenderDispatcher().getRenderer(laptop).render(laptop, 0, pose, buffers, light, overlay);
