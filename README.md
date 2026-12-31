@@ -2,7 +2,7 @@
 
 Real computers for Minecraft, from the age of beige boxes. By Kompsos.
 
-Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.13.1.
+Minecraft 1.21.1, NeoForge 21.1.269 or newer. Version 0.18.0.
 
 ## Try it
 
@@ -42,14 +42,14 @@ settings in `untested/run`, so it can't harm the stable ones.
   Press Left Alt to walk around with it open, and Left Alt or a right-click to type again. The key is in the controls settings.
   It saves its files and stops when it leaves your inventory. Cables, discs and parts need it on a surface.
 - **Compick Prismario**: a faster laptop with a 60 minute battery and a disc drive in its side.
-- **Chestec Pallet 300**: an empty tower for a computer of your own. Fit a Gigablock or MineStar motherboard first, then
+- **Chestec Pallet 300**: an empty tower for a computer of your own. Fit a Gigablock or Asustone motherboard first, then
   the processor, memory, disk, graphics card and power supply. A processor has to match the socket of the board, and
   the power supply has to be strong enough.
 - **Hewlett-Pickaxe Netherserver LC** and **Sunflower Ultra Petal 2**: servers with six drive bays in the front. Disks slide in
   and out. Their system starts with its services running.
 - **Minestone install disc**: put it in the drive of a computer to install the system. Setup asks for the disk, the
   type (minimal, workstation or server) and a name. `system`, `package` and `service` change it later.
-- **ViewSculk 14 monitor, Dellslate keyboard and mouse**: separate pieces. Put them in blocks of their own, or
+- **Dellslate 14 monitor, keyboard and mouse**: separate pieces. Put them in blocks of their own, or
   click them onto the computer to share its block. Either way they need a **Display Cable** or a
   **Peripheral Cable** (8 blocks) to work. A monitor faces you when you place it, in 16 directions like a sign.
 - **Using it**: click the monitor or keyboard to use the computer in the world. Sneak and click for the full
@@ -61,12 +61,12 @@ settings in `untested/run`, so it can't harm the stable ones.
   The graphics card decides the size of the picture and the number of colors.
 - **3D cards**: the OCS Obsidian 3D draws solid shapes, and the Mvidibloc Rivet also puts pictures on them. Other cards draw
   lines instead. `caves` is a small block world to try them with, and `/usr/share/desktop/caves.c` shows how it is made.
-- **Network**: fit a 3Cobble EtherStone or a Golem Robotics IronLink, and run a **Network Cable** (32 blocks) to a **3Cobble hub** or
+- **Network**: fit a 3Cobble EtherStone or IronLink, and run a **Network Cable** (32 blocks) to a **3Cobble hub** or
   another computer. `network`, `files`, `mail` and the Network window find the other computers and share files and mail. Nothing
   leaves the game: the network only reaches computers in the same world.
-- **Phone**: a 3Cobble Dialstone or a Golem Courier modem and a **Phone Cable** (16 blocks) to a **Phone Jack** call the number of any other jack.
+- **Phone**: a 3Cobble Dialstone or Courier modem and a **Phone Cable** (16 blocks) to a **Phone Jack** call the number of any other jack.
 - **Sound**: the Creeptive Noteblaster plays songs. `play` lists them.
-- **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM and FM. The Hollowcrafters S-38 is an old tube
+- **Radios**: the Kenwoodland TS-440S sends and receives from 100 kHz to 148 MHz in AM and FM. The Kenwoodland S-38 is an old tube
   receiver. Both need an antenna and an **Antenna Cable** (48 blocks). Click the knobs to use them, or sneak and click for the close-up, which
   shows the signals nearby on the Kenwoodland. A lever that powers it keys a tone, for Morse code.
 - **Antennas**: the Cactuscraft Ringo whip hears all around, the Cactuscraft beam reaches farther where it points. Height and
@@ -74,51 +74,51 @@ settings in `untested/run`, so it can't harm the stable ones.
   Fourteen more kinds have frequencies they are made for: dipoles, an inverted V, a loop, a ground plane, a J-pole, a discone, a turnstile, a
   log periodic, a quad, a helix, a dish, and a telescope and rabbit ears that a click pulls out and a sneak click pushes in, which changes what they are
   best at. The tooltips say which frequencies. All hang on a wall when you click the side of a block.
-- **More radios**: the Midlantern CB, the Icoal 2100 for the 2 meter band, and the Redstone Shack Scanner that looks for stations by itself.
-- **Between radio and antenna**: an Amethytron amplifier (ten times the power), a tuner (an antenna works far outside its frequencies) and a switch for
+- **More radios**: the Kenwoodland CB, the 2100 for the 2 meter band, and the Redstone Shack Scanner that looks for stations by itself.
+- **Between radio and antenna**: a Kenwoodland amplifier (ten times the power), a tuner (an antenna works far outside its frequencies) and a switch for
   three antennas go into the antenna cable.
-- **Morse**: click the left half of the Vibroblock paddle for dots and the right half for dashes. It tells you what you sent.
+- **Morse**: click the left half of the Kenwoodland paddle for dots and the right half for dashes. It tells you what you sent.
 - **Unplugging**: click a plug to take it out and hold that end, or sneak and click it to take the whole cable.
-- **Text by radio**: the Tellystone 33 teletype sends what you type as two tones, and prints what the radio hears. Join it to a radio with an
+- **Text by radio**: the Xerocks 33 teletype sends what you type as two tones, and prints what the radio hears. Join it to a radio with an
   **Audio Cable** (16 blocks). Paper takes the print.
-- **Microphone**: join a Shurestone 55 to a radio or a television transmitter with an **Audio Cable**. It picks up the sounds of the game around it, such as mobs,
+- **Microphone**: join a Stony 55 to a radio or a television transmitter with an **Audio Cable**. It picks up the sounds of the game around it, such as mobs,
   footsteps, note blocks, jukeboxes and the speakers of computers, and the radio sends while there is something to hear. Click it to switch it
   off. It never uses the real microphone of a player. Rain, water and other sounds that only exist in a player's own game are not picked up.
-- **Photos by radio**: the Polarock 600 takes photos on paper. Lay one on a Xerocks Telecopier that is joined to a radio, and it goes out line by
+- **Photos by radio**: the Stony 600 takes photos on paper. Lay one on a Xerocks Telecopier that is joined to a radio, and it goes out line by
   line as sound. The one at the other end prints it.
-- **Computers by radio**: fit a Quartztronics SkyLink card, or put a Quartztronics TNC-1200 adapter box between a serial port and a radio. `radio` shows
+- **Computers by radio**: fit a Redstone Shack SkyLink card, or put a TNC-1200 adapter box between a serial port and a radio. `radio` shows
   what it does, `radio say` and `radio listen` are for text, `radio photo` for photos, `radio network on` joins the
   computers' network over the air, and `radio screen` shows it all. A Telecopier joined straight to the card scans and prints.
   Computers from before 0.8.1 get these commands when their system is installed again from the disc.
 - **Files on computers**: `open` shows or plays a file with the program that fits it, and so does a double click in Files. `view` shows PNG, JPEG, GIF
   and BMP pictures, `zip` and `unzip` pack and unpack, `play` plays `.wav` files, and `radio play` sends one through a radio card. Computers from
   before 0.10.0 need their system installed again from the disc.
-- **Printer**: join an Epstone LX-300 to a serial port with a **Serial Cable** and click it with paper. `print FILE` prints a text or a picture,
+- **Printer**: join a Xerocks LX-300 to a serial port with a **Serial Cable** and click it with paper. `print FILE` prints a text or a picture,
   `ls | print -` prints what a command says, and the editor of the desktop has a Print button. Click the printer to take the pages. Use one in the
   air to read it, or put it in an item frame.
 - **Spectrum analyzer**: a Hewlett-Pickaxe 8591 with an antenna shows every signal from 100 kHz to 1800 MHz and how strong it is. Its knob moves along
   the frequencies and the keys below it zoom. Click its screen for the close-up, with markers, a history and the strongest signals.
-- **Your own files**: use a Sandstone Cruiser USB drive (64 MB), a Verbatlith CD-RW (650 MB) or a Maxshell floppy disc (1.4 MB) in the air, and pick files
+- **Your own files**: use a Verbatlith Cruiser USB drive (64 MB), a Verbatlith CD-RW (650 MB) or a Verbatlith floppy disc (1.4 MB) in the air, and pick files
   from your real computer or drop them on the window. A USB drive goes into the socket in the front of a PC or the side of a laptop, a CD into the disc
-  drive, and a floppy disc into the Iomegalith Slab, an external drive with a **USB Cable**. The computer finds them in `/drives`, and with the
+  drive, and a floppy disc into the Verbatlith Slab, an external drive with a **USB Cable**. The computer finds them in `/drives`, and with the
   Drives button in Files. It can write to USB drives and floppy discs, and only read CDs. MP3, OGG, FLAC and WAV sounds become WAV files that the
   computers can play, and large pictures get smaller. Switch Convert off to keep files as they are. Then
   `towav song.mp3` makes a WAV file of it on the computer itself, which takes about twice as long as the sound. So does opening it in Files.
   Computers from before 0.11.1 only get this when their system is installed again from the disc.
-- **USB receiver**: the Netherelec SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
+- **USB receiver**: the Redstone Shack SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
   socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.
-- **Sticks for a laptop in your hands**: the Netherelec Pebble is a radio and the Hopperauge PocketTV a television, each in the USB socket itself, with no
+- **Sticks for a laptop in your hands**: the Redstone Shack Pebble is a radio and the Stony PocketTV a television, each in the USB socket itself, with no
   cable. Sneak and use the laptop in the air with a stick in the other hand to put it in, and with that hand empty to take it out. Then open `radio screen`
   or Television as with the SmartStone. They pay for being so small: their stub antenna hears a quarter as far as a whip and the walls around you count, the
   Pebble shows at most 1 MHz at once, their speaker is only heard within 8 blocks, and the battery lasts two thirds as long with the radio and half as long
   with the television. They only receive, and there is one socket, so it is one stick at a time.
-- **Television**: join a Stony StudioCam to a Harrisite TV-100 transmitter with a **Video Cable** (24 blocks), and the transmitter to an antenna.
+- **Television**: join a Stony StudioCam to a Stony TV-100 transmitter with a **Video Cable** (24 blocks), and the transmitter to an antenna.
   Click the camera to aim it where you look, sneak and click to zoom. A Stony Trinibrick with an antenna shows channels 2 to 69, and snow and
   ghosts when the signal is weak. Sound for the channel comes from the audio cable of the transmitter. A camera also plugs straight into a
   television: that is the VIDEO channel, before 2 and after 69. Click the buttons at the right of the set, or sneak and click for a close look.
 - **Camcorder**: use the Stony Handycart, and what you see goes out live on channel 3 to 13, for sets that aren't far away.
-- **Television on computers**: a Hopperauge WinTV card has an antenna and a video socket, and the SmartStone gets television too. Open Television
+- **Television on computers**: a Stony WinTV card has an antenna and a video socket, and the SmartStone gets television too. Open Television
   on the desktop, or type `tv` (computers from before 0.9.0 need their system installed again from the disc). The video socket of the card also gives out the computer's own screen, so a transmitter can send that.
 - **Cables** find their own way along floors and walls and never go through a block. If there is no way, or not enough cable, they say so. Use a cable in the air to lay it by hand instead: click the points it should pass,
   sneak and click to take the last one away.

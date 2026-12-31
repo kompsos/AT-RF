@@ -61,7 +61,7 @@ public final class ComputerScreen extends KeyboardScreen {
         g.pose().pushPose();
         g.pose().translate(4, middle - 7, 0);
         g.pose().scale(2, 2, 1);
-        g.drawString(font, computer.shownOn() instanceof LaptopBlockEntity portable ? portable.kind().model.brand().toUpperCase(java.util.Locale.ROOT) : "VIEWSCULK", 0, 0, laptop ? 0xFFC9CCD2 : 0xFF2F5FA8, false);
+        g.drawString(font, computer.shownOn() instanceof LaptopBlockEntity portable ? portable.kind().model.brand().toUpperCase(java.util.Locale.ROOT) : "DELLSLATE", 0, 0, laptop ? 0xFFC9CCD2 : 0xFF2F5FA8, false);
         g.pose().popPose();
         final boolean on = computer.getBlockState().getValue(DeskBlock.ON);
         final ComputerBlockEntity monitor = computer.shownOn();

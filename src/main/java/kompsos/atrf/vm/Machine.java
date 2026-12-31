@@ -138,7 +138,7 @@ public final class Machine {
                 .text("radio/free", ports.radio::room)
                 .stream("radio/scope", ports.radio::scope, null)
                 .text("radio/stations", ports.radio::stations)
-                .text("hardware/printer", () -> ports.printer.fitted ? "Epstone LX-300 dot matrix printer" : "none")
+                .text("hardware/printer", () -> ports.printer.fitted ? "Xerocks LX-300 dot matrix printer" : "none")
                 .text("printer/state", ports.printer::state)
                 .stream("printer/data", () -> new byte[0], ports.printer::load)
                 .add("printer/control", () -> "", ports.printer::command)

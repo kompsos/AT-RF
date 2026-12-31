@@ -52,7 +52,7 @@ public record MachineSpec(Model model, Chassis chassis, Part power, Part cpu, Li
         public static final Model GIGABLOCK_GA486 = new Model(
                 "Gigablock", "GA-486", "Gigablock AmberBIOS 2.10", 1992, "Gigablock GA-486", 128, 4, false, null, null, false);
         public static final Model MINESTAR_MS5 = new Model(
-                "MineStar", "MS-5 Creeper", "MineStar AmberBIOS 4.51", 1995, "MineStar MS-5 Creeper", 256, 4, false, null, null, false);
+                "Gigablock", "MS-5 Creeper", "Gigablock AmberBIOS 4.51", 1995, "Gigablock MS-5 Creeper", 256, 4, false, null, null, false);
         public static final Model NETHERSERVER_LC = new Model(
                 "Hewlett-Pickaxe", "Netherserver LC", "Hewlett-Pickaxe BIOS D.03.11", 1996, "Hewlett-Pickaxe D5 server board", 512, 4, true, null, null, false);
         public static final Model ULTRA_PETAL = new Model(

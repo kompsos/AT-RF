@@ -515,7 +515,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         ports.mouse = model().portable() || cables[MOUSE] != null;
         final FloppyDriveBlockEntity drive = usb(FloppyDriveBlockEntity.class);
         ports.floppy = drive == null ? null : drive.medium();
-        ports.floppyName = drive == null ? "none" : "Iomegalith Slab floppy drive";
+        ports.floppyName = drive == null ? "none" : "Verbatlith Slab floppy drive";
         for (int i = 0; i < Ports.COUNT; i++) {
             final BlockPos at = cables[i];
             if (at == null) {
@@ -802,7 +802,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         final Part card = machine.spec().card(Part.Role.TV);
         final SdrBlockEntity sdr = card == null ? usb(SdrBlockEntity.class) : null;
         final boolean pocket = card == null && sdr == null && hasStick(Part.Role.TV);
-        tv.kind = card != null ? card.label() : sdr != null ? "Netherelec SmartStone USB receiver" : pocket ? Part.HOPPERAUGE_POCKETTV.label() : "";
+        tv.kind = card != null ? card.label() : sdr != null ? "Redstone Shack SmartStone USB receiver" : pocket ? Part.HOPPERAUGE_POCKETTV.label() : "";
         final Feed feed = sdr == null && card != null ? Feed.from(level, worldPosition, cables[ANTENNA]) : null;
         final Air.Antenna antenna = pocket ? stub() : sdr != null ? sdr.aerial() : feed != null ? feed.antenna() : null;
         final boolean in = card != null && cables[VIDEO] != null;
@@ -824,7 +824,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         final Part card = machine.spec().card(Part.Role.RADIO);
         final SdrBlockEntity sdr = card == null || cables[AUDIO] == null ? usb(SdrBlockEntity.class) : null;
         if (sdr != null) {
-            radio.kind = "Netherelec SmartStone USB receiver";
+            radio.kind = "Redstone Shack SmartStone USB receiver";
             radio.fitted = true;
             radio.cable = sdr.wired(CableItem.Kind.ANTENNA);
             radio.tick(now, sdr.tuner.receive(now, worldPosition, worldPosition, hasCard(Part.Role.SOUND)), sdr.tuner);
@@ -846,7 +846,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             if (cables[i] == null || !level.isLoaded(cables[i]) || !(level.getBlockEntity(cables[i]) instanceof AdapterBlockEntity box)) continue;
             holder = box;
             cable = AdapterBlockEntity.AUDIO;
-            radio.kind = "Quartztronics TNC-1200 radio adapter";
+            radio.kind = "Redstone Shack TNC-1200 radio adapter";
             break;
         }
         radio.fitted = holder != null;

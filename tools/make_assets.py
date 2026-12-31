@@ -1877,121 +1877,44 @@ def brands():
     d.rectangle(R(1, 6.5, 15, 7.6), (74, 44, 18)); d.rectangle(R(6.5, 5.5, 9.5, 10), (206, 208, 214)); d.rectangle(R(7.4, 7.2, 8.6, 8.8), K)
     d = logo(W)                                                                 # Gigablock: G of blocks
     for x, y in ((4, 3), (6.7, 3), (9.4, 3), (4, 5.7), (4, 8.4), (4, 11.1), (6.7, 11.1), (9.4, 11.1), (9.4, 8.4)): d.rectangle(R(x, y, x + 2.4, y + 2.4), (31, 73, 176))
-    d = logo()                                                                  # MineStar
-    d.polygon([(32 + (29 if i % 2 == 0 else 12) * math.sin(i * math.pi / 5), 34 - (29 if i % 2 == 0 else 12) * math.cos(i * math.pi / 5)) for i in range(10)], W)
-    d.rectangle(R(6.4, 7, 7.4, 8.2), K); d.rectangle(R(8.8, 7, 9.8, 8.2), K); d.rectangle(R(7.4, 8.6, 8.8, 10.4), K)
     d = logo((27, 63, 122))   # Asustone: a stone with wings
     d.polygon(P((8, 4), (11, 8), (8, 13), (5, 8)), W); d.polygon(P((4.4, 7), (1.8, 4), (2.6, 9.6), (5, 11)), (150, 190, 240)); d.polygon(P((11.6, 7), (14.2, 4), (13.4, 9.6), (11, 11)), (150, 190, 240))
     d = logo()                                                                  # Inblock: a block in a ring
     d.ellipse((3, 12, 61, 52), outline=W, width=5); d.polygon(P((8, 4), (11.5, 5.8), (8, 7.6), (4.5, 5.8)), (190, 226, 255)); d.polygon(P((4.5, 5.8), (8, 7.6), (8, 12), (4.5, 10.2)), W); d.polygon(P((11.5, 5.8), (8, 7.6), (8, 12), (11.5, 10.2)), (140, 192, 236))
     d = logo((20, 14, 32))                                                      # OCS: a crying obsidian shard
     d.polygon(P((8, 2), (12.5, 7), (8, 14), (3.5, 7)), (122, 62, 220)); d.polygon(P((8, 2), (12.5, 7), (8, 8.5)), (190, 140, 255)); d.polygon(P((8, 2), (3.5, 7), (8, 8.5)), (154, 94, 244)); d.polygon(P((8, 14), (12.5, 7), (8, 8.5)), (92, 40, 180))
-    d = logo((184, 71, 42), "round")   # Cyrock: a C cut in rock
-    d.arc(R(3.4, 3.4, 12.6, 12.6), 45, 315, W, 10); d.polygon(P((9, 6.4), (11.6, 8), (9, 9.6)), (255, 206, 150))
     d = logo((22, 40, 12))                                                      # Mvidibloc: an eye
     d.polygon(P((2, 8), (6, 4), (14, 4), (14, 12), (6, 12)), (150, 220, 60)); d.ellipse((22, 20, 46, 44), (22, 40, 12)); d.ellipse((29, 27, 39, 37), W)
-    d = logo((35, 53, 107))   # Matrocks: rows of stones
-    for y in range(3):
-        for x in range(3): d.rounded_rectangle(R(3 + x * 3.6, 3 + y * 3.6, 5.8 + x * 3.6, 5.8 + y * 3.6), 3, W if x == y or x + y == 2 else (120, 150, 220))
-    d = logo((30, 111, 120), "round")   # Tridentite: a trident
-    d.line(P((8, 3), (8, 13.6)), W, 6); d.line(P((4.4, 4), (4.4, 7.4), (11.6, 7.4), (11.6, 4)), (150, 236, 230), 6, joint="curve")
-    d = logo((32, 18, 10))   # 3Dblaze: a cube on fire
-    d.polygon(P((8, 1.6), (11.6, 6.4), (8, 8), (4.4, 6.4)), (255, 176, 46)); d.polygon(P((3.6, 7), (7.7, 9), (7.7, 14), (3.6, 12)), (226, 96, 30)); d.polygon(P((12.4, 7), (8.3, 9), (8.3, 14), (12.4, 12)), (180, 58, 24))
     d = logo()                                                                  # Kingstone: a crown of stone
     d.polygon(P((2, 5), (5, 8.5), (8, 3), (11, 8.5), (14, 5), (13, 13), (3, 13)), (212, 214, 218)); d.rectangle(R(3, 11.4, 13, 13), (150, 152, 158))
     for x, y in ((2, 4.4), (8, 2.6), (14, 4.4)): d.ellipse((x * 4 - 5, y * 4 - 5, x * 4 + 5, y * 4 + 5), (255, 210, 80))
     d = logo((8, 40, 84), "round")                                              # Minecron: M in orbit
     d.line(P((4.5, 11.5), (5.5, 5), (8, 9.5), (10.5, 5), (11.5, 11.5)), (217, 240, 255), 7, joint="curve"); d.arc((6, 20, 58, 44), 150, 40, (90, 190, 255), 4)
-    d = logo((32, 36, 44), "round")   # Corsalt: a heap of salt
-    d.polygon(P((8, 4.4), (13, 12), (3, 12)), W); d.polygon(P((8, 4.4), (13, 12), (8, 12)), (206, 210, 218))
-    for x, y in ((4, 5), (11.4, 4.4), (12.6, 7)): d.rectangle(R(x, y, x + 1.1, y + 1.1), (242, 211, 74))
     d = logo((12, 78, 60), "round")                                             # Seagravel: waves over gravel
     for i, c in ((0, (150, 230, 200)), (1, (90, 190, 160))):
         for k in range(3): d.arc((8 + k * 16, 14 + i * 11, 24 + k * 16, 30 + i * 11), 180, 360, c, 5)
     for x, y, s in ((5, 11, 2.2), (7.6, 11.6, 2.6), (10.4, 11, 2)): d.ellipse(R(x, y, x + s, y + s * 0.8), (196, 196, 190))
     d = logo((245, 197, 66), "round")                                           # Western Diggital: a shovel like a sheriff
     d.line(P((8, 2.5), (8, 8.5)), (92, 60, 28), 7); d.polygon(P((5.4, 8), (10.6, 8), (10.2, 12), (8, 14), (5.8, 12)), (32, 56, 110)); d.rectangle(R(6.2, 2, 9.8, 3.2), (92, 60, 28))
-    d = logo((199, 100, 26))   # Maxtorch: a torch
-    d.rectangle(R(7, 7, 9, 14), (110, 72, 36)); d.rectangle(R(6.6, 4.6, 9.4, 7.4), (255, 226, 120)); d.polygon(P((8, 1.6), (10, 4.8), (6, 4.8)), W)
-    d = logo((75, 46, 131), "round")   # Quantumine: a shell with a gem in it
-    d.ellipse(R(2.6, 5.4, 13.4, 10.6), outline=(206, 180, 255), width=4); d.ellipse(R(5.4, 2.6, 10.6, 13.4), outline=(206, 180, 255), width=4); d.polygon(P((8, 6), (10, 8), (8, 10), (6, 8)), W)
-    d = logo((40, 6, 6), "round")                                               # Redsonic: a spark
-    d.polygon(P((9.5, 2), (4, 9), (7.4, 9), (6.2, 14), (12, 6.6), (8.6, 6.6)), (255, 96, 56))
-    d = logo()                                                                  # Enerminer: a gold nugget with plus and minus
-    d.polygon(P((4, 3), (11, 2), (15, 7), (12, 13), (5, 14), (1, 8)), (240, 180, 41)); d.polygon(P((4, 3), (11, 2), (9, 6), (4.5, 7)), (255, 222, 120)); d.rectangle(R(7, 7.6, 11, 9), K); d.rectangle(R(8.3, 6.3, 9.7, 10.3), K)
     d = logo((190, 196, 200))                                                   # 3Cobble
     for box in ((2, 2, 7, 6), (8, 2, 14, 5), (2, 7, 5, 13), (11, 9, 14, 14), (6, 12, 10, 14)): d.rounded_rectangle(R(*box), 5, (128, 134, 140))
     d.line(P((6, 5), (10.5, 5), (8.4, 8), (10.8, 9.6), (9.6, 11.8), (6, 11.8)), (24, 70, 78), 7, joint="curve")
-    d = logo((92, 102, 96))   # Realtuff: a rough block with a socket
-    d.rounded_rectangle(R(3, 3, 13, 13), 5, (150, 160, 152)); d.rectangle(R(5, 6, 11, 10.5), K); d.rectangle(R(6.6, 4.8, 9.4, 6), K)
-    for x in (5.8, 7.2, 8.6, 10): d.rectangle(R(x, 8.6, x + 0.6, 10.5), (240, 190, 80))
-    d = logo((228, 214, 196))                                                   # Golem Robotics
-    d.rectangle(R(3, 5.5, 13, 7), (110, 74, 42)); d.rectangle(R(4, 7.2, 6.4, 8.8), (190, 40, 30)); d.rectangle(R(9.6, 7.2, 12, 8.8), (190, 40, 30)); d.rectangle(R(6.8, 7.4, 9.2, 12.4), (186, 150, 116))
-    d = logo((61, 63, 143), "round")   # Adlith: a note of stone
-    d.rectangle(R(6, 3.6, 7.4, 11.4), W); d.rectangle(R(11, 3, 12.4, 10.4), W); d.polygon(P((6, 3.6), (12.4, 2.6), (12.4, 5), (6, 6)), W); d.ellipse(R(3.6, 9.8, 7.4, 12.8), (255, 233, 168)); d.ellipse(R(8.6, 8.8, 12.4, 11.8), (255, 233, 168))
     d = logo((16, 60, 22))                                                      # Creeptive: a creeper that plays
     for box in ((3.5, 4, 6.5, 7), (9.5, 4, 12.5, 7), (6.5, 7, 9.5, 11), (5, 9, 7, 13), (9, 9, 11, 13)): d.rectangle(R(*box), (126, 230, 120))
-    d = logo((4, 22, 28))                                                       # ViewSculk: a shrieking eye
-    d.ellipse((8, 16, 56, 48), outline=(56, 224, 216), width=5); d.ellipse((24, 24, 40, 40), (56, 224, 216)); d.ellipse((29, 29, 35, 35), W)
-    d = logo((243, 217, 164))                                                   # Hollowcrafters: a tube that glows
-    d.rounded_rectangle(R(5, 2.5, 11, 11), 11, (91, 42, 30)); d.rounded_rectangle(R(6, 3.5, 10, 10), 7, (255, 196, 110)); d.rectangle(R(7.2, 5, 8.8, 9), (200, 70, 30)); d.rectangle(R(5, 11, 11, 12.6), (60, 28, 20))
-    for x in (5.8, 7.6, 9.4): d.rectangle(R(x, 12.6, x + 0.8, 14.4), (60, 28, 20))
-    d = logo((255, 122, 42))                                                    # Kenwoodland: a dark oak that sends
-    d.polygon(P((8, 5), (12, 11), (4, 11)), (35, 38, 44)); d.rectangle(R(7.3, 11, 8.7, 14), (35, 38, 44)); d.arc(R(4.4, 2, 11.6, 9), 215, 325, W, 5); d.arc(R(2, -0.4, 14, 11.6), 222, 318, W, 5)
-    d = logo((31, 31, 34))   # Icoal: a coal that glows
-    d.polygon(P((4, 6), (8, 3.4), (12.4, 5.6), (13, 10.4), (8.6, 13), (3.6, 11)), (64, 64, 72)); d.line(P((5, 9.6), (7.6, 7.4), (9, 10), (12, 7.4)), (255, 92, 50), 5, joint="curve")
-    d = logo((140, 74, 18), "round")   # Midlantern: a lantern
-    d.rectangle(R(5, 5.4, 11, 13), (70, 74, 84)); d.rectangle(R(6, 6.6, 10, 11.8), (255, 206, 100)); d.arc(R(6, 2, 10, 7), 180, 360, W, 4)
-    d = logo((106, 63, 160))   # Amethytron: a cluster of crystals
-    for p, c in ((((8, 2), (10, 5), (9.4, 13), (6.6, 13), (6, 5)), (226, 196, 255)), (((3.4, 6), (5.4, 7.4), (6.4, 13), (4.4, 13)), (182, 136, 236)), (((12.6, 6), (10.6, 7.4), (9.6, 13), (11.6, 13)), (182, 136, 236))): d.polygon(P(*p), c)
-    d = logo((176, 138, 46))   # Vibroblock: a dot and a dash
-    d.ellipse(R(3, 6.4, 6.2, 9.6), K); d.rounded_rectangle(R(7.6, 6.4, 13.4, 9.6), 6, K)
-    d = logo(W, "round")                                                        # Cactuscraft: a cactus as an antenna
-    d.rounded_rectangle(R(6.8, 2.5, 9.2, 13.6), 5, (60, 122, 58)); d.line(P((4, 5), (4, 8.6), (7, 8.6)), (60, 122, 58), 7, joint="curve"); d.line(P((12, 4), (12, 7), (9, 7)), (60, 122, 58), 7, joint="curve")
-    d = logo((22, 62, 108))                                                     # Skyhopper: a dish that catches a star
-    d.pieslice(R(2, 3.5, 12, 13.5), 45, 225, W); d.line(P((7, 8.5), (10.5, 5)), W, 4); d.polygon(P((12, 1.6), (12.7, 3.3), (14.4, 4), (12.7, 4.7), (12, 6.4), (11.3, 4.7), (9.6, 4), (11.3, 3.3)), (255, 206, 48)); d.rectangle(R(5, 12.4, 9, 13.6), W)
-    d = logo(W, "round")                                                        # Redstone Shack: a red ring with an R
-    d.ellipse((7, 7, 56, 56), outline=(179, 38, 30), width=6); d.rectangle(R(5.6, 4.6, 7.4, 11.6), (179, 38, 30)); d.arc(R(5, 4.6, 10.8, 9), 270, 90, (179, 38, 30), 7); d.line(P((7.6, 8.4), (10.4, 11.4)), (179, 38, 30), 7)
-    d = logo((206, 198, 172))                                                   # Tellystone: a sheet with holes and letters
-    d.rectangle(R(3.5, 2.5, 12.5, 13.5), W)
-    for y in (3.4, 5.8, 8.2, 10.6): d.ellipse(R(4.2, y, 5.6, y + 1.4), (142, 138, 124))
-    for y, x in ((3.8, 11), (6.2, 9.6), (8.6, 11.4), (11, 8.4)): d.rectangle(R(6.6, y, x, y + 0.9), K)
-    d = logo()                                                                  # Xerocks: a rock and its copy
-    d.polygon(P((2, 9), (4.5, 3), (9, 3.5), (10.5, 9)), W); d.polygon(P((6, 14), (8.5, 7.6), (13, 8), (14.6, 14)), (255, 190, 180))
-    d = logo()                                                                  # Quartztronics: a crystal between two waves
-    d.polygon(P((8, 1.5), (10.6, 5), (10.6, 11), (8, 14.5), (5.4, 11), (5.4, 5)), W); d.polygon(P((8, 1.5), (10.6, 5), (8, 6.4), (5.4, 5)), (236, 200, 236)); d.polygon(P((8, 6.4), (10.6, 5), (10.6, 11), (8, 14.5)), (214, 168, 214))
-    d.arc(R(0.5, 4, 5, 12), 100, 260, (244, 190, 90), 6); d.arc(R(11, 4, 15.5, 12), 280, 80, (244, 190, 90), 6)
-    d = logo((110, 20, 35))                                                     # Netherelec: a flame that hears
-    d.polygon(P((8, 2), (11.5, 7.5), (10.6, 12), (8, 14), (5.4, 12), (4.5, 7.5)), (255, 140, 60)); d.polygon(P((8, 6.5), (10, 10), (8, 13), (6, 10)), (255, 226, 140))
-    d.arc(R(0.5, 3.5, 6, 12.5), 110, 250, W, 5); d.arc(R(10, 3.5, 15.5, 12.5), 290, 70, W, 5)
-    d = logo((30, 30, 34))                                                      # Polarock: a photo with stripes
-    d.rectangle(R(3, 2, 13, 14), W); d.rectangle(R(4.2, 3.2, 11.8, 10.4), (90, 160, 210)); d.polygon(P((4.2, 10.4), (7.4, 6), (9.4, 8.4), (10.4, 7.2), (11.8, 9), (11.8, 10.4)), (90, 100, 96))
-    for i, c in enumerate(((226, 60, 48), (246, 200, 60), (90, 180, 80), (60, 130, 210))): d.rectangle(R(4.2 + i * 1.9, 11.6, 6.1 + i * 1.9, 12.8), c)
-    d = logo((22, 26, 34))                                                      # Stony: a stone with a lens
-    d.polygon(P((3, 6), (6, 2.5), (11, 2.5), (14, 6.5), (13, 12), (8, 14), (3.5, 12)), (150, 154, 162)); d.polygon(P((3, 6), (6, 2.5), (11, 2.5), (8, 6)), (196, 200, 208)); d.ellipse(R(5.4, 5.4, 11, 11), (30, 48, 96)); d.ellipse(R(6.6, 6.4, 8.2, 8), (190, 214, 240))
-    d = logo((180, 84, 40), "round")                                            # Harrisite: a mast that sends
-    d.polygon(P((8, 4), (11, 14), (5, 14)), W); d.polygon(P((8, 8), (9.3, 13), (6.7, 13)), (180, 84, 40)); d.arc(R(4, 1, 12, 8), 200, 340, W, 5)
-    d = logo((40, 96, 108))                                                     # Hopperauge: an eye in a hopper
-    d.polygon(P((2, 3), (14, 3), (12.5, 8), (10, 10.5), (10, 14), (6, 14), (6, 10.5), (3.5, 8)), (70, 74, 82)); d.ellipse(R(4.5, 3.6, 11.5, 9.4), W); d.ellipse(R(6.4, 4.6, 9.6, 8.4), (40, 150, 170)); d.ellipse(R(7.2, 5.6, 8.8, 7.4), K)
-    d = logo((74, 78, 87), "round")                                             # Shurestone: a ribbed microphone
-    d.rounded_rectangle(R(5, 2.5, 11, 10.5), 12, (222, 225, 232)); d.rectangle(R(7.6, 10.5, 8.4, 13), W); d.rectangle(R(5.5, 12.6, 10.5, 13.6), W)
-    for x in (6, 7.4, 8.8, 10): d.line(P((x, 4), (x, 9)), (50, 53, 60), 2)
     d = logo((42, 63, 143), "round")                                            # Verbatlith: a disc in a stone
     d.ellipse(R(3, 3, 13, 13), (206, 214, 226)); d.pieslice(R(3, 3, 13, 13), 200, 250, (250, 220, 130)); d.pieslice(R(3, 3, 13, 13), 20, 70, (150, 190, 250)); d.ellipse(R(6.4, 6.4, 9.6, 9.6), (42, 63, 143)); d.ellipse(R(7.3, 7.3, 8.7, 8.7), W)
-    d = logo((201, 168, 92))                                                    # Sandstone: layers with a face
-    for y, c in ((3, (232, 206, 140)), (6.4, (176, 140, 70)), (9.8, (232, 206, 140))): d.rectangle(R(3, y, 13, y + 2.6), c)
-    d.rectangle(R(5, 7, 6.6, 8.4), (90, 62, 24)); d.rectangle(R(9.4, 7, 11, 8.4), (90, 62, 24))
-    d = logo((22, 24, 28))                                                      # Maxshell: a shell that bursts
-    for x, y in ((8, 2), (13, 4.5), (14, 9), (11, 13.4), (5, 13.4), (2, 9), (3, 4.5)): d.line(P((8, 8.4), (x, y)), (232, 178, 58), 5)
-    d.ellipse(R(5, 5.4, 11, 11.4), (240, 214, 140)); d.ellipse(R(6.6, 7, 9.4, 9.8), (22, 24, 28))
-    d = logo((44, 110, 142))                                                    # Iomegalith: a standing stone on a slab
-    d.polygon(P((6, 2.5), (10, 3.2), (10.6, 11), (5.4, 11)), (222, 230, 236)); d.polygon(P((8.4, 2.9), (10, 3.2), (10.6, 11), (8.6, 11)), (164, 180, 192)); d.rectangle(R(2.6, 11, 13.4, 13.6), W)
-    d = logo((29, 63, 140))                                                     # Epstone: a sheet of dots out of a stone
-    d.rectangle(R(4.6, 2, 11.4, 10), W); d.rectangle(R(2.4, 9.4, 13.6, 13.6), (150, 158, 172)); d.rectangle(R(2.4, 9.4, 13.6, 10.6), (196, 202, 212))
-    for y in (3.4, 5.2, 7):
-        for x in (5.8, 7.4, 9): d.ellipse(R(x, y, x + 1.1, y + 1.1), (29, 63, 140))
     d = logo()                                                                  # Microbloc: four blocks
     for x, y, c in ((2, 2, (126, 190, 80)), (8.5, 2, (150, 110, 72)), (2, 8.5, (142, 146, 152)), (8.5, 8.5, (92, 206, 220))): d.rectangle(R(x, y, x + 5.5, y + 5.5), c)
+    d = logo((255, 122, 42))                                                    # Kenwoodland: a dark oak that sends
+    d.polygon(P((8, 5), (12, 11), (4, 11)), (35, 38, 44)); d.rectangle(R(7.3, 11, 8.7, 14), (35, 38, 44)); d.arc(R(4.4, 2, 11.6, 9), 215, 325, W, 5); d.arc(R(2, -0.4, 14, 11.6), 222, 318, W, 5)
+    d = logo(W, "round")                                                        # Cactuscraft: a cactus as an antenna
+    d.rounded_rectangle(R(6.8, 2.5, 9.2, 13.6), 5, (60, 122, 58)); d.line(P((4, 5), (4, 8.6), (7, 8.6)), (60, 122, 58), 7, joint="curve"); d.line(P((12, 4), (12, 7), (9, 7)), (60, 122, 58), 7, joint="curve")
+    d = logo(W, "round")                                                        # Redstone Shack: a red ring with an R
+    d.ellipse((7, 7, 56, 56), outline=(179, 38, 30), width=6); d.rectangle(R(5.6, 4.6, 7.4, 11.6), (179, 38, 30)); d.arc(R(5, 4.6, 10.8, 9), 270, 90, (179, 38, 30), 7); d.line(P((7.6, 8.4), (10.4, 11.4)), (179, 38, 30), 7)
+    d = logo((22, 26, 34))                                                      # Stony: a stone with a lens
+    d.polygon(P((3, 6), (6, 2.5), (11, 2.5), (14, 6.5), (13, 12), (8, 14), (3.5, 12)), (150, 154, 162)); d.polygon(P((3, 6), (6, 2.5), (11, 2.5), (8, 6)), (196, 200, 208)); d.ellipse(R(5.4, 5.4, 11, 11), (30, 48, 96)); d.ellipse(R(6.6, 6.4, 8.2, 8), (190, 214, 240))
+    d = logo()                                                                  # Xerocks: a rock and its copy
+    d.polygon(P((2, 9), (4.5, 3), (9, 3.5), (10.5, 9)), W); d.polygon(P((6, 14), (8.5, 7.6), (13, 8), (14.6, 14)), (255, 190, 180))
     d = logo()                                                                  # No brand: a plug
     d.rounded_rectangle(R(5, 6, 11, 11), 6, W); d.rectangle(R(6, 3, 7.2, 6), (200, 204, 210)); d.rectangle(R(8.8, 3, 10, 6), (200, 204, 210)); d.line(P((8, 11), (8, 15)), W, 6)
 

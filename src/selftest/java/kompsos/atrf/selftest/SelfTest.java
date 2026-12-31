@@ -1636,7 +1636,7 @@ public final class SelfTest {
             step("still shelves", () -> {}, () -> ((CreativeModeInventoryScreen) GAME.screen).getMenu().items.size() % 9 == 0, 5);
             picture("ec-" + kind.toLowerCase(java.util.Locale.ROOT).replace(' ', '-'));
         }
-        step("search", () -> "modem golem".chars().forEach(c -> GAME.screen.charTyped((char) c, 0)), () -> shelf(0) == Brand.GOLEM && ((CreativeModeInventoryScreen) GAME.screen).getMenu().items.size() == 18, 10);
+        step("search", () -> "modem courier".chars().forEach(c -> GAME.screen.charTyped((char) c, 0)), () -> shelf(0) == Brand.COBBLE && ((CreativeModeInventoryScreen) GAME.screen).getMenu().items.size() == 18, 10);
         picture("ed-search");
         step("search for nothing", () -> "zz".chars().forEach(c -> GAME.screen.charTyped((char) c, 0)), () -> GAME.screen instanceof CreativeModeInventoryScreen screen && screen.getMenu().slots.getFirst().getItem().isEmpty(), 10);
         step("everything again", () -> shelfClick(b -> b.getMessage().getString().equals("Everything"), 0.5, 0.5), () -> shelf(0) == Brand.DELLSLATE, 10);
@@ -2076,7 +2076,7 @@ public final class SelfTest {
         command("clear; cat /drives/usb/hello.txt /drives/cd/hello.txt; ls /drives/usb");
         step("it reads them", () -> RESULTS.add(text().strip()), () -> text().split("hello from outside", -1).length == 3 && text().contains("photo.png"), 100);
         command("clear; echo $(cat /drives/usb/large_file_1_.bin | md5sum); cp /drives/usb/hello.txt /drives/floppy/copy.txt; sync; cat /drives/floppy/copy.txt; hardware | tail -6");
-        step("the large file is whole", () -> RESULTS.add(text().strip()), () -> text().contains(md5(large)) && text().contains("hello from outside") && text().contains("Iomegalith"), 600);
+        step("the large file is whole", () -> RESULTS.add(text().strip()), () -> text().contains(md5(large)) && text().contains("hello from outside") && text().contains("Verbatlith"), 600);
         step("nothing outside of the drives", () -> {}, null, 1);
         command("clear; ls /drives/usb/../../../../../.. ; ls /drives/usb/../..; cat /drives/usb/../../../../run/options.txt; ln -s /../../../../run /drives/usb/link; echo end");
         step("a way out leads nowhere", () -> RESULTS.add(text().strip()), () -> text().contains("end") && !text().contains("guiScale"), 100);
