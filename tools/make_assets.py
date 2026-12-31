@@ -297,8 +297,26 @@ HELD = {"thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 2.
         "ground": {"translation": [0, 3, 0], "scale": [0.25] * 3}, "fixed": {"rotation": [0, 180, 0], "scale": [0.5] * 3}}
 
 
-def live_item(name, texture, gui):
-    """An item that the renderer of its block draws, so that it looks the way the block did."""
+def seen(points, turn):
+    """Where points land on the screen, across and up, after a model is turned in the inventory."""
+    rx, ry, rz = (math.radians(a) for a in turn)
+    for x, y, z in points:
+        x, y, z = x - 8, y - 8, z - 8
+        x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+        x, z = x * math.cos(ry) + z * math.sin(ry), z * math.cos(ry) - x * math.sin(ry)
+        yield x, y * math.cos(rx) - z * math.sin(rx)
+
+
+def slot_view(points, turn, room=14.8, most=4):
+    """Fills a slot of the inventory with it, in the middle. The game allows no scale above 4."""
+    sides = list(zip(*seen(points, turn)))
+    scale = min(most, room / max(0.1, *(max(c) - min(c) for c in sides)))
+    return {"rotation": list(turn), "translation": [round(-scale * (max(c) + min(c)) / 2, 2) for c in sides] + [0], "scale": [round(scale, 3)] * 3}
+
+
+def live_item(name, texture, low, high, turn=(30, 225, 0)):
+    """An item that the renderer of its block draws, so that it looks the way the block did. low and high are the corners of what it shows."""
+    gui = slot_view([[(low, high)[i >> k & 1][k] for k in range(3)] for i in range(8)], turn)
     write(ASSETS / f"models/item/{name}.json", {"parent": "builtin/entity", "gui_light": "side", "textures": {"particle": texture},
                                                 "display": {**HELD, "gui": gui}})
 
@@ -411,7 +429,7 @@ def flat_case(name="dellslate_433d", CASE=CASE, badge=None, lid_paint=None, plat
     a.save_texture()
     a.model(f"block/{name}_case", BEHIND)
     lid(name, body, lid_paint or (lambda f: slits(f, 6, 30, 22, 38, body)))
-    live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3})
+    live_item(name, f"atrf:block/{name}", (1, 0, 3.8), (15, 4, 15))
 
 
 def lid(name, color, paint=None):
@@ -469,7 +487,7 @@ def tower_case(name, color, front, lid_paint=None, side_paint=None, plate=None, 
     a.save_texture()
     a.model(f"block/{name}_case", BEHIND)
     lid(name, color, lid_paint)
-    live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [3, 0.5, 0], "scale": [0.72] * 3})
+    live_item(name, f"atrf:block/{name}", (0.6, 0, 3.6), (5.4, 14, 15))
 
 
 def server_case(name, color, grille, badge):
@@ -531,7 +549,7 @@ def server_case(name, color, grille, badge):
     a.save_texture()
     a.model(f"block/{name}_case", BEHIND)
     lid(name, color)
-    live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [0, 0.3, 0], "scale": [0.6] * 3})
+    live_item(name, f"atrf:block/{name}", (0.5, 0, 3.8), (15.5, 14, 15))
 
 
 def cases():
@@ -648,7 +666,7 @@ def boards():
             for x in range(g.w):
                 for y in range(g.h):
                     ring = min(x, y, g.w - 1 - x, g.h - 1 - y)
-                    if 1 <= ring <= 3 and (x + y) % 2: g.dot(x, y, tint(socket, -96))
+                    if 1 <= ring <= 3 and x % 2 and y % 2: g.dot(x, y, tint(socket, -96))
                     elif ring > 3: g.dot(x, y, tint(socket, -40))
             g.dot(1, 1, socket)
         box([6, 0.9, 6], [9.5, 1.15, 9.5], socket, skip=("down",), paint={"up": px(holes)})
@@ -715,35 +733,28 @@ def boards():
 ROUND = set()  # Names of discs
 
 
-def fit(room=14.8, most=4):
-    """Makes every model fill its slot in the inventory and stand in the middle of it. The game allows no scale above 4."""
+def fit():
+    """Makes every model fill its slot in the inventory and stand in the middle of it."""
     for path in sorted((ASSETS / "models/item").glob("*.json")):
         own = whole = json.loads(path.read_text(encoding="utf-8"))
-        while "elements" not in whole and "/" in whole.get("parent", "") and ":" in whole["parent"]:
+        while "elements" not in whole and ":" in whole.get("parent", ""):
             up = ASSETS / f"models/{whole['parent'].split(':')[1]}.json"
             if not up.exists(): break
             up = json.loads(up.read_text(encoding="utf-8"))
             whole = {**up, "display": {**up.get("display", {}), **whole.get("display", {})}}
         gui = whole.get("display", {}).get("gui")
         if "elements" not in whole or not gui: continue
-        rx, ry, rz = (math.radians(a) for a in gui.get("rotation", (0, 0, 0)))
-        xs, ys = [], []
+        points = []
         for e in whole["elements"]:
             for i in range(8):
                 p, turn = [(e["from"], e["to"])[i >> k & 1][k] for k in range(3)], e.get("rotation")
                 if turn:
-                    k, a = "xyz".index(turn["axis"]), math.radians(turn["angle"])
+                    k, a, o = "xyz".index(turn["axis"]), math.radians(turn["angle"]), turn["origin"]
                     u, v = (k + 1) % 3, (k + 2) % 3
-                    du, dv = p[u] - turn["origin"][u], p[v] - turn["origin"][v]
-                    p[u], p[v] = turn["origin"][u] + du * math.cos(a) - dv * math.sin(a), turn["origin"][v] + du * math.sin(a) + dv * math.cos(a)
-                x, y, z = (c - 8 for c in p)
-                x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
-                x, z = x * math.cos(ry) + z * math.sin(ry), z * math.cos(ry) - x * math.sin(ry)
-                xs.append(x); ys.append(y * math.cos(rx) - z * math.sin(rx))
-        wide, high = max(xs) - min(xs), max(ys) - min(ys)
-        scale = min(most, room / max(wide, high, 0.1))
-        if path.stem in ROUND: scale = min(most, scale * 1.18)  # Their corners are empty
-        own.setdefault("display", {})["gui"] = {**gui, "translation": [round(-scale * (max(c) + min(c)) / 2, 2) for c in (xs, ys)] + [0], "scale": [round(scale, 3)] * 3}
+                    du, dv = p[u] - o[u], p[v] - o[v]
+                    p[u], p[v] = o[u] + du * math.cos(a) - dv * math.sin(a), o[v] + du * math.sin(a) + dv * math.cos(a)
+                points.append(p)
+        own.setdefault("display", {})["gui"] = slot_view(points, gui.get("rotation", (0, 0, 0)), 17.5 if path.stem in ROUND else 14.8)  # The corners of discs are empty
         write(path, own)
 
 
@@ -791,7 +802,7 @@ def disc(name="minestone_disc", label=(104, 186, 78), tone=(0, 0, 0), art=None):
         a.box([mid - half, 7.96, mid - R], [mid + half, 8.04, mid + R], (222, 226, 232), skip=("up", "down", "east", "west"), **k)
         a.box([mid - R, 7.96, mid - half], [mid + R, 8.04, mid + half], (222, 226, 232), skip=("up", "down", "north", "south"), **k)
     a.save_texture()
-    a.model(f"item/{name}", display={**big(3.6), "gui": {"rotation": [60, 25, 0], "scale": [3.6] * 3}})
+    a.model(f"item/{name}", display={**big(3.6), "gui": {"rotation": [60, 205, 0], "scale": [3.6] * 3}})
 
 
 def monitor():
@@ -833,7 +844,7 @@ def monitor():
     a.box([3, 9.4, 10.4], [13, 11.4, 15.05], back, paint={"up": px(lambda g: [g.rect(x, 2, x + 1, g.h - 2, tint(back, -78)) for x in range(3, g.w - 3, 2)])}, skip=("down", "north"), turn=("x", 22.5, (8, 11.4, 10.4)))
     a.save()
     a.model("item/viewsculk_14", (0, 2, -2), display={
-        "gui": {"rotation": [30, 45, 0], "scale": [0.68] * 3},
+        "gui": {"rotation": [30, 225, 0], "scale": [0.68] * 3},
         "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
 
 
@@ -994,7 +1005,7 @@ def laptop(name, GREY, KEY, NUB, LOGO, ENTER, ribbed=False):
     c.save_texture()
     c.model(f"block/{name}_cover")
 
-    live_item(name, f"atrf:block/{name}", {"rotation": [25, 35, 0], "translation": [0, 0.5, 0], "scale": [0.72] * 3})
+    live_item(name, f"atrf:block/{name}", (1, 0, 2), (15, 12, 14.5), (25, 215, 0))
     write(ASSETS / f"models/block/{name}.json", {"textures": {"particle": f"atrf:block/{name}"}})
     write(ASSETS / f"blockstates/{name}.json", {"variants": {"": {"model": f"atrf:block/{name}"}}})
 
