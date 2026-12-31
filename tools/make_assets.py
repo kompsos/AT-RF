@@ -1607,22 +1607,22 @@ def flat():
     cable("audio_cable", ("..s..", "..x..", "..s..", ".ABC.", ".ABC."), hood((201, 85, 60)), dark)
     cable("video_cable", ("..s..", ".smm.", ".ABC.", ".ABC.", "..C.."), hood((232, 196, 50)), dark)
     sprite("screwdriver", ["................",
-                           "...........hh...",
-                           "..........hrrh..",
-                           ".........hrlrrh.",
-                           "........hrlrrrh.",
-                           ".......hrlrrrh..",
-                           ".......hrrrrh...",
-                           "........hrrh....",
-                           ".......ssh......",
-                           "......sg........",
-                           ".....sg.........",
-                           "....sg..........",
-                           "...sg...........",
-                           "..sg............",
-                           "..g.............",
-                           "................"],
-           {"h": (124, 36, 28), "r": (184, 58, 46), "l": (220, 100, 84), "s": (214, 218, 224), "g": (140, 144, 151)}, "item/handheld")
+                           "............st..",
+                           "...........sst..",
+                           "..........gsg...",
+                           ".........gsg....",
+                           "........gsg.....",
+                           ".......gsg......",
+                           "......gsg.......",
+                           ".....hhg........",
+                           "....hlrh........",
+                           "...hlrdh........",
+                           "..hlrdrh........",
+                           ".hlrdrh.........",
+                           ".hrdrh..........",
+                           ".hhhh...........",
+                           "................"],  # The handle is at the bottom, where the hand holds it
+           {"h": (124, 36, 28), "r": (184, 58, 46), "l": (220, 100, 84), "d": (152, 44, 35), "s": (214, 218, 224), "g": (140, 144, 151), "t": (104, 108, 118)}, "item/handheld")
     sprite("page", ["................",
                     "..eeeeeeeeeee...",
                     "..hwwwwwwwwwhe..",
@@ -1687,7 +1687,7 @@ def aerial(name, top, wall, head, scale, up, foot, fixed=False, cap=None, drawn=
                         **({"rotation": {**e["rotation"], "origin": [e["rotation"]["origin"][0], e["rotation"]["origin"][1], e["rotation"]["origin"][2] + wall - 8]}} if "rotation" in e else {})} for e in tops]
     save(f"block/{name}_wall", held)
     if not fixed and not drawn: save(f"block/{name}_head", tops)
-    save(f"item/{name}", ground + tops, display={"gui": {"rotation": [30, 225, 0], "translation": [0, up, 0], "scale": [scale] * 3}})
+    save(f"item/{name}", ground + tops, display={"gui": {"rotation": [30, 45 if "dish" in name else 225, 0], "translation": [0, up, 0], "scale": [scale] * 3}})  # A dish shows its hollow side
     wall_state(name)
 
 
@@ -1818,12 +1818,12 @@ def antennas(foot):
             while i < n:
                 k, z = i, level(i, j)
                 while k < n and level(k, j) == z: k += 1
-                if z is not None: a.box([8 + (i - n / 2) * cell, y + (j - n / 2) * cell, 3.9 + z * 0.75], [8 + (k - n / 2) * cell, y + (j + 1 - n / 2) * cell, 5.5 + z * 0.75], tint((224, 227, 230), -3 * z) if z < 7 else (168, 174, 182), mat="flat")
+                if z is not None: a.box([8 + (i - n / 2) * cell, y + (j - n / 2) * cell, 9 + z * 0.75], [8 + (k - n / 2) * cell, y + (j + 1 - n / 2) * cell, 10.6 + z * 0.75], tint((224, 227, 230), -3 * z) if z < 7 else (168, 174, 182), mat="flat")
                 i = k
-        a.box([6.4, y - 1.6, 2.6], [9.6, y + 1.6, 4], dark); a.box([7.2, 13, 2.6], [8.8, y - 1.6, 5], dark); a.box([7.2, 13, 5], [8.8, 14.4, 8.8], dark)
-        a.box([7.7, y - 0.3, 5.4], [8.3, y + 0.3, 16], ALU, mat="flat")
-        for s in (-1, 1): a.box([8 + s * 3.9 - 3.9, y - 0.2, 12.4], [8 + s * 3.9 + 3.9, y + 0.2, 12.8], ALU, turn=("y", 45 * s, (8 + s * 3.9, y, 12.6)), mat="flat")  # Two struts from the rim
-        a.box([6.9, y - 1.1, 15.4], [9.1, y + 1.1, 17.6], (56, 60, 68)); a.box([7.2, y - 0.8, 14.8], [8.8, y + 0.8, 15.4], GOLD)
+        a.box([6.4, y - 1.6, 7.7], [9.6, y + 1.6, 9.1], dark); a.box([7.1, 12.4, 7.1], [8.9, y + 1, 8.9], dark)  # The bowl stands in front of the mast, on a bracket
+        a.box([7.7, y - 0.3, 10.5], [8.3, y + 0.3, 21.1], ALU, mat="flat")
+        for s in (-1, 1): a.box([8 + s * 3.9 - 3.9, y - 0.2, 17.5], [8 + s * 3.9 + 3.9, y + 0.2, 17.9], ALU, turn=("y", 45 * s, (8 + s * 3.9, y, 17.7)), mat="flat")  # Two struts from the rim
+        a.box([6.9, y - 1.1, 20.5], [9.1, y + 1.1, 22.7], (56, 60, 68)); a.box([7.2, y - 0.8, 19.9], [8.8, y + 0.8, 20.5], GOLD)
     A = lambda name, top, wall, head, scale, up, **kw: aerial(name, top, wall, head, scale, up, foot, **kw)
     A("cactuscraft_dipole", 14, -3, dipole, 0.42, -1); A("cactuscraft_folded_dipole", 13.4, 0, folded, 0.48, -1.5); A("cactuscraft_inverted_v", 14, 3, inverted, 0.44, -4)
     A("cactuscraft_loop", 14, 6, loop, 0.48, -3.5); A("cactuscraft_ground_plane", 13, 7, ground_plane, 0.46, -3.6); A("cactuscraft_j_pole", 9, 8, j_pole, 0.46, -3.8)
