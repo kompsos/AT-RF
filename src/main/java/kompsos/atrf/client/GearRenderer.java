@@ -152,7 +152,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
             return;
         }
         final boolean big = feed.gear == Gear.AMETHYTRON_AMPLIFIER;
-        lamp(stack, buffers, big ? 2.4F : 4, big ? 1.4F : 0.9F, big ? 3 : 4, 0.6F, feed.on(), 0xC58CFF, light);
+        lamp(stack, buffers, big ? 2.4F : 4, big ? 1.4F : 0.9F, big ? 3 : 4, 0.6F, feed.on(), 0xFF7A2A, light);
         // The needle of the meter
         stack.pushPose();
         stack.translate(big ? 11.5 : 10.5, big ? 3.5 : 1.75, big ? 2.94 : 3.94);

@@ -566,7 +566,7 @@ def boards():
     board("asustone_p55", (38, 42, 60), (86, 94, 128), (90, 130, 200), ["ww.", "w.w", "ww."], True)
     board("gigablock_ga586", (36, 88, 184), (82, 134, 222), (212, 140, 40), ["yyy", "y..", "y.y", "yyy"], True)
     board("asustone_xg", (30, 32, 38), (90, 92, 100), GOLD, ["y.y", ".y.", "y.y"], True)
-    board("minestar_ms5", (150, 34, 34), (194, 70, 62), (60, 60, 68), ["k..k", ".kk.", "kkkk", "k..k"], True)
+    board("minestar_ms5", (28, 66, 140), (74, 116, 196), (60, 60, 68), ["k..k", ".kk.", "kkkk", "k..k"], True)
 
 
 def disc(name="minestone_disc", label=(104, 186, 78), tone=(0, 0, 0)):
@@ -613,7 +613,7 @@ def monitor():
                 elif 11 < d < 14: f.dot(x, y, (38, 44, 45))
 
     def chin(f):
-        f.rect(3, 2, 8, 6, (20, 120, 130)); f.rect(4, 3, 7, 5, (41, 223, 235))
+        f.rect(3, 2, 8, 6, (47, 55, 68)); f.rect(4, 3, 7, 5, (134, 150, 176))
         f.rect(10, 3, 22, 4, tint(CASE, -70)); f.rect(10, 5, 18, 6, tint(CASE, -44))
         for x in (28, 33): f.rect(x, 2, x + 3, 6, tint(CASE, -56)); f.rect(x, 2, x + 3, 3, tint(CASE, -86)); f.dot(x + 1, 4, tint(CASE, 20))  # Brightness and contrast
 
@@ -910,7 +910,7 @@ def parts():
                        "ocs_obelisk_100": cpu((38, 28, 60), "", dark, pins=4), "inblock_pentablock_pro_200": cpu((196, 170, 96), "", (214, 178, 84), fins=5, fan=GOLD),
                        "inblock_i486sx_25": cpu((120, 114, 124), "", lid=(170, 172, 178)), "inblock_i486dx4_100": cpu((104, 96, 112), "", (48, 98, 184), fins=5),
                        "ocs_shard_5x_133": cpu((59, 42, 84), "", (150, 84, 230), pins=3, fan=(190, 140, 255)), "inblock_pentablock_100": cpu((160, 142, 102), "", (196, 178, 120), fins=4),
-                       "cyrock_6b86_166": cpu((146, 110, 92), "", (196, 92, 54), pins=4), "inblock_pentablock_mmx_233": cpu((36, 60, 52), "", (200, 204, 212), fins=5, fan=(226, 178, 48)),
+                       "cyrock_6b86_166": cpu((66, 44, 92), "", (150, 84, 230), pins=4), "inblock_pentablock_mmx_233": cpu((36, 60, 52), "", (200, 204, 212), fins=5, fan=(226, 178, 48)),
                        "ocs_obelisk_k6_300": cpu((38, 28, 60), "", (150, 84, 230), fins=5, fan=(230, 120, 60)), "inblock_pentablock_zeon_400": cpu((28, 34, 44), "", GOLD, fins=6, fan=(90, 170, 240)),
                        "ocs_obelisk_mp_266": cpu((24, 20, 36), "", dark, fins=5, fan=(150, 84, 230))}.items():
         part(name, (3.2, 1.6, 3.2), 3.6, draw)
@@ -945,7 +945,7 @@ def parts():
     part("kingstone_ecc_128", (3.8, 1.8, 0.5), 3.4, ram((128, 28, 62), 9, GOLD, "128"))
 
     part("kingstone_64", (3.8, 1.8, 0.5), 3.4, ram(red, 8, (212, 60, 48), "64"))
-    part("corsalt_128", (3.8, 1.8, 0.5), 3.4, ram((40, 44, 52), 8, (242, 211, 74), "128"))
+    part("corsalt_128", (3.8, 1.8, 0.5), 3.4, ram((112, 26, 24), 8, (226, 230, 236), "128"))
     part("minecron_ecc_256", (3.8, 1.8, 0.5), 3.4, ram((30, 62, 120), 9, GOLD, "256"))
 
     def slim(color, chips):
@@ -979,13 +979,13 @@ def parts():
             box([2.3 + mid, 0.05, 4.4], [3 + mid, 0.45, 4.52], WHITE, paint={"south": pins}, skip=("north",))
         return draw
 
-    sand, sky, amber, navy = (110, 118, 112), (74, 150, 208), (214, 150, 60), (52, 88, 178)
-    for name, color, words, small in (("seagravel_rock_40", sand, "40", "SG"), ("western_diggital_cavern_80", sky, "80", "WD"), ("seagravel_boulder_170", amber, "170", "SG"), ("western_diggital_quarry_500", navy, "500", "WD")):
+    moss, sky, sea, navy = (96, 124, 104), (74, 150, 208), (34, 150, 112), (52, 88, 178)
+    for name, color, words, small in (("seagravel_rock_40", moss, "40", "SG"), ("western_diggital_cavern_80", sky, "80", "WD"), ("seagravel_boulder_170", sea, "170", "SG"), ("western_diggital_quarry_500", navy, "500", "WD")):
         part(name, (3.4, 1.4, 4.4), 3, disk(color, words, small))
-    flame, violet = (226, 122, 40), (108, 72, 168)
-    for name, color, words, small in (("maxtorch_lantern_250", flame, "250", "MX"), ("maxtorch_beacon_800", (206, 74, 40), "800", "MX"), ("quantumine_bigboot_340", violet, "340", "QM")): part(name, (3.4, 1.4, 4.4), 3, disk(color, words, small))
-    part("maxtorch_candle_200", (3.2, 0.9, 4.4), 3, disk(flame, "200", "MX", 3.2, 0.9))
-    part("seagravel_pebble_40", (3.2, 0.9, 4.4), 3, disk(sand, "40", "SG", 3.2, 0.9))
+    fern, pine = (70, 176, 120), (20, 106, 84)
+    for name, color, words, small in (("maxtorch_lantern_250", fern, "250", "SG"), ("maxtorch_beacon_800", (14, 78, 60), "800", "SG"), ("quantumine_bigboot_340", pine, "340", "SG")): part(name, (3.4, 1.4, 4.4), 3, disk(color, words, small))
+    part("maxtorch_candle_200", (3.2, 0.9, 4.4), 3, disk(fern, "200", "SG", 3.2, 0.9))
+    part("seagravel_pebble_40", (3.2, 0.9, 4.4), 3, disk(moss, "40", "SG", 3.2, 0.9))
     part("western_diggital_burrow_120", (3.2, 0.9, 4.4), 3, disk(sky, "120", "WD", 3.2, 0.9))
 
     # -------------------------------------------------------------- cards
@@ -1033,41 +1033,41 @@ def parts():
     part("mvidibloc_rivet", slab, 3, card((30, 100, 54), [(0.4, 0.5, 1.6, 1.6), *memory(2.5)], vga(BLUE), sink=(0.35, 0.5, 1.6, (150, 220, 60), (150, 220, 60)), extra=caps((2.15, 1.95), (2.15, 1.6), (2.15, 0.5))))
 
     part("ocs_gravel_1m", slab, 3, card((96, 74, 140), [(0.5, 0.8, 1, 1), *memory(2.3, (0.65,))], vga(BLUE), extra=both(crystal(2.4, 1.8), caps((1.8, 1.7), (1.8, 0.6), (3.2, 1.8)))))
-    part("tridentite_9000", slab, 3, card((34, 120, 128), [(0.45, 0.7, 1.3, 1), *memory(2.3)], vga(BLUE), extra=both(crystal(0.6, 1.95), caps((1.95, 0.6)))))
-    part("matrocks_millstone", slab, 3, card((36, 62, 128), [(0.4, 0.6, 1.5, 1.5), *memory(2.4)], vga(BLUE), sink=(0.6, 0.8, 1.1, (206, 210, 218), None), extra=both(crystal(3.6, 1), caps((2.05, 1.9), (2.05, 1.55), (2.05, 0.5)))))
-    part("blaze_voodrock", slab, 3, card((38, 32, 34), [(0.4, 0.6, 0.8, 0.8), (0.4, 1.5, 0.8, 0.6), *memory(1.5), (2.9, 0.65, 0.8, 0.8)], [(1.6, 2.3, 5.1, BLUE, METAL), (0.6, 1.3, 5.1, BLUE, METAL)],
-                                          sink=(2.8, 1.5, 0.75, (236, 130, 30), None), extra=caps((2.7, 0.5), (3.7, 1.8))))
+    part("tridentite_9000", slab, 3, card((72, 50, 116), [(0.45, 0.7, 1.3, 1), *memory(2.3)], vga(BLUE), extra=both(crystal(0.6, 1.95), caps((1.95, 0.6)))))
+    part("matrocks_millstone", slab, 3, card((36, 112, 58), [(0.4, 0.6, 1.5, 1.5), *memory(2.4)], vga(BLUE), sink=(0.6, 0.8, 1.1, (206, 210, 218), None), extra=both(crystal(3.6, 1), caps((2.05, 1.9), (2.05, 1.55), (2.05, 0.5)))))
+    part("blaze_voodrock", slab, 3, card((26, 88, 48), [(0.4, 0.6, 0.8, 0.8), (0.4, 1.5, 0.8, 0.6), *memory(1.5), (2.9, 0.65, 0.8, 0.8)], [(1.6, 2.3, 5.1, BLUE, METAL), (0.6, 1.3, 5.1, BLUE, METAL)],
+                                          sink=(2.8, 1.5, 0.75, (150, 220, 60), None), extra=caps((2.7, 0.5), (3.7, 1.8))))
     part("mvidibloc_tnt", slab, 3, card((24, 78, 44), [(0.4, 0.5, 1.7, 1.7), *memory(2.6)], vga(BLUE), sink=(0.35, 0.45, 1.75, (190, 196, 204), (110, 200, 50)), extra=caps((2.25, 2), (2.25, 1.65), (2.25, 0.5), (2.25, 0.85), (3.8, 0.5))))
 
     lan = [(1.55, 2.3, 4.9, INK, SILVER)]
     phones = [(1.7, 2.3, 4.8, INK, CREAM), (0.9, 1.5, 4.8, INK, CREAM)]
-    teal, copper = (48, 112, 122), (150, 100, 62)
+    teal, deep = (48, 112, 122), (34, 88, 98)
     lamps = lambda box: [box([0.05, y, 4.28], [0.3, y + 0.16, 4.33], c, skip=("north",)) for y, c in ((1.2, (120, 220, 100)), (0.9, (250, 180, 60)))]
     part("cobble_etherstone", slab, 3, card(teal, [(0.6, 0.8, 1, 1), (2.1, 1.5, 0.5, 0.5), (2, 0.6, 0.9, 0.5)], lan, extra=both(crystal(2.8, 1.7), lamps)))
-    part("golem_ironlink", slab, 3, card(copper, [(0.5, 0.6, 1.3, 1.3), (2.3, 1.5, 0.45, 0.55), (3, 1.5, 0.45, 0.55), (2.3, 0.65, 0.8, 0.5)], lan, sink=(0.65, 0.75, 1, (196, 200, 206), None), extra=both(crystal(3.4, 0.9), lamps)))
+    part("golem_ironlink", slab, 3, card(deep, [(0.5, 0.6, 1.3, 1.3), (2.3, 1.5, 0.45, 0.55), (3, 1.5, 0.45, 0.55), (2.3, 0.65, 0.8, 0.5)], lan, sink=(0.65, 0.75, 1, (196, 200, 206), None), extra=both(crystal(3.4, 0.9), lamps)))
 
-    part("realtuff_8029", slab, 3, card((60, 116, 84), [(0.9, 0.8, 0.9, 0.9)], lan, extra=both(crystal(2.3, 1.7), lamps)))
+    part("realtuff_8029", slab, 3, card((62, 126, 128), [(0.9, 0.8, 0.9, 0.9)], lan, extra=both(crystal(2.3, 1.7), lamps)))
     part("cobble_etherstone_xl", slab, 3, card(teal, [(0.5, 0.6, 1.3, 1.3), (2.2, 0.65, 0.8, 0.6), (3.2, 0.65, 0.5, 0.6)], lan, sink=(0.65, 0.75, 1, (110, 184, 192), None), extra=both(crystal(2.3, 1.7), caps((3.4, 1.7)), lamps)))
 
     def speaker(color):
         """The little speaker that sings while it dials."""
         return lambda box: box([0.24, 0.65, 2.7], [0.52, 1.5, 3.55], color, paint={"east": lambda f: (f.disk(f.w / 2, f.h / 2, 2.6, tint(color, 40)), f.disk(f.w / 2, f.h / 2, 1.2, (20, 20, 24)))}, skip=("west",))
     part("cobble_dialstone", slab, 3, card(teal, [(0.5, 0.7, 0.9, 1.1), (1.7, 0.7, 0.7, 0.7)], phones, extra=both(speaker(CHIP), caps((1.7, 1.75), (2.1, 1.75)), crystal(2.7, 1.85))))
-    part("golem_courier", slab, 3, card(copper, [(0.45, 0.6, 1.2, 1.2), (2, 0.65, 0.5, 0.7), (1.95, 1.65, 0.9, 0.4)], phones, extra=both(speaker((150, 44, 36)), caps((3.1, 1.8), (3.4, 1.8)))))
+    part("golem_courier", slab, 3, card(deep, [(0.45, 0.6, 1.2, 1.2), (2, 0.65, 0.5, 0.7), (1.95, 1.65, 0.9, 0.4)], phones, extra=both(speaker((150, 44, 36)), caps((3.1, 1.8), (3.4, 1.8)))))
     part("cobble_dialstone_2400", slab, 3, card(teal, [(0.5, 0.6, 0.6, 1), (1.3, 0.6, 0.6, 1), (2.1, 0.6, 0.5, 1)], phones, extra=both(speaker(CHIP), crystal(0.6, 1.8), caps((1.7, 1.8), (2.1, 1.8), (2.5, 1.8)))))
-    part("golem_courier_56k", slab, 3, card(copper, [(0.45, 0.6, 1.3, 1.3), (2, 0.65, 0.5, 0.7)], phones, sink=(0.6, 0.75, 1, (196, 200, 206), None), extra=both(speaker((60, 110, 170)), caps((2, 1.8), (2.4, 1.8), (3.1, 1.8), (3.4, 1.8)))))
+    part("golem_courier_56k", slab, 3, card(deep, [(0.45, 0.6, 1.3, 1.3), (2, 0.65, 0.5, 0.7)], phones, sink=(0.6, 0.75, 1, (196, 200, 206), None), extra=both(speaker((60, 110, 170)), caps((2, 1.8), (2.4, 1.8), (3.1, 1.8), (3.4, 1.8)))))
     jacks = [(2.0, 2.28, 4.5, INK, (232, 120, 168)), (1.65, 1.93, 4.5, INK, (110, 200, 110)), (1.3, 1.58, 4.5, INK, (90, 150, 220)), (0.45, 1.15, 4.55, INK, GOLD)]
     notes = lambda box: box([0.24, 1.75, 0.45], [0.26, 2.15, 1.7], (58, 130, 62), paint={"east": lambda f: f.art(0, 0, ("..www", "..w.w", ".ww.w"), {"w": WHITE})}, skip=("west",))
     part("creeptive_noteblaster", slab, 3, card((58, 134, 64), [(0.45, 0.55, 1.1, 1.1), (1.9, 1.5, 0.6, 0.6), (1.9, 0.6, 0.6, 0.6)], jacks, extra=both(caps((2.8, 2), (3.15, 2), (3.5, 2), (2.8, 0.7), (3.15, 0.7)), notes)))
 
-    part("adlith_music", slab, 3, card((70, 72, 150), [(0.6, 0.9, 0.5, 0.9), (1.5, 0.9, 0.7, 0.6)], [(1.5, 1.85, 4.6, INK, (206, 208, 214))], extra=both(caps((2.6, 0.7), (3, 0.7), (3.4, 0.7), (2.6, 1.6)), notes, crystal(1.4, 0.5))))
+    part("adlith_music", slab, 3, card((76, 150, 78), [(0.6, 0.9, 0.5, 0.9), (1.5, 0.9, 0.7, 0.6)], [(1.5, 1.85, 4.6, INK, (206, 208, 214))], extra=both(caps((2.6, 0.7), (3, 0.7), (3.4, 0.7), (2.6, 1.6)), notes, crystal(1.4, 0.5))))
     part("creeptive_noteblaster_32", slab, 3, card((40, 104, 52), [(0.4, 0.5, 1, 1), (1.55, 0.5, 0.8, 0.8), (1.9, 1.5, 0.5, 0.6), (2.5, 0.5, 0.5, 0.8), (2.6, 1.5, 0.5, 0.6)], jacks, sink=(0.5, 0.6, 0.8, GOLD, None), extra=both(caps((3.2, 2), (3.5, 2), (3.2, 0.7), (3.5, 0.7)), notes)))
 
-    purple = (112, 52, 116)
-    part("quartztronics_skylink", slab, 3, card(purple, [(0.5, 0.6, 1.1, 1.1), (1.95, 0.65, 0.6, 0.6)], [(1.75, 2.15, 4.6, INK, (216, 96, 70)), (1.15, 1.55, 4.6, INK, (216, 96, 70))],
+    red = (150, 34, 28)
+    part("quartztronics_skylink", slab, 3, card(red, [(0.5, 0.6, 1.1, 1.1), (1.95, 0.65, 0.6, 0.6)], [(1.75, 2.15, 4.6, INK, (216, 96, 70)), (1.15, 1.55, 4.6, INK, (216, 96, 70))],
                                                 extra=both(crystal(2.9, 0.8), lambda box: box([0.24, 1.55, 1.8], [0.62, 2.1, 3.1], (190, 194, 200), paint={"east": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, (150, 154, 160), 2)}, skip=("west",)))))
 
-    part("hopperauge_wintv", slab, 3, card((40, 96, 108), [(0.4, 0.6, 0.9, 0.9), (1.5, 0.55, 0.6, 0.6)], [(1.7, 2.1, 4.7, (190, 194, 200), GOLD), (0.9, 1.3, 4.6, INK, (232, 200, 50))],
+    part("hopperauge_wintv", slab, 3, card((30, 62, 120), [(0.4, 0.6, 0.9, 0.9), (1.5, 0.55, 0.6, 0.6)], [(1.7, 2.1, 4.7, (190, 194, 200), GOLD), (0.9, 1.3, 4.6, INK, (232, 200, 50))],
                                           extra=both(caps((0.5, 2), (0.85, 2)), lambda box: box([0.24, 1.3, 2.2], [0.78, 2.2, 3.5], (190, 194, 200), paint={"east": lambda f: f.rect(2, 2, f.w - 2, f.h - 2, (226, 228, 230))}, skip=("west",)))))
 
     # -------------------------------------------------------------- power supplies
@@ -1085,9 +1085,9 @@ def parts():
             for i, c in enumerate(((236, 180, 50), (196, 50, 40), (30, 30, 34), (236, 180, 50))): box([0.5 + i * 0.24, 0.5, -0.35], [0.7 + i * 0.24, 0.72, 0], c, skip=("south",))
         return draw
 
-    for name, body, color, words in (("dellslate_145w", (168, 171, 177), (74, 84, 100), "145"), ("blockway_200w", (222, 220, 212), (40, 40, 44), "200"), ("redsonic_150w", (140, 34, 32), (226, 70, 44), "150"),
-                                     ("enerminer_250w", (58, 60, 67), (226, 172, 48), "250"), ("pickaxe_350w", (152, 158, 168), (36, 108, 180), "350"), ("sunflower_380w", (100, 90, 142), (240, 186, 40), "380"),
-                                     ("chestec_235w", (150, 118, 76), (108, 72, 32), "235"), ("redsonic_300w", (160, 36, 32), (250, 130, 50), "300"), ("corsalt_400w", (34, 37, 44), (242, 211, 74), "400")):
+    for name, body, color, words in (("dellslate_145w", (168, 171, 177), (74, 84, 100), "145"), ("blockway_200w", (222, 220, 212), (40, 40, 44), "200"), ("redsonic_150w", (128, 84, 52), (206, 74, 44), "150"),
+                                     ("enerminer_250w", (96, 66, 40), (226, 172, 48), "250"), ("pickaxe_350w", (152, 158, 168), (36, 108, 180), "350"), ("sunflower_380w", (100, 90, 142), (240, 186, 40), "380"),
+                                     ("chestec_235w", (150, 118, 76), (108, 72, 32), "235"), ("redsonic_300w", (92, 48, 34), (250, 130, 50), "300"), ("corsalt_400w", (62, 44, 32), (232, 230, 222), "400")):
         part(name, (3.9, 2.9, 4.4), 2.6, supply(body, color, words))
 
     # -------------------------------------------------------------- batteries of laptops
@@ -1523,8 +1523,8 @@ def gear():
     small_radio("icoal_mobile", (38, 39, 44), (28, 29, 33), (90, 94, 102), (22, 23, 26), (52, 54, 60), lambda f: f.rect(29, 12, 31, 13, (230, 70, 50)))
     small_radio("redstone_shack_scanner", (196, 192, 180), (60, 62, 68), (120, 124, 132), (140, 136, 124), (34, 35, 40), lambda f: [f.dot(x, y, (230, 230, 226)) for x in (13, 17, 21, 25) for y in (11,)])
 
-    # The Amethytron boxes between a radio and its antenna. Needles and lamps are drawn by GearRenderer.
-    lilac, gem = (150, 138, 168), (154, 96, 206)
+    # The Kenwoodland boxes between a radio and its antenna. Needles and lamps are drawn by GearRenderer.
+    case, orange = (52, 55, 60), (255, 122, 42)
 
     def dial(f, x0, y0, x1, y1):
         f.sunk(x0, y0, x1, y1, (240, 232, 204))
@@ -1532,38 +1532,38 @@ def gear():
     a = Atlas("amethytron_amplifier", 256, 4)
 
     def front(f):
-        f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214))
+        f.rect(1, 1, f.w - 1, f.h - 1, (38, 40, 45))
         dial(f, 8, 4, 22, 15)
         f.sunk(34, 5, 50, 16, (34, 22, 18))
         for x in (36, 44): f.rect(x, 7, x + 5, 15, (96, 58, 40)); f.rect(x + 1, 8, x + 2, 14, (150, 110, 90))
-        f.pixels(12, 9, (".g.", "ggg", ".g."), {"g": gem})
-    vent = lambda f: f.slots(5, 5, f.w - 5, f.h - 5, (70, 62, 84), 3)
-    a.box([1, 0.4, 3], [15, 7, 14], lilac, paint={"north": front, "up": vent, "east": vent, "west": vent, "south": lambda f: rotor(f, f.w / 2, f.h / 2, 8, (196, 200, 206), (84, 88, 96), METAL)})
-    for v in (5.2, 8, 10.6): knob(a, v, 1.7, 0.85, 3, (34, 32, 40), gem, 0.6)
+        f.pixels(12, 9, (".g.", "ggg", ".g."), {"g": orange})
+    vent = lambda f: f.slots(5, 5, f.w - 5, f.h - 5, (26, 28, 31), 3)
+    a.box([1, 0.4, 3], [15, 7, 14], case, paint={"north": front, "up": vent, "east": vent, "west": vent, "south": lambda f: rotor(f, f.w / 2, f.h / 2, 8, (196, 200, 206), (84, 88, 96), METAL)})
+    for v in (5.2, 8, 10.6): knob(a, v, 1.7, 0.85, 3, (28, 29, 33), orange, 0.6)
     socket(a, 4, 4, 14, brass, 0.7); socket(a, 12, 4, 14, brass, 0.7)
     for x in (2, 13):
         for z in (4, 12): a.box([x, 0, z], [x + 1, 0.4, z + 1], CHIP)
     a.save(); placed("amethytron_amplifier", at(0.8, 2))
 
     a = Atlas("amethytron_tuner", 128, 4)
-    a.box([3, 0.3, 4], [13, 4, 12], lilac, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214)), dial(f, 4, 2, 16, 11)), "up": lambda f: f.slots(6, 6, f.w - 6, f.h - 6, (110, 100, 128), 3)})
-    knob(a, 8.6, 2.6, 0.8, 4, (34, 32, 40), gem, 0.6); knob(a, 11, 2.6, 0.8, 4, (34, 32, 40), gem, 0.6)
+    a.box([3, 0.3, 4], [13, 4, 12], case, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (38, 40, 45)), dial(f, 4, 2, 16, 11)), "up": lambda f: f.slots(6, 6, f.w - 6, f.h - 6, (26, 28, 31), 3)})
+    knob(a, 8.6, 2.6, 0.8, 4, (28, 29, 33), orange, 0.6); knob(a, 11, 2.6, 0.8, 4, (28, 29, 33), orange, 0.6)
     socket(a, 5, 2, 12, brass); socket(a, 11, 2, 12, brass)
     for x in (3.5, 11.5):
         for z in (4.6, 10.6): a.box([x, 0, z], [x + 1, 0.3, z + 1], CHIP)
     a.save(); placed("amethytron_tuner", at(1.05, 4))
 
     a = Atlas("amethytron_switch", 128, 4)
-    a.box([4, 0, 6], [12, 3, 11], lilac, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (206, 202, 214)), [f.rect(x, 1, x + 2, 3, (70, 64, 80)) for x in (6, 14, 22)]), "up": lambda f: f.rect(3, 3, f.w - 3, 4, gem)})
-    knob(a, 8, 1.1, 0.7, 6, (34, 32, 40), gem, 0.6)
+    a.box([4, 0, 6], [12, 3, 11], case, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (38, 40, 45)), [f.rect(x, 1, x + 2, 3, (122, 126, 134)) for x in (6, 14, 22)]), "up": lambda f: f.rect(3, 3, f.w - 3, 4, orange)})
+    knob(a, 8, 1.1, 0.7, 6, (28, 29, 33), orange, 0.6)
     for x in (5.2, 7.1, 8.9, 10.8): socket(a, x, 1.5, 11, brass, 0.5)
     a.save(); placed("amethytron_switch", at(1.2, 5))
 
-    # Vibroblock paddle: brass on a heavy base, with two red finger pieces.
+    # Kenwoodland paddle: brass on a heavy base, with two orange finger pieces.
     a = Atlas("vibroblock_paddle", 128, 4)
     a.box([5.5, 0, 6.5], [10.5, 1.3, 11], (46, 47, 53), paint={"up": lambda f: f.rect(2, 2, f.w - 2, f.h - 2, (66, 68, 76))})
     a.box([6.6, 1.3, 8.6], [9.4, 2.6, 10], brass); a.box([7.6, 2.6, 8.9], [8.4, 3, 9.7], tint(brass, 30), skip=("down",))
-    for x in (6.7, 8.8): a.box([x, 1.6, 5.8], [x + 0.5, 2.2, 8.6], tint(brass, -20), skip=("south",)); a.box([x - 0.1, 1.2, 4.5], [x + 0.6, 2.8, 6], (196, 52, 40))
+    for x in (6.7, 8.8): a.box([x, 1.6, 5.8], [x + 0.5, 2.2, 8.6], tint(brass, -20), skip=("south",)); a.box([x - 0.1, 1.2, 4.5], [x + 0.6, 2.8, 6], (255, 122, 42))
     for x in (5.9, 9.4): a.box([x, 1.3, 7.2], [x + 0.7, 2.3, 7.9], tint(brass, 14), skip=("down",))
     socket(a, 8, 0.8, 11, jackred, 0.45)
     a.save(); placed("vibroblock_paddle", at(1.6, 7))
@@ -1603,17 +1603,17 @@ def gear():
     aerial("cactuscraft_beam", 14, -4, beam, 0.46, -2, foot=foot, cap=(70, 74, 80), drawn=True)
     antennas(foot)
 
-    # Tellystone 33: a teletype. The paper is drawn by GearRenderer.
+    # Xerocks 33: a teletype. The paper is drawn by GearRenderer.
     a = Atlas("tellystone_33", 256, 4)
     body, trim, key = (206, 198, 172), (128, 124, 112), (60, 62, 68)
 
     def board(f):
         f = f.turned()
         for row in range(4):
-            for i in range(11): f.pixels(4 + i * 4 + row % 2 * 2, 2 + row * 4, ("k",), {"k": key if 0 < i < 10 else (170, 64, 48)})
+            for i in range(11): f.pixels(4 + i * 4 + row % 2 * 2, 2 + row * 4, ("k",), {"k": key if 0 < i < 10 else (194, 59, 46)})
     a.box([1, 0, 2], [15, 3.4, 7], body, paint={"north": lambda f: f.rect(3, 5, f.w - 3, 6, trim)})
     a.box([1.6, 3.4, 2.4], [14.4, 3.9, 6.8], trim, paint={"up": board}, skip=("down",))
-    a.box([1, 0, 7], [15, 8.2, 14], body, paint={"north": lambda f: (f.sunk(6, 3, f.w - 6, 14, (44, 45, 50)), f.rect(8, 11, f.w - 8, 12, (150, 152, 158)), f.rect(4, 15, 16, 17, trim)),
+    a.box([1, 0, 7], [15, 8.2, 14], body, paint={"north": lambda f: (f.sunk(6, 3, f.w - 6, 14, (44, 45, 50)), f.rect(8, 11, f.w - 8, 12, (150, 152, 158)), f.rect(4, 15, 16, 17, (194, 59, 46))),
                                                 "south": lambda f: f.slots(8, 6, f.w - 8, 18, trim, 3), "up": lambda f: f.sunk(8, 5, f.w - 8, 14, (40, 41, 46))})
     a.box([2.6, 7.5, 9], [13.4, 9, 10.5], (28, 29, 33), paint={"up": lambda f: f.rect(2, 2, f.w - 2, 3, (56, 58, 64))})
     a.box([1.9, 7.9, 9.3], [2.6, 8.7, 10.1], CHIP); a.box([13.4, 7.9, 9.3], [14.1, 8.7, 10.1], CHIP)
@@ -1630,20 +1630,20 @@ def gear():
     socket(a, 8, 2, 14, jackred)
     a.save(); placed("xerocks_telecopier", at(0.8, 2.5))
 
-    # Quartztronics TNC-1200: the box between a radio and a serial port. Its lights are drawn by GearRenderer.
+    # Redstone Shack TNC-1200: the box between a radio and a serial port. Its lights are drawn by GearRenderer.
     a = Atlas("quartztronics_tnc", 128, 4)
-    body = (74, 70, 82)
-    a.box([4, 0.2, 5], [12, 2.6, 12], body, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (30, 28, 34)), f.rect(2, f.h - 3, f.w - 2, f.h - 2, (142, 59, 140))), "up": lambda f: (f.slots(5, 5, f.w - 5, 13, tint(body, -30), 3), f.rect(5, 18, 14, 21, (142, 59, 140)))})
+    body = (58, 60, 66)
+    a.box([4, 0.2, 5], [12, 2.6, 12], body, paint={"north": lambda f: (f.rect(1, 1, f.w - 1, f.h - 1, (30, 31, 35)), f.rect(2, f.h - 3, f.w - 2, f.h - 2, (179, 38, 30))), "up": lambda f: (f.slots(5, 5, f.w - 5, 13, tint(body, -30), 3), f.rect(5, 18, 14, 21, (179, 38, 30)))})
     a.box([4.8, 0.8, 12], [7.2, 2.0, 12.35], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, BLUE)})
     socket(a, 10, 1.4, 12, jackred)
     for x in (4.5, 10.5):
         for z in (5.5, 10.5): a.box([x, 0, z], [x + 1, 0.2, z + 1], CHIP)
     a.save(); placed("quartztronics_tnc", at(1.15, 5))
 
-    # Netherelec SmartStone: a finned metal stick with an antenna socket and USB. Its light is drawn by GearRenderer.
+    # Redstone Shack SmartStone: a finned metal stick with an antenna socket and USB. Its light is drawn by GearRenderer.
     a = Atlas("netherelec_sdr", 128, 4)
-    body = (122, 26, 40)
-    a.box([6, 0.1, 5], [10, 1.7, 12], body, paint={"up": lambda f: (f.slots(1, 4, f.w - 1, 12, tint(body, -34), 2), f.rect(3, 16, f.w - 3, 21, (255, 179, 107)), f.rect(5, 18, f.w - 5, 19, body)),
+    body = (179, 38, 30)
+    a.box([6, 0.1, 5], [10, 1.7, 12], body, paint={"up": lambda f: (f.slots(1, 4, f.w - 1, 12, tint(body, -34), 2), f.rect(3, 16, f.w - 3, 21, (236, 232, 222)), f.rect(5, 18, f.w - 5, 19, body)),
                                                   "north": lambda f: f.rect(0, 0, f.w, 1, tint(body, 30)), "east": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(body, -30), 3), "west": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(body, -30), 3)})
     a.box([6.5, 0.6, 12], [7.7, 1.2, 12.3], STEEL, skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (30, 30, 34))})
     socket(a, 9, 0.9, 12, brass)
@@ -1690,7 +1690,7 @@ def gear():
     for x in (2, 13): a.box([x, 0, 3], [x + 1, 0.4, 4], CHIP); a.box([x, 0, 9], [x + 1, 0.8, 10], CHIP)
     a.save(); placed("stony_trinibrick", at(0.74, 0))
 
-    # Harrisite transmitter: gray steel with two meters. Needles, lamps and the number are drawn by GearRenderer.
+    # Stony transmitter: gray steel with two meters. Needles, lamps and the number are drawn by GearRenderer.
     a = Atlas("harrisite_transmitter", 256, 4)
     body, face = (120, 128, 132), (166, 172, 174)
 
@@ -1702,7 +1702,7 @@ def gear():
             f.pixels(x, 14, ("dddddd", "wkkkrr", "wwwwww", "wwwwww", "wwwwww"), {"d": (70, 74, 78), "w": (240, 232, 204), "k": (60, 60, 60), "r": (196, 56, 40)})
         f.rect(36, 4, 52, 12, (34, 14, 12))
         f.pixels(38, 18, ("ggg.ggg", "gwg.www", "ggg.gwg"), {"g": (70, 74, 80), "w": (230, 230, 226)})
-        f.rect(16, 4, 32, 6, (180, 84, 40))
+        f.rect(16, 4, 32, 6, (36, 84, 156))
     fins = lambda f: f.slots(4, 4, f.w - 4, f.h - 4, (62, 68, 72), 3)
     a.box([1, 0.3, 3], [15, 8, 13], body, paint={"north": front, "up": fins, "east": fins, "west": fins})
     a.box([1.4, 0.8, 13], [14.6, 7.4, 13.6], tint(body, -30), paint={"south": lambda f: (f.disk(39, 12, 8, (40, 42, 46)), f.disk(39, 12, 2, (120, 124, 130)))})
@@ -1734,9 +1734,9 @@ def gear():
     socket(a, 8, 0.8, 10.5, jackred)
     a.save(); placed("shurestone_55", at(1.05, 1))
 
-    # Iomegalith Slab: a flat drive for floppy discs. Its lamp and the disc in it are drawn by GearRenderer.
+    # Verbatlith Slab: a flat drive for floppy discs. Its lamp and the disc in it are drawn by GearRenderer.
     a = Atlas("iomegalith_slab", 128, 4)
-    shell = (44, 92, 120)
+    shell = (42, 63, 143)
 
     def face(f):
         f.rect(4, 2, f.w - 4, 4, (14, 16, 20)); f.rect(f.w // 2 - 4, 1, f.w // 2 + 4, 2, tint(shell, -26))
@@ -1766,12 +1766,12 @@ def gear():
         for z in (2.8, 11.6): a.box([x, 0, z], [x + 1.6, 0.3, z + 1.6], CHIP, skip=("up",))
     a.save(); placed("pickaxe_8591", at(0.8, 1.5))
 
-    # Epstone LX-300: a dot matrix printer. The head, the paper and the lamps are drawn by GearRenderer.
+    # Xerocks LX-300: a dot matrix printer. The head, the paper and the lamps are drawn by GearRenderer.
     a = Atlas("epstone_lx300", 256, 4)
     body, dark = (222, 218, 202), (38, 39, 44)
 
     def panel_(f):
-        f.sunk(38, 2, 50, 8, (92, 96, 104)); f.raised(6, 10, 12, 14, (150, 154, 162)); f.raised(14, 10, 20, 14, (150, 154, 162)); f.rect(4, 20, 16, 22, (29, 63, 140))
+        f.sunk(38, 2, 50, 8, (92, 96, 104)); f.raised(6, 10, 12, 14, (150, 154, 162)); f.raised(14, 10, 20, 14, (150, 154, 162)); f.rect(4, 20, 16, 22, (194, 59, 46))
     a.box([1, 0.2, 3], [15, 5.6, 13], body, paint={"north": panel_, "east": lambda f: f.slots(8, 8, f.w - 8, 16, tint(body, -34), 3), "west": lambda f: f.slots(8, 8, f.w - 8, 16, tint(body, -34), 3),
                                                    "up": lambda f: f.rect(6, 8, f.w - 6, f.h - 8, dark)}, skip=())
     a.box([1, 5.6, 3], [15, 7, 5.6], body, skip=("down",)); a.box([1, 5.6, 11.4], [15, 7, 13], body, skip=("down",))
@@ -1802,8 +1802,8 @@ def gear():
 def drives():
     """What files go on, apart from CDs. The end that goes in first is at the south."""
     def stick(box):
-        red, black = (196, 48, 40), (34, 35, 40)
-        box([0, 0, 0], [1.1, 0.42, 2.2], black, paint={"up": lambda f: (f.rect(1, 2, f.w - 1, 7, red), f.rect(2, 3, f.w - 2, 4, (240, 220, 180)), f.rect(2, 10, f.w - 2, 14, (201, 168, 92))), "north": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, red)})
+        blue, black = (42, 63, 143), (34, 35, 40)
+        box([0, 0, 0], [1.1, 0.42, 2.2], black, paint={"up": lambda f: (f.rect(1, 2, f.w - 1, 7, blue), f.rect(2, 3, f.w - 2, 4, (240, 220, 180)), f.rect(2, 10, f.w - 2, 14, (201, 168, 92))), "north": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, blue)})
         box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], (196, 200, 208), skip=("north",), paint={"up": lambda f: (f.rect(1, 3, 2, 5, (60, 62, 70)), f.rect(f.w - 2, 3, f.w - 1, 5, (60, 62, 70))), "south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (236, 236, 232))})
     part("sandstone_stick", (1.1, 0.42, 3.1), 4.4, stick)
 
@@ -1812,7 +1812,7 @@ def drives():
 
     def pebble(box):
         """A round red stone with a stub antenna that stands up."""
-        red, gold = (122, 28, 44), (255, 179, 107)
+        red, gold = (179, 38, 30), (236, 232, 222)
         box([-0.1, -0.02, 0.3], [1.2, 0.5, 1.9], red, paint={"up": lambda f: (f.rect(2, 2, f.w - 2, 4, gold), f.rect(2, f.h - 4, 4, f.h - 2, (102, 184, 255)))})
         box([0.05, 0, 0.1], [1.05, 0.46, 0.3], tint(red, -14)); box([0.05, 0, 1.9], [1.05, 0.44, 2.2], tint(red, -14))
         box([0.3, 0.5, 0.45], [0.8, 0.8, 0.95], (206, 170, 90), skip=("down",)); box([0.4, 0.8, 0.55], [0.7, 2.9, 0.85], (34, 35, 40), skip=("down",)); box([0.35, 2.9, 0.5], [0.75, 3.1, 0.9], gold)
@@ -1820,9 +1820,9 @@ def drives():
     part("netherelec_pebble", (1.1, 0.42, 3.1), 3.6, pebble)
 
     def pocket(box):
-        """A flat teal stick with two thin rods, like rabbit ears."""
-        teal, yellow = (40, 96, 108), (255, 226, 122)
-        box([-0.15, -0.04, 0], [1.25, 0.52, 2.2], teal, paint={"up": lambda f: (f.rect(2, 2, f.w - 2, 7, (18, 24, 30)), f.rect(3, 3, 5, 6, (90, 190, 220)), f.rect(5, 3, 7, 6, yellow), f.rect(2, 10, f.w - 2, 11, yellow)), "north": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(teal, -30), 2)})
+        """A flat blue stick with two thin rods, like rabbit ears."""
+        blue, white = (36, 84, 156), (226, 228, 232)
+        box([-0.15, -0.04, 0], [1.25, 0.52, 2.2], blue, paint={"up": lambda f: (f.rect(2, 2, f.w - 2, 7, (18, 24, 30)), f.rect(3, 3, 5, 6, (90, 190, 220)), f.rect(5, 3, 7, 6, white), f.rect(2, 10, f.w - 2, 11, white)), "north": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(blue, -30), 2)})
         box([0.3, 0.52, 1.5], [0.8, 0.75, 2.0], (34, 35, 40), skip=("down",))
         for x, lean in ((0.36, 22.5), (0.6, -22.5)):
             box([x, 0.7, 1.68], [x + 0.14, 3.6, 1.82], (206, 210, 216), turn=("z", lean, (x + 0.07, 0.7, 1.75)), skip=("down",))
@@ -1832,7 +1832,7 @@ def drives():
     def floppy(box):
         shell, label = (38, 40, 48), (238, 234, 220)
         box([0, 0, 0], [3.5, 0.18, 3.6], shell, paint={
-            "up": lambda f: (f.rect(3, 0, f.w - 3, 15, label), f.rect(3, 0, f.w - 3, 3, (232, 178, 58)), [f.rect(6, y, f.w - 6, y + 2, (170, 176, 190)) for y in (6, 10)], f.rect(f.w - 3, f.h - 4, f.w - 1, f.h - 2, tint(shell, -20))),
+            "up": lambda f: (f.rect(3, 0, f.w - 3, 15, label), f.rect(3, 0, f.w - 3, 3, (42, 63, 143)), [f.rect(6, y, f.w - 6, y + 2, (170, 176, 190)) for y in (6, 10)], f.rect(f.w - 3, f.h - 4, f.w - 1, f.h - 2, tint(shell, -20))),
             "down": lambda f: (f.disk(f.w / 2, f.h / 2, 5, (176, 180, 188)), f.rect(f.w // 2 - 1, f.h // 2 - 1, f.w // 2 + 1, f.h // 2 + 1, (60, 62, 70)))})
         box([0.85, -0.03, 2.4], [2.65, 0.21, 3.63], (188, 192, 200), paint={k: lambda f: f.rect(f.w - 5, 2, f.w - 3, f.h - 1, (40, 42, 50)) for k in ("up", "down")})
     part("maxshell_floppy", (3.5, 0.18, 3.6), 3.6, floppy)
