@@ -39,6 +39,7 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Laptops in your hands**: right-click in the air with a laptop to open it where you stand, and right-click a surface to
   put it down. Click its power button, type, and press Shift+Esc or click the top edge of the screen to close it. Shift-click
   the screen for the full screen. It stays on with its lid closed while you carry it, and goes on when you put it down.
+  Press Left Alt to walk around with it open, and Left Alt or a right-click to type again. The key is in the controls settings.
   It saves its files and stops when it leaves your inventory. Cables, discs and parts need it on a surface.
 - **Compick Prismario**: a faster laptop with a 60 minute battery and a disc drive in its side.
 - **Chestec Pallet 300**: an empty tower for a computer of your own. Fit a Gigablock or MineStar motherboard first, then

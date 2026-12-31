@@ -16,6 +16,8 @@ public final class HeldScreen extends KeyboardScreen {
     private static final double GLASS = -0.17, RIM = 9.2;
 
     private final HeldLaptop laptop;
+    /** The key for walking went down, and no other one since. It counts when it goes up, so that Alt+Tab does nothing here. */
+    private boolean walkKey;
     private int ticks, hintUntil = HINT_TICKS, escapedAt = -100;
 
     public HeldScreen(HeldLaptop laptop) {
@@ -23,10 +25,29 @@ public final class HeldScreen extends KeyboardScreen {
         this.laptop = laptop;
     }
 
+    /** For checks in a window that is never the active one. */
+    public static void walk() {
+        HeldView.walk();
+    }
+
     @Override
     public void tick() {
         super.tick();
         ticks++;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        walkKey = HeldView.WALK.matches(key, scan);
+        return walkKey || super.keyPressed(key, scan, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scan, int modifiers) {
+        if (!walkKey || !HeldView.WALK.matches(key, scan)) return super.keyReleased(key, scan, modifiers);
+        walkKey = false;
+        if (minecraft.isWindowActive()) HeldView.walk();
+        return true;
     }
 
     @Override
@@ -38,7 +59,7 @@ public final class HeldScreen extends KeyboardScreen {
     @Override
     protected Component hint() {
         final boolean on = laptop.getBlockState().getValue(DeskBlock.ON);
-        return on ? Component.translatable("screen.atrf.held") : laptop.percent() <= 0 ? Component.translatable("message.atrf.use.no_power") : super.hint();
+        return on ? Component.translatable("screen.atrf.held", HeldView.WALK.getTranslatedKeyMessage()) : laptop.percent() <= 0 ? Component.translatable("message.atrf.use.no_power") : super.hint();
     }
 
     @Override

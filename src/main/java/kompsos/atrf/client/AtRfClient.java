@@ -27,6 +27,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
@@ -62,6 +63,7 @@ public final class AtRfClient {
         bus.addListener((ModelEvent.RegisterAdditional event) ->
                 Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), GearRenderer.HEADS.values(), LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
 
+        bus.addListener((RegisterKeyMappingsEvent event) -> event.register(HeldView.WALK));
         bus.addListener((RegisterClientExtensionsEvent event) -> event.registerItem(new IClientItemExtensions() {
             private ComputerItemRenderer renderer;
 

@@ -984,12 +984,23 @@ public final class SelfTest {
         command("clear; ls /; X=kept");
         picture("h2-in-use");
         film("h-type", () -> type("echo typing"), 8);
+        step("walk", () -> {
+            GAME.screen.keyPressed(GLFW.GLFW_KEY_LEFT_ALT, 0, 0);
+            GAME.screen.keyReleased(GLFW.GLFW_KEY_LEFT_ALT, 0, 0);
+            if (GAME.screen != null) HeldScreen.walk(); // The window of this check is never the active one.
+        }, () -> GAME.screen == null, 20);
+        step("a few steps", () -> GAME.options.keyUp.setDown(true), null, 12);
+        picture("h2b-walking");
+        step("stop", () -> GAME.options.keyUp.setDown(false), () -> GAME.player.getZ() < 7 && inHands() != null && inHands().open(), 20);
+        step("type again", () -> net.minecraft.client.KeyMapping.click(GAME.options.keyUse.getKey()), () -> GAME.screen instanceof HeldScreen, 40);
+        command("; clear; echo walked $X");
+        step("the same laptop", () -> {}, () -> text().contains("walked kept"), 20);
         step("from the front", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), null, 4);
         picture("h3-front");
         step("from behind", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK), null, 4);
         picture("h4-behind");
         step("own eyes", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), null, 2);
-        command("");
+        command("true");
         film("h-shut", () -> GAME.setScreen(null), 26);
         step("it is put away", () -> {}, () -> inHands() == null, 40);
         picture("h5-away");
@@ -1005,6 +1016,7 @@ public final class SelfTest {
         step("use it", () -> use(at, LAPTOP_KEYS), () -> GAME.screen instanceof DeskScreen, 40);
         command("clear; echo again $X");
         step("the same machine", () -> {}, () -> text().contains("again kept"), 20);
+        pause(12);
         picture("h6-down");
         step("away", () -> GAME.setScreen(null), null, 2);
     }

@@ -4,9 +4,11 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import kompsos.atrf.block.HeldLaptop;
 import kompsos.atrf.net.HeldActPayload;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.Direction;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
@@ -14,26 +16,55 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
 
 /** Draws laptops in the hands of players: the own one in front of the camera, the ones of others in front of them. */
 final class HeldView {
     private static final Minecraft GAME = Minecraft.getInstance();
-    /** Where the laptop is in front of the camera when it is in use, in blocks, and how far away it still is while its lid moves. */
-    private static final float DOWN = -0.264F, AHEAD = 0.281F, FAR = -0.55F, FAR_DOWN = -0.12F, FAR_PITCH = 22;
+    /**
+     * Where the front of the laptop is in front of the camera when it is in use, in blocks, how far it is tipped to the eyes, and
+     * how much larger it is drawn. It is as far away as on a lap. Closer up it would look steep and stretched.
+     */
+    private static final float DOWN = -0.54F, AHEAD = -0.977F, TIP = 18, ZOOM = 2;
+    /** How much lower and further away it is for a player who walks, and while its lid moves. */
+    private static final float WALK_DOWN = -0.46F, WALK_AHEAD = -0.5F, WALK_TIP = 10, FAR = -0.25F, FAR_DOWN = -0.1F;
     /** From the camera to the picture, and half the width of the picture. */
-    private static final float TO_PICTURE = 0.583F, HALF_PICTURE = 0.35F;
+    private static final float TO_PICTURE = 1.65F, HALF_PICTURE = 0.35F;
+    private static final float WALK_TICKS = 6;
     private static final float SIZE = 0.75F;
 
     /** The angle of view that the hands are drawn with. */
     private static double fov = 70;
 
+    /** The key that changes between typing and walking. */
+    static final KeyMapping WALK = new KeyMapping("key.atrf.walk", GLFW.GLFW_KEY_LEFT_ALT, "key.categories.atrf");
+    /** The player walks and looks around with the own laptop open. No screen is open then, and the keys do what they always do. */
+    private static boolean walking;
+    private static int lowered, loweredBefore;
+
     private HeldView() {}
+
+    /** From typing to walking. */
+    static void walk() {
+        walking = true;
+        GAME.setScreen(null);
+        GAME.player.displayClientMessage(Component.translatable("message.atrf.held.walking", WALK.getTranslatedKeyMessage()), true);
+    }
+
+    /** From walking to typing. Returns false when the player doesn't walk with an open laptop. */
+    private static boolean type() {
+        final HeldLaptop own = walking && GAME.screen == null && GAME.player != null ? HeldLaptop.shownBy(GAME.player) : null;
+        if (own == null || !own.open()) return false;
+        GAME.setScreen(new HeldScreen(own));
+        return true;
+    }
 
     static void register(IEventBus bus) {
         HeldLaptop.onOpen = laptop -> {
@@ -42,12 +73,24 @@ final class HeldView {
         bus.addListener((ClientTickEvent.Post event) -> {
             HeldLaptop.tickShown(GAME.level, GAME.player);
             final HeldLaptop own = GAME.player == null ? null : HeldLaptop.shownBy(GAME.player);
-            // However the player got away from it, it is shut then.
-            if (own != null && own.open() && own.screenTicks % 5 == 1 && !(GAME.screen instanceof KeyboardScreen screen && screen.computer == own)) {
+            loweredBefore = lowered;
+            if (own == null || !own.open() || GAME.screen instanceof KeyboardScreen) walking = false;
+            lowered = own == null ? 0 : Mth.clamp(lowered + (walking ? 1 : -1), 0, (int) WALK_TICKS);
+            // However else the player got away from it, it is shut then.
+            if (own != null && own.open() && !walking && own.screenTicks % 5 == 1 && !(GAME.screen instanceof KeyboardScreen screen && screen.computer == own)) {
                 PacketDistributor.sendToServer(new HeldActPayload(own.getBlockPos(), HeldLaptop.SHUT, 0));
             }
         });
         bus.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> HeldLaptop.SHOWN.clear());
+        // The screen takes the key itself while the player types.
+        bus.addListener((InputEvent.Key event) -> {
+            if (event.getAction() == GLFW.GLFW_RELEASE && GAME.isWindowActive() && WALK.matches(event.getKey(), event.getScanCode())) type();
+        });
+        bus.addListener(EventPriority.HIGHEST, (InputEvent.InteractionKeyMappingTriggered event) -> {
+            if (!event.isUseItem() || GAME.player.isShiftKeyDown() || !type()) return; // Sneaking plugs in a stick.
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        });
         bus.addListener(EventPriority.LOWEST, (ViewportEvent.ComputeFov event) -> {
             if (!event.usedConfiguredFov()) fov = event.getFOV();
         });
@@ -97,9 +140,11 @@ final class HeldView {
         final float t = laptop.screenTicks + partial, up = smooth(laptop.raised(partial));
         final float near = laptop.open() ? smooth((t - 6) / 10) : 1 - smooth(t / 6); // Nobody wants the lid in the face.
         final float aspect = (float) GAME.getWindow().getWidth() / GAME.getWindow().getHeight();
-        final float narrow = Math.max(0, HALF_PICTURE / (0.7F * 0.8F * aspect) - TO_PICTURE);
-        stack.translate(0, DOWN + FAR_DOWN * (1 - near) - 0.7F * (1 - up), AHEAD + FAR * (1 - near) - narrow);
-        stack.mulPose(Axis.XP.rotationDegrees(FAR_PITCH * (1 - near)));
+        final float narrow = Math.max(0, ZOOM * HALF_PICTURE / (0.7F * 0.8F * aspect) - TO_PICTURE);
+        final float walk = smooth(Mth.lerp(partial, loweredBefore, lowered) / WALK_TICKS);
+        stack.scale(ZOOM, ZOOM, 1); // Like a longer lens.
+        stack.translate(0, DOWN + WALK_DOWN * walk + FAR_DOWN * (1 - near) - 0.9F * (1 - up), AHEAD + WALK_AHEAD * walk + FAR * (1 - near) - narrow);
+        stack.mulPose(Axis.XP.rotationDegrees(TIP + WALK_TIP * walk));
         stack.mulPose(Axis.YP.rotationDegrees(180));
         stack.translate(-0.5, 0, 0);
     }

@@ -236,9 +236,9 @@ public final class Hands {
     static void carry(LaptopBlockEntity laptop, PoseStack stack, float open, int foldTicks, float partial, MultiBufferSource buffers, int light) {
         if (!(laptop.carrier() instanceof AbstractClientPlayer player)) return;
         final boolean up = laptop.getBlockState().getValue(LaptopBlock.OPEN);
-        hold(player, HumanoidArm.LEFT, stack, new Vec3(15.2, 0.9, 11.2), new Vec3(1, -0.4, 0), 1.5F, 1, 0, buffers, light);
+        hold(player, HumanoidArm.LEFT, stack, new Vec3(15.2, 0.9, 6), new Vec3(1, -0.4, 0), 1.5F, 1, 0, buffers, light);
 
-        Vec3 at = new Vec3(0.8, 0.9, 11.2), away = new Vec3(-1, -0.4, 0);
+        Vec3 at = new Vec3(0.8, 0.9, 6), away = new Vec3(-1, -0.4, 0);
         final Vec3 above = new Vec3(0, 1, 0);
         final float mouse = visiting(laptop.mouseFor, laptop.mouseTicks, partial);
         at = at.lerp(new Vec3(8, 1.8, 8.2), mouse);
