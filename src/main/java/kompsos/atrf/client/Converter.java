@@ -14,7 +14,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -22,12 +24,15 @@ import java.util.Locale;
  * and large pictures get the size of their screens. This runs in the player's own game, before anything is sent.
  */
 final class Converter {
-    static final int RATE = 11025, WIDE = 640, HIGH = 480;
+    /** Samples in a second: of the best sound card, and the fewest that a sound is brought down to when a disc has little room. */
+    static final int RATE = 44100, LEAST = 11025, WIDE = 640, HIGH = 480;
     /** Nothing larger is taken into memory. */
     private static final long MOST = 300L << 20;
     private static final long MOST_DOTS = 120_000_000;
-    /** Samples of a sound that may come out, which is about three hours. */
-    private static final int LONGEST = RATE * 60 * 180;
+    /** Samples of a sound that may come out, which is about three hours at the lowest rate. */
+    private static final int LONGEST = LEAST * 60 * 180;
+    /** Bytes of a sound that may come out at a higher rate. Servers take files of 100 MB unless they are set up otherwise. */
+    private static final long LARGE = 96L << 20;
 
     /** A file under the name that it gets. */
     record Ready(String name, byte[] data) {}
@@ -46,12 +51,12 @@ final class Converter {
         switch (end) {
             case "mp3", "ogg", "flac", "wav" -> {
                 final byte[] all = Files.readAllBytes(file);
-                final Mix mix = new Mix();
+                final Mix mix = new Mix(room);
                 if (end.equals("ogg")) ogg(all, mix);
                 else if (end.equals("mp3")) Mp3.read(all, mix::floats);
                 else if (end.equals("flac")) Flac.read(all, mix::block);
                 else if (!wav(all, mix)) return null;
-                data = mix.file(room);
+                data = mix.file();
                 if (end.equals("wav") && data.length >= all.length) return null;
                 return new Ready(renamed(name, "wav"), data);
             }
@@ -70,23 +75,169 @@ final class Converter {
 
     // ---------------------------------------------------------------- sound
 
-    /** Mixes all channels into one and changes the speed, with the mean of everything that falls on one sample. */
+    /** Something that changes the rate of a sound. */
+    private interface Step {
+        void add(double value);
+
+        /** The sound is over, and what is still inside comes out. */
+        void end();
+    }
+
+    /** Weights for the samples around a point, which let through what is lower than a part of their rate. */
+    private static double weight(double at, double part, double half) {
+        if (Math.abs(at) >= half) return 0;
+        final double x = Math.PI * at * part, y = Math.PI * at / half;
+        return (x == 0 ? 1 : Math.sin(x) / x) * part * (0.42 + 0.5 * Math.cos(y) + 0.08 * Math.cos(2 * y));
+    }
+
+    /** Goes from any rate to any other. */
+    private static final class Resampler implements Step {
+        private final java.util.function.DoubleConsumer to;
+        private final int from, rate, half, phases;
+        private final double[][] weights;
+        private final double[] last;
+        /** Samples that came in, and where the next one that goes out lies between them, in parts of the rate. */
+        private long in, part;
+        private long next;
+
+        Resampler(int from, int rate, java.util.function.DoubleConsumer to) {
+            this.from = from;
+            this.rate = rate;
+            this.to = to;
+            final double wide = Math.max(1, (double) from / rate);
+            half = (int) Math.ceil(16 * wide);
+            phases = Math.min(512, rate / java.math.BigInteger.valueOf(from).gcd(java.math.BigInteger.valueOf(rate)).intValue());
+            weights = new double[phases][half * 2];
+            for (int p = 0; p < phases; p++) {
+                double sum = 0;
+                for (int i = 0; i < half * 2; i++) sum += weights[p][i] = weight(i - (half - 1) - (double) p / phases, 0.92 / wide, half);
+                for (int i = 0; i < half * 2; i++) weights[p][i] /= sum;
+            }
+            last = new double[half * 2];
+        }
+
+        @Override
+        public void add(double value) {
+            last[(int) (in++ % last.length)] = value;
+            while (next + half < in) {
+                final double[] by = weights[(int) (part * phases / rate)];
+                double sum = 0;
+                for (int i = 0; i < by.length; i++) {
+                    final long at = next - (half - 1) + i;
+                    if (at >= 0) sum += last[(int) (at % last.length)] * by[i];
+                }
+                to.accept(sum);
+                part += from;
+                next += part / rate;
+                part %= rate;
+            }
+        }
+
+        @Override
+        public void end() {
+            for (int i = 0; i < half; i++) add(0);
+        }
+    }
+
+    /** Leaves out every second sample, and before that everything that is too high for the rest. */
+    private static final class Halver implements Step {
+        private static final int HALF = 32;
+        private static final double[] WEIGHTS = new double[HALF * 2 + 1];
+
+        static {
+            double sum = 0;
+            for (int i = 0; i < WEIGHTS.length; i++) sum += WEIGHTS[i] = weight(i - HALF, 0.46, HALF + 1);
+            for (int i = 0; i < WEIGHTS.length; i++) WEIGHTS[i] /= sum;
+        }
+
+        private final java.util.function.DoubleConsumer to;
+        private final double[] last = new double[WEIGHTS.length];
+        private long in;
+
+        Halver(java.util.function.DoubleConsumer to) {
+            this.to = to;
+        }
+
+        @Override
+        public void add(double value) {
+            last[(int) (in % last.length)] = value;
+            final long middle = in++ - HALF;
+            if (middle < 0 || (middle & 1) != 0) return;
+            double sum = 0;
+            for (int i = 0; i < WEIGHTS.length; i++) sum += last[(int) ((in + i) % last.length)] * WEIGHTS[i];
+            to.accept(sum);
+        }
+
+        @Override
+        public void end() {
+            for (int i = 0; i < HALF; i++) add(0);
+        }
+    }
+
+    /**
+     * Mixes all channels into one and changes the rate to that of a sound card. It keeps as much of a sound as it has,
+     * and halves the rate each time there would be no room for more.
+     */
     static final class Mix {
-        private short[] out = new short[RATE * 60];
-        private int count, parts;
-        private long tick;
-        private double sum, last;
+        private final long room;
+        private short[] out = new short[RATE * 30];
+        private int count, rate, source;
+        private Resampler first;
+        private final List<Halver> halvers = new ArrayList<>();
+
+        Mix(long room) {
+            this.room = room;
+        }
+
+        /** Whether nothing more can come in. */
+        boolean full() {
+            return rate == LEAST && count >= LONGEST;
+        }
+
+        int rate() {
+            return rate;
+        }
 
         void add(double value, int rate) {
-            sum += value;
-            parts++;
-            for (tick += RATE; tick >= rate; tick -= rate) {
-                if (parts > 0) last = sum / parts;
-                sum = parts = 0;
-                if (count >= LONGEST) return;
-                if (count == out.length) out = java.util.Arrays.copyOf(out, count * 2);
-                out[count++] = (short) Math.clamp(Math.round(last * 32767), -32768, 32767);
+            if (rate != source) {
+                source = rate;
+                if (this.rate == 0) this.rate = rate >= RATE ? RATE : rate >= RATE / 2 ? RATE / 2 : LEAST;
+                if (first != null) first.end();
+                // Whatever a damaged file says, the tables stay small.
+                first = new Resampler(Math.clamp(rate, 1000, 768_000), this.rate << halvers.size(), v -> pass(0, v));
             }
+            if (!full()) first.add(value);
+        }
+
+        private void pass(int step, double value) {
+            if (step < halvers.size()) halvers.get(step).add(value);
+            else keep(value);
+        }
+
+        private void keep(double value) {
+            if (full()) return;
+            if (rate > LEAST && !fits(count + 1, Math.min(room, LARGE))) {
+                halve();
+                pass(halvers.size() - 1, value);
+                return;
+            }
+            if (count == out.length) out = java.util.Arrays.copyOf(out, count * 2);
+            out[count++] = (short) Math.clamp(Math.round(value * 32767), -32768, 32767);
+        }
+
+        private static boolean fits(int samples, long room) {
+            return samples * 2L + 1024 <= room;
+        }
+
+        /** Everything until now goes through one more step, and so does everything that still comes. */
+        private void halve() {
+            final int all = count, step = halvers.size();
+            final short[] from = out;
+            out = new short[all / 2 + RATE];
+            count = 0;
+            rate /= 2;
+            halvers.add(new Halver(v -> pass(step + 1, v)));
+            for (int i = 0; i < all; i++) halvers.get(step).add(from[i] / 32767.0);
         }
 
         void block(int[][] channels, int length, int rate, int bits) {
@@ -104,16 +255,18 @@ final class Converter {
                 for (int c = 0; c < channels; c++) all += samples[i * channels + c];
                 add(all / channels, rate);
             }
-            return count < LONGEST;
+            return !full();
         }
 
         /** The whole WAV file. It gets 8 bits when it doesn't fit otherwise. */
-        byte[] file(long room) throws IOException {
+        byte[] file() throws IOException {
+            if (first != null) first.end();
+            for (int i = 0; i < halvers.size(); i++) halvers.get(i).end();
             if (count == 0) throw new IOException("There is no sound in it");
-            final int bytes = count * 2L + 1024 > room ? 1 : 2;
+            final int bytes = fits(count, room) ? 2 : 1;
             final ByteBuffer to = ByteBuffer.allocate(44 + count * bytes).order(ByteOrder.LITTLE_ENDIAN);
             to.put("RIFF".getBytes()).putInt(36 + count * bytes).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1)
-                    .putInt(RATE).putInt(RATE * bytes).putShort((short) bytes).putShort((short) (8 * bytes)).put("data".getBytes()).putInt(count * bytes);
+                    .putInt(rate).putInt(rate * bytes).putShort((short) bytes).putShort((short) (8 * bytes)).put("data".getBytes()).putInt(count * bytes);
             for (int i = 0; i < count; i++) {
                 if (bytes == 2) to.putShort(out[i]);
                 else to.put((byte) ((out[i] >> 8) + 128));
@@ -133,7 +286,7 @@ final class Converter {
                 mix.add(sum[0] / channels, rate);
                 sum[0] = have[0] = 0;
             };
-            while (in.readChunk(each)) if (mix.count >= LONGEST) break;
+            while (in.readChunk(each)) if (mix.full()) break;
         } catch (RuntimeException e) {
             throw new IOException("Damaged OGG file", e);
         }

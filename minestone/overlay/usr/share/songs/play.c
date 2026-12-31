@@ -71,11 +71,48 @@ static int song(FILE *f, const char *name) {
 
 static unsigned number(const unsigned char *p, int n) { unsigned v = 0; while (n--) v = v << 8 | p[n]; return v; }
 
+static FILE *from;
+static int channels = 1, bits = 8;
+static long left; /* samples in the file that weren't read yet */
+
+/* The next sample, with all channels in one. The file is read piece by piece, because it may be larger than the memory. */
+static int sample(void) {
+	static unsigned char part[8192];
+	static int at, have;
+	int all = 0, c;
+	if (at == have) {
+		int each = bits / 8 * channels;
+		have = left > 0 ? fread(part, each, sizeof part / each, from) * each : 0;
+		at = 0;
+		if (!have) { left = 0; return 0; }
+	}
+	for (c = 0; c < channels; c++) {
+		if (bits == 8) all += (part[at++] - 128) * 256;
+		else { all += (short)(part[at] | part[at + 1] << 8); at += 2; }
+	}
+	left--;
+	return channels == 1 ? all : all / channels;
+}
+
+static int ask(const char *what, int otherwise) {
+	char path[60], word[20];
+	FILE *f;
+	snprintf(path, sizeof path, "/mnt/atrf/%s/%s", by_radio ? "radio" : "sound", what);
+	f = fopen(path, "r");
+	if (!f) return otherwise;
+	*word = 0;
+	fgets(word, sizeof word, f);
+	fclose(f);
+	return atoi(word);
+}
+
 static int recording(FILE *f, const char *name) {
-	unsigned char head[24], *all;
-	static unsigned char out[4000];
-	int channels = 1, rate = 11025, bits = 8, size = 0, n = 0, fd;
-	double at = 0;
+	unsigned char head[24];
+	static short out[8192];
+	int rate = 11025, card = ask("rate", 0), n, fd;
+	unsigned size = 0;
+	long at = 0;
+	int a, b;
 	fseek(f, 12, 0);
 	while (fread(head, 1, 8, f) == 8) {
 		size = number(head + 4, 4);
@@ -83,29 +120,31 @@ static int recording(FILE *f, const char *name) {
 		if (!memcmp(head, "fmt ", 4)) {
 			if (size < 16 || fread(head, 1, 16, f) != 16) break;
 			channels = number(head + 2, 2); rate = number(head + 4, 4); bits = number(head + 14, 2); size -= 16;
-			if (number(head, 2) != 1 || bits != 8 && bits != 16 || !channels) { fprintf(stderr, "play: %s is packed in a way this program can't read\n", name); return 1; }
+			if (number(head, 2) != 1 || bits != 8 && bits != 16 || channels < 1 || channels > 16 || rate < 1) { fprintf(stderr, "play: %s is packed in a way this program can't read\n", name); return 1; }
 		}
-		fseek(f, size + (size & 1), 1); size = 0;
+		fseek(f, (long)size + (size & 1), 1); size = 0;
 	}
-	all = size > 0 && size < 40000000 ? malloc(size) : 0;
-	if (!all) { fprintf(stderr, "play: there is no sound in %s\n", name); return 1; }
-	size = fread(all, 1, size, f) / (bits / 8 * channels);
-	fd = open(by_radio ? "/mnt/atrf/radio/sound" : "/mnt/atrf/sound/recorded", 1);
-	while (at < size) {
-		char room[20];
-		FILE *g;
-		for (n = 0; n < sizeof out && at < size; at += rate / 11025.0) {
-			unsigned char *p = all + (int)at * (bits / 8 * channels);
-			out[n++] = bits == 8 ? *p : (unsigned char)(p[1] + 128);
+	from = f;
+	left = size / (bits / 8 * channels);
+	if (!left) { fprintf(stderr, "play: there is no sound in %s\n", name); return 1; }
+	fd = open(by_radio ? "/mnt/atrf/radio/fine" : "/mnt/atrf/sound/fine", 1);
+	if (fd < 0 || card < 1) { fputs("play: the card doesn't answer\n", stderr); return 1; }
+	a = sample(); b = sample();
+	while (left > 0) {
+		for (n = 0; n < sizeof out / sizeof *out && left > 0; n++) {
+			if (rate == card) { out[n] = a; a = b; b = sample(); }
+			else if (rate < card * 2) { /* a line between two samples */
+				out[n] = a + (b - a) * at / card;
+				for (at += rate; at >= card; at -= card) { a = b; b = sample(); }
+			} else { /* the mean of all that fall on this one */
+				long sum = 0;
+				int count = 0;
+				for (at += rate; at >= card; at -= card) { sum += a; count++; a = b; b = sample(); }
+				out[n] = sum / count;
+			}
 		}
-		for (;;) {
-			*room = 0;
-			g = fopen(room_file, "r");
-			if (g) { fgets(room, sizeof room, g); fclose(g); }
-			if (atoi(room) >= n) break;
-			nap(100);
-		}
-		write(fd, out, n);
+		while (ask("room", 0) < n * 2) nap(100);
+		write(fd, out, n * 2);
 	}
 	nap(1500);
 	return 0;

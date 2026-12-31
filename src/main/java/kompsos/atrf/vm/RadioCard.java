@@ -82,9 +82,10 @@ public final class RadioCard extends Nic {
     private volatile long scopeAsked, stationsAsked;
     private volatile String stations = "";
 
-    /** Recorded sound that waits to be sent, as a sound card takes it: a byte per sample with silence at 128. */
-    private final byte[] sound = new byte[Tone.RATE * 2];
-    private int soundFirst, soundCount, soundBefore;
+    /** Two seconds of recorded sound that waits to be sent, at twice the rate of a tone. */
+    private final short[] sound = new short[Tone.RATE * 2 * 2];
+    private final SoundCard.Samples samples = new SoundCard.Samples();
+    private int soundFirst, soundCount, soundBefore, slowLast;
     private boolean soundRuns;
 
     private volatile boolean data;
@@ -141,38 +142,55 @@ public final class RadioCard extends Nic {
         return new Picture(rgb);
     }
 
+    private void keep(int sample) {
+        if (soundCount < sound.length) sound[(soundFirst + soundCount++) % sound.length] = (short) sample;
+    }
+
+    /** Samples with 16 bits. */
     synchronized void record(byte[] bytes) {
+        if (fitted && on) samples.read(bytes, this::keep);
+    }
+
+    /** From an older system: half as many samples, a byte for each, with silence at 128. */
+    synchronized void recordSlow(byte[] bytes) {
         if (!fitted || !on) return;
         for (byte b : bytes) {
-            if (soundCount == sound.length) return;
-            sound[(soundFirst + soundCount++) % sound.length] = b;
+            final int now = ((b & 255) - 128) * 256;
+            keep((slowLast + now) / 2);
+            keep(now);
+            slowLast = now;
         }
     }
 
-    /** How many bytes of sound still fit, or why none do. */
+    /** How many bytes for {@link #record} still fit, or why none do. */
     synchronized String room() {
-        return !fitted ? "no card" : Integer.toString(sound.length - soundCount);
+        return !fitted ? "no card" : Integer.toString((sound.length - soundCount) * 2);
+    }
+
+    /** The same for {@link #recordSlow}. */
+    synchronized String free() {
+        return !fitted ? "no card" : Integer.toString((sound.length - soundCount) / 2);
     }
 
     private synchronized void quiet() {
-        soundCount = 0;
+        soundCount = slowLast = 0;
         soundRuns = false;
     }
 
     /** The next tick of recorded sound, or null. It starts once enough is there, so that it doesn't stutter. */
-    private synchronized short[] play() {
+    private synchronized Air.Burst play() {
         final boolean all = soundCount == soundBefore; // Nothing more came.
         soundBefore = soundCount;
         if (soundCount == 0) soundRuns = false;
-        else if (soundCount >= Tone.TICK * 8 || all) soundRuns = true;
+        else if (soundCount >= Tone.TICK * 2 * 8 || all) soundRuns = true;
         if (!soundRuns) return null;
-        final short[] out = new short[Tone.TICK];
+        final short[] out = new short[Tone.TICK * 2];
         for (int i = 0; i < out.length && soundCount > 0; i++, soundCount--) {
-            out[i] = (short) (((sound[soundFirst] & 255) - 128) * 200);
+            out[i] = (short) (sound[soundFirst] * 25 / 32);
             soundFirst = (soundFirst + 1) % sound.length;
         }
         soundBefore = soundCount;
-        return out;
+        return Air.Burst.fine(out);
     }
 
     byte[] scope() {
@@ -292,8 +310,8 @@ public final class RadioCard extends Nic {
             if (sound != null) return new Air.Burst(sound);
             photo = null;
         }
-        final short[] music = play();
-        if (music != null) return new Air.Burst(music);
+        final Air.Burst music = play();
+        if (music != null) return music;
         if (!data || !cable) return null;
         if (waitFor > 0) {
             waitFor--;

@@ -1,5 +1,7 @@
 package kompsos.atrf.vm;
 
+import kompsos.atrf.radio.Quality;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
@@ -11,11 +13,14 @@ import java.util.Locale;
  * off 0               lets go of the key
  * quiet               everything stops
  * </pre>
- * Recorded sound is a stream of bytes, 11025 per second, with silence at 128.
+ * Recorded sound is a stream of samples with 16 bits, {@link #rate} per second. Computers whose system is older send bytes,
+ * 11025 per second, with silence at 128.
  */
 public final class SoundCard {
     public static final int RATE = 22050, TICK = RATE / 20;
-    private static final int VOICES = 16, KEPT = 11025 * 2;
+    /** The rate of the best card and of what players hear. Everything else is made fit for it in their game. */
+    public static final int FINE = 44100, FINE_TICK = TICK * 2;
+    private static final int VOICES = 16, SLOW = 11025;
 
     enum Wave {SQUARE, PULSE, TRIANGLE, SAW, BELL, BASS, NOISE}
 
@@ -58,9 +63,11 @@ public final class SoundCard {
     }
 
     private final Voice[] voices = new Voice[VOICES];
-    private final byte[] recorded = new byte[KEPT];
-    private int first, count;
-    private float held;
+    /** Two seconds of recorded sound. */
+    private short[] recorded = new short[0];
+    private int rate = RATE, first, count, slowLast;
+    private final Samples samples = new Samples();
+    private float held, voicesBefore;
     private String rest = "";
     private int most = 8;
     private boolean recordings = true;
@@ -76,6 +83,9 @@ public final class SoundCard {
     synchronized void fit(Part card) {
         most = card == Part.CREEPTIVE_NOTEBLASTER_32 ? 16 : 8;
         recordings = card != Part.ADLITH_MUSIC;
+        rate = card == Part.CREEPTIVE_NOTEBLASTER_32 ? FINE : RATE;
+        recorded = new short[card == null ? 0 : rate * 2];
+        first = count = 0;
     }
 
     synchronized void command(byte[] bytes) {
@@ -112,22 +122,59 @@ public final class SoundCard {
         }
     }
 
-    synchronized void record(byte[] bytes) {
+    private void keep(int sample) {
+        if (count < recorded.length) recorded[(first + count++) % recorded.length] = (short) sample;
+    }
+
+    /** Recorded sound from an older system. What lies between two samples is filled in. */
+    synchronized void recordSlow(byte[] bytes) {
+        final int times = rate / SLOW;
         for (byte b : bytes) {
-            if (count == KEPT) return;
-            recorded[(first + count++) % KEPT] = b;
+            final int now = ((b & 255) - 128) * 256;
+            for (int i = 1; i <= times; i++) keep(slowLast + (now - slowLast) * i / times);
+            slowLast = now;
         }
     }
 
-    /** How many bytes of recorded sound still fit. */
+    synchronized void record(byte[] bytes) {
+        samples.read(bytes, this::keep);
+    }
+
+    /** Samples of recorded sound in a second. */
+    synchronized int rate() {
+        return rate;
+    }
+
+    /** How many bytes for {@link #record} still fit. */
+    synchronized int room() {
+        return (recorded.length - count) * 2;
+    }
+
+    /** How many bytes for {@link #recordSlow} still fit. */
     synchronized int free() {
-        return KEPT - count;
+        return (recorded.length - count) / (rate / SLOW);
+    }
+
+    /** Puts samples of two bytes together, also when they were cut in the middle. */
+    static final class Samples {
+        private int half = -1;
+
+        void read(byte[] bytes, java.util.function.IntConsumer to) {
+            for (byte b : bytes) {
+                if (half < 0) half = b & 255;
+                else {
+                    to.accept((short) (half | b << 8));
+                    half = -1;
+                }
+            }
+        }
     }
 
     synchronized void silence() {
         for (int i = 0; i < VOICES; i++) voices[i] = new Voice();
-        count = 0;
-        held = 0;
+        count = slowLast = 0;
+        samples.half = -1;
+        held = voicesBefore = 0;
         rest = "";
     }
 
@@ -137,26 +184,65 @@ public final class SoundCard {
         for (Voice voice : voices) silent &= !voice.held && voice.loud < 0.002F || voice.held && voice.target < 0.002F && voice.loud < 0.002F;
         if (silent) {
             guess = index = 0;
+            voicesBefore = 0;
             return null;
         }
+        if (recordings) return fine();
         final byte[] packed = new byte[3 + TICK / 2];
         packed[0] = (byte) guess;
         packed[1] = (byte) (guess >> 8);
         packed[2] = (byte) index;
         for (int i = 0; i < TICK / 2 * 2; i++) {
             if ((i & 1) == 0) {
-                if (count > 0) {
-                    held = recordings ? (recorded[first] & 255) / 128F - 1 : 0;
-                    first = (first + 1) % KEPT;
-                    count--;
-                } else held *= 0.9F;
+                // It takes recorded sound and plays none of it.
+                final int skipped = Math.min(count, 2);
+                count -= skipped;
+                if (count > 0) first = (first + skipped) % recorded.length;
             }
-            float sum = held;
-            for (Voice voice : voices) if (voice.held || voice.loud > 0.001F) sum += voice.next() * 0.4F;
-            final int nibble = pack((int) (Math.clamp(sum, -1, 1) * 30000));
+            final int nibble = pack((int) (Math.clamp(voices(), -1, 1) * 30000));
             packed[3 + i / 2] |= (byte) (nibble << (i & 1) * 4);
         }
         return packed;
+    }
+
+    private float voices() {
+        float sum = 0;
+        for (Voice voice : voices) if (voice.held || voice.loud > 0.001F) sum += voice.next() * 0.4F;
+        return sum;
+    }
+
+    /** One tick of a card that plays recordings, a byte per sample. Only a recording on the best card needs the high rate. */
+    private byte[] fine() {
+        final int times = rate == FINE && count > 0 ? 2 : 1;
+        final byte[] packed = new byte[TICK * times];
+        for (int i = 0; i < packed.length; i += times) {
+            final float now = voices();
+            for (int part = 1; part <= times; part++) {
+                if (count > 0) {
+                    held = recorded[first] / 32768F;
+                    first = (first + 1) % recorded.length;
+                    count--;
+                } else held *= 0.95F;
+                final float sum = held + voicesBefore + (now - voicesBefore) * part / times;
+                packed[i + part - 1] = squeeze((int) (Math.clamp(sum, -1, 1) * 30000));
+            }
+            voicesBefore = now;
+        }
+        return packed;
+    }
+
+    /**
+     * A sample in one byte, with small steps for quiet sounds and large ones for loud sounds (mu-law). This takes twice the
+     * room of the four bits below, but adds far less noise.
+     */
+    static byte squeeze(int sample) {
+        final int size = Math.min(Math.abs(sample), 32635) + 132, high = 24 - Integer.numberOfLeadingZeros(size);
+        return (byte) ~((sample < 0 ? 128 : 0) | high << 4 | size >> high + 3 & 15);
+    }
+
+    static short stretch(byte squeezed) {
+        final int b = ~squeezed & 255, size = ((b & 15) * 8 + 132 << (b >> 4 & 7)) - 132;
+        return (short) (b > 127 ? -size : size);
     }
 
     private static final int[] STEPS = new int[89], MOVES = {-1, -1, -1, -1, 2, 4, 6, 8};
@@ -186,6 +272,19 @@ public final class SoundCard {
             }
             return packed;
         }
+
+        /**
+         * One tick for something that plays this well.
+         *
+         * @param fine the same sound at twice the rate, or null when there is none
+         */
+        public byte[] pack(Quality quality, short[] samples, short[] fine, double loud) {
+            if (quality == Quality.ROUGH) return pack(samples, loud);
+            final short[] from = quality == Quality.CLEAR && fine != null ? fine : samples;
+            final byte[] packed = new byte[from.length];
+            for (int i = 0; i < packed.length; i++) packed[i] = squeeze((int) (from[i] * loud));
+            return packed;
+        }
     }
 
     private int pack(int sample) {
@@ -202,8 +301,69 @@ public final class SoundCard {
         return Math.clamp((nibble & 8) == 0 ? guess + move : guess - move, -32768, 32767);
     }
 
-    /** The samples of one tick. */
+    /** Whether every sample has a byte. How long it is tells which kind of tick it is. */
+    private static boolean squeezed(byte[] packed) {
+        return packed.length == TICK / 2 || packed.length == TICK || packed.length == FINE_TICK;
+    }
+
+    /** The samples of one tick, always at {@link #RATE}. */
     public static short[] unpack(byte[] packed) {
+        if (!squeezed(packed)) return unpackSmall(packed);
+        final short[] samples = new short[TICK];
+        for (int i = 0; i < TICK; i++) {
+            samples[i] = packed.length == TICK ? stretch(packed[i])
+                    : packed.length == FINE_TICK ? (short) ((stretch(packed[i * 2]) + stretch(packed[i * 2 + 1])) / 2)
+                    : (i & 1) == 0 ? stretch(packed[i / 2]) : (short) ((stretch(packed[i / 2]) + stretch(packed[Math.min(i / 2 + 1, packed.length - 1)])) / 2);
+        }
+        return samples;
+    }
+
+    /** Makes ticks of every kind fit for the speakers of a player. One is for one place that sound comes from. */
+    public static final class Unpacker {
+        private final Doubler low = new Doubler(), high = new Doubler();
+        private int before;
+
+        /** The samples of one tick at the rate {@link #FINE}. */
+        public short[] unpack(byte[] packed) {
+            short[] samples;
+            if (squeezed(packed)) {
+                samples = new short[packed.length];
+                for (int i = 0; i < samples.length; i++) samples[i] = stretch(packed[i]);
+            } else samples = unpackSmall(packed);
+            if (samples.length != before && samples.length > 0) {
+                low.start(samples[0]);
+                high.start(samples[0]);
+            }
+            before = samples.length;
+            if (samples.length == TICK / 2) samples = low.twice(samples);
+            return samples.length == FINE_TICK ? samples : high.twice(samples);
+        }
+    }
+
+    /** Doubles the rate with a curve through the four samples around each new one. */
+    private static final class Doubler {
+        private int a, b, c;
+
+        void start(int sample) {
+            a = b = c = sample;
+        }
+
+        short[] twice(short[] samples) {
+            final short[] all = new short[samples.length * 2];
+            for (int i = 0; i < samples.length; i++) {
+                final int d = samples[i];
+                all[i * 2] = (short) b;
+                all[i * 2 + 1] = (short) Math.clamp((9 * (b + c) - a - d) / 16, -32768, 32767);
+                a = b;
+                b = c;
+                c = d;
+            }
+            return all;
+        }
+    }
+
+    private static short[] unpackSmall(byte[] packed) {
+        if (packed.length < 3) return new short[0];
         final short[] samples = new short[(packed.length - 3) * 2];
         int guess = (short) (packed[0] & 255 | packed[1] << 8), index = Math.clamp(packed[2], 0, STEPS.length - 1);
         for (int i = 0; i < samples.length; i++) {

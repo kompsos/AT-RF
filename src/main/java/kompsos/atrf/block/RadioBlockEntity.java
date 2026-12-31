@@ -151,14 +151,14 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
                 sending = true;
                 Air.WORLD.send(now, new Air.Emission(antenna, khz, mode, 10 * Math.log10(watts) + feed.boost(), burst, null));
                 feed.sent(now);
-                play(burst.sound(), 0.25);
+                play(burst.sound(), burst.fine(), 0.25);
             } else {
                 final Air.Reception reception = antenna == null ? new Air.Reception(-30, noise(), null, List.of())
-                        : Air.WORLD.listen(now, antenna, khz, mode, AntennaBlockEntity::loss, random);
+                        : Air.WORLD.listen(now, antenna, khz, mode, AntennaBlockEntity::loss, random, rig.quality());
                 heard = reception.strength();
                 // A repeater would never stop if the noise went on to the next radio.
-                if (heard > 0) out.send(now, new Air.Burst(reception.sound(), reception.sender(), reception.frames()));
-                if (!squelch || heard > (mode == Air.Mode.FM ? 6 : Air.AUDIBLE)) play(reception.sound(), 1);
+                if (heard > 0) out.send(now, new Air.Burst(reception.sound(), reception.sender(), reception.frames(), reception.fine(), rig.quality()));
+                if (!squelch || heard > (mode == Air.Mode.FM ? 6 : Air.AUDIBLE)) play(reception.sound(), reception.fine(), 1);
             }
             if (now - watched < WATCHED && now % 4 == 0) {
                 final CompoundTag tag = new CompoundTag();
@@ -179,9 +179,9 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         return samples;
     }
 
-    private void play(short[] sound, double loud) {
+    private void play(short[] sound, short[] fine, double loud) {
         if (volume == 0) return;
-        Microphones.speak(level, worldPosition, REACH, speaker.pack(sound, loud * volume * volume / (MOST_VOLUME * MOST_VOLUME) * 0.8));
+        Microphones.speak(level, worldPosition, REACH, speaker.pack(rig.quality(), sound, fine, loud * volume * volume / (MOST_VOLUME * MOST_VOLUME) * 0.8));
     }
 
     // ---------------------------------------------------------------- the front

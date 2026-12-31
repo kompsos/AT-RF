@@ -35,7 +35,7 @@ public final class Net {
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("11");
+        final PayloadRegistrar registrar = event.registrar("12");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
             final ComputerBlockEntity computer = HeldLaptop.find(context.player().level(), p.pos());
             if (computer != null) computer.screen.apply(p);

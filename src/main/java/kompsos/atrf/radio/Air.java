@@ -95,9 +95,25 @@ public final class Air {
      * @param sender what sends data, or null
      * @param frames data that ended in this tick
      */
-    public record Burst(short[] sound, Object sender, List<byte[]> frames) {
+    public record Burst(short[] sound, Object sender, List<byte[]> frames, short[] fine, Quality quality) {
         public Burst(short[] sound) {
             this(sound, null, List.of());
+        }
+
+        public Burst(short[] sound, Object sender, List<byte[]> frames) {
+            this(sound, sender, frames, null, Quality.ROUGH);
+        }
+
+        /** From one tick at twice the rate. */
+        public static Burst fine(short[] fine) {
+            final short[] sound = new short[fine.length / 2];
+            for (int i = 0; i < sound.length; i++) sound[i] = (short) ((fine[i * 2] + fine[i * 2 + 1]) / 2);
+            return new Burst(sound, null, List.of(), fine, Quality.CLEAR);
+        }
+
+        /** The sound at twice the rate, made up from the other one when there is none. */
+        double fineAt(int i) {
+            return fine != null ? fine[i] : (i & 1) == 0 ? sound[i / 2] : (sound[i / 2] + sound[Math.min(i / 2 + 1, sound.length - 1)]) / 2.0;
         }
     }
 
@@ -110,7 +126,11 @@ public final class Air {
      * @param strength decibels above the noise, or less than 0 when there is nothing
      * @param sender whose data this is, or null
      */
-    public record Reception(double strength, short[] sound, Object sender, List<byte[]> frames) {}
+    public record Reception(double strength, short[] sound, Object sender, List<byte[]> frames, short[] fine) {
+        public Reception(double strength, short[] sound, Object sender, List<byte[]> frames) {
+            this(strength, sound, sender, frames, null);
+        }
+    }
 
     /** Decibels that remain at one block from one watt. Ten watts are heard well at 1000 blocks when nothing is in the way. */
     private static final double START = 70;
@@ -180,6 +200,11 @@ public final class Air {
 
     /** What comes out of a receiver that is tuned to a frequency. */
     public Reception listen(long tick, Antenna at, int khz, Mode mode, Land land, Random random) {
+        return listen(tick, at, khz, mode, land, random, Quality.ROUGH);
+    }
+
+    /** The same for a receiver that is this good. Only the best one gets the high tones, when something on the air has them. */
+    public Reception listen(long tick, Antenna at, int khz, Mode mode, Land land, Random random, Quality quality) {
         final List<Heard> all = new ArrayList<>();
         for (Heard h : receive(tick, at, khz, mode.width * 4, land)) {
             if (h.what.burst == null) continue;
@@ -193,20 +218,28 @@ public final class Air {
         final double clear = mode == Mode.FM ? (strength > 10 ? Math.min(strength + 15, 50) : 25 - (10 - strength) * 4) - clash : strength;
         final double noise = Math.pow(10, -clear / 20), level = 1 / Math.max(1, 0.35 + noise * 0.8);
         final double[] mixed = new double[Tone.TICK];
+        double[] fineMixed = null;
+        if (quality == Quality.CLEAR) for (Heard h : all) if (h.what.burst.fine() != null) fineMixed = new double[Tone.TICK * 2];
         for (Heard h : all) {
             if (h.strength < -10 || mode == Mode.FM && h != all.getFirst()) continue;
             final double part = Math.pow(10, (h.strength - strength) / 20);
             final short[] from = h.what.burst.sound();
             for (int i = 0; i < mixed.length; i++) mixed[i] += from[i] * part;
+            if (fineMixed != null) for (int i = 0; i < fineMixed.length; i++) fineMixed[i] += h.what.burst.fineAt(i) * part;
         }
         for (int i = 0; i < sound.length; i++) {
             sound[i] = (short) Math.clamp((mixed[i] + (random.nextGaussian() * noise) * Tone.LOUD * 0.7) * level * 0.9, -32000, 32000);
         }
-        if (all.isEmpty() || all.getFirst().what.burst.frames().isEmpty() && all.getFirst().what.burst.sender() == null) return new Reception(strength, sound, null, List.of());
+        short[] fine = null;
+        if (fineMixed != null) {
+            fine = new short[fineMixed.length];
+            for (int i = 0; i < fine.length; i++) fine[i] = (short) Math.clamp((fineMixed[i] + (random.nextGaussian() * noise) * Tone.LOUD * 0.7) * level * 0.9, -32000, 32000);
+        }
+        if (all.isEmpty() || all.getFirst().what.burst.frames().isEmpty() && all.getFirst().what.burst.sender() == null) return new Reception(strength, sound, null, List.of(), fine);
         final Burst burst = all.getFirst().what.burst;
-        final double quality = Math.min(strength, strength - second); // Data can't be told apart from another station either.
+        final double certain = Math.min(strength, strength - second); // Data can't be told apart from another station either.
         final List<byte[]> frames = new ArrayList<>();
-        for (byte[] frame : burst.frames()) if (random.nextDouble() < 1 / (1 + Math.exp((9 - quality) * 1.2))) frames.add(frame);
-        return new Reception(strength, sound, quality > 9 ? burst.sender() : null, frames);
+        for (byte[] frame : burst.frames()) if (random.nextDouble() < 1 / (1 + Math.exp((9 - certain) * 1.2))) frames.add(frame);
+        return new Reception(strength, sound, certain > 9 ? burst.sender() : null, frames, fine);
     }
 }

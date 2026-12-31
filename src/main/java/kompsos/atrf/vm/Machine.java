@@ -134,8 +134,11 @@ public final class Machine {
                 .add("radio/control", () -> "", ports.radio::command)
                 .stream("radio/text", ports.radio::takeText, ports.radio::type)
                 .stream("radio/photo", ports.radio::photo, ports.radio::load)
-                .stream("radio/sound", () -> new byte[0], ports.radio::record)
-                .text("radio/free", ports.radio::room)
+                .stream("radio/sound", () -> new byte[0], ports.radio::recordSlow)
+                .stream("radio/fine", () -> new byte[0], ports.radio::record)
+                .text("radio/rate", () -> ports.radio.fitted ? Integer.toString(SoundCard.RATE) : "no card")
+                .text("radio/room", ports.radio::room)
+                .text("radio/free", ports.radio::free)
                 .stream("radio/scope", ports.radio::scope, null)
                 .text("radio/stations", ports.radio::stations)
                 .text("hardware/printer", () -> ports.printer.fitted ? "Epstone LX-300 dot matrix printer" : "none")
@@ -152,8 +155,13 @@ public final class Machine {
                     if (hasSound()) sound.command(bytes);
                 })
                 .stream("sound/recorded", () -> new byte[0], bytes -> {
+                    if (hasSound()) sound.recordSlow(bytes);
+                })
+                .stream("sound/fine", () -> new byte[0], bytes -> {
                     if (hasSound()) sound.record(bytes);
                 })
+                .text("sound/rate", () -> hasSound() ? Integer.toString(sound.rate()) : "no card")
+                .text("sound/room", () -> hasSound() ? Integer.toString(sound.room()) : "no card")
                 .text("sound/free", () -> hasSound() ? Integer.toString(sound.free()) : "no card")
                 .text("net/address", () -> ports.network.on() ? ports.network.address : "")
                 .text("net/cable", () -> !ports.network.on() ? "no card" : ports.networkCable ? "plugged in" : "not plugged in")

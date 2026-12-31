@@ -26,7 +26,7 @@ public final class SpeakerBlockEntity extends GearBlockEntity {
     @Override
     void serverTick(long now) {
         final Air.Burst burst = volume == 0 ? null : audioIn();
-        if (burst != null) Microphones.speak(level, worldPosition, REACH, speaker.pack(burst.sound(), (double) volume * volume / (MOST * MOST)));
+        if (burst != null) Microphones.speak(level, worldPosition, REACH, speaker.pack(burst.quality(), burst.sound(), burst.fine(), (double) volume * volume / (MOST * MOST)));
     }
 
     @Override

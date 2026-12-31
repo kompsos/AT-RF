@@ -1,6 +1,7 @@
 package kompsos.atrf.block;
 
 import kompsos.atrf.radio.Air;
+import kompsos.atrf.radio.Quality;
 
 import java.util.List;
 
@@ -31,6 +32,15 @@ public enum Rig {
         this.mostWatts = mostWatts;
         this.mode = mode;
         this.bands = bands;
+    }
+
+    /** How well it plays what it hears. The old receiver and the CB are the simplest, and the large radio is the best. */
+    public Quality quality() {
+        return switch (this) {
+            case HOLLOWCRAFTERS, MIDLANTERN -> Quality.ROUGH;
+            case ICOAL, SCANNER -> Quality.CLEAN;
+            case KENWOODLAND -> Quality.CLEAR;
+        };
     }
 
     static Rig of(Gear gear) {

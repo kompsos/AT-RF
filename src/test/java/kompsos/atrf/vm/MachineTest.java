@@ -419,6 +419,7 @@ class MachineTest {
             final byte[] wav = read(usb, name.replace('.', '-') + ".wav");
             java.nio.file.Files.write(java.nio.file.Files.createDirectories(java.nio.file.Path.of("build/towav")).resolve(name + ".wav"), wav);
             assertEquals(wav.length - 44, java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(40), name);
+            if (extra == null) assertEquals(22_050, java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(24), name);
             long loud = 0;
             for (int i = 44; i < wav.length; i += 2) loud += Math.abs((short) (wav[i] & 255 | wav[i + 1] << 8));
             assertTrue(wav.length > 5000 && loud / (wav.length / 2) > 100, name + " " + wav.length + " " + loud);
@@ -543,6 +544,57 @@ class MachineTest {
         assertTrue(Math.abs(turns - 440 * 2 * seconds) < 60, "pitch");
         assertEquals(0, gaps);
         machine.close().get();
+        usb.close();
+    }
+
+    /** The slowest processor feeds the best sound card without a gap, from a file that is larger than the memory. */
+    @Test
+    void playsRecordings() throws Exception {
+        final int rate = 44_100, seconds = 100;
+        final var wave = java.nio.ByteBuffer.allocate(44 + rate * seconds * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        wave.put("RIFF".getBytes()).putInt(36 + rate * seconds * 4).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 2)
+                .putInt(rate).putInt(rate * 4).putShort((short) 4).putShort((short) 16).put("data".getBytes()).putInt(rate * seconds * 4);
+        for (int i = 0; i < rate * seconds; i++) {
+            final short s = (short) (Math.sin(i * 2 * Math.PI * 1000 / rate) * 20_000);
+            wave.putShort(s).putShort(s);
+        }
+        final Medium usb = new Medium(dir.resolve("usb"), 40_000_000, n -> true);
+        store(usb, "tone.wav", wave.array());
+        ports.usb = usb;
+        ports.keyboard = true;
+        final MachineSpec factory = MachineSpec.factory(dir.resolve("recordings.img"));
+        for (Part card : List.of(Part.CREEPTIVE_NOTEBLASTER_32, Part.CREEPTIVE_NOTEBLASTER)) {
+            machine = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), Part.INBLOCK_I486SX_25, List.of(Part.KINGSTONE_16), factory.disks(), factory.video(),
+                    List.of(card)), ports);
+            machine.switchOn();
+            await(() -> machine.terminal().text().contains("minestone:~#"), "prompt");
+            type("clear; play /drives/usb/tone.wav");
+            int waited = 0, size = 0;
+            byte[] packed = null;
+            for (; packed == null && waited < 200; waited++) {
+                machine.tick();
+                packed = machine.sound();
+                Thread.sleep(50);
+            }
+            final SoundCard.Unpacker unpacker = new SoundCard.Unpacker();
+            final int ticks = 160;
+            final short[] all = new short[ticks * SoundCard.FINE_TICK];
+            for (int t = 0; t < ticks; t++) {
+                machine.tick();
+                packed = machine.sound();
+                assertTrue(packed != null, "a gap at " + t);
+                size = Math.max(size, packed.length);
+                System.arraycopy(unpacker.unpack(packed), 0, all, t * SoundCard.FINE_TICK, SoundCard.FINE_TICK);
+                Thread.sleep(50);
+            }
+            final double clean = SoundCardTest.clean(all, SoundCard.FINE_TICK * 4, all.length, 1000, rate);
+            type("\003");
+            run("clear; head -1 /proc/stat; uptime", "load");
+            System.out.println(card + " began after " + waited + " ticks, " + size + " bytes in a tick, " + clean + " dB\n" + machine.terminal().text().strip());
+            assertEquals(card == Part.CREEPTIVE_NOTEBLASTER_32 ? 2204 : 1102, size);
+            assertTrue(clean > 30, "there are gaps in it: " + clean);
+            machine.close().get();
+        }
         usb.close();
     }
 
