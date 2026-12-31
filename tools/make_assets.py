@@ -327,9 +327,11 @@ def slot_view(points, turn, room=14.8, most=4):
 
 def live_item(name, texture, low, high, turn=(30, 225, 0)):
     """An item that the renderer of its block draws, so that it looks the way the block did. low and high are the corners of what it shows."""
-    gui = slot_view([[(low, high)[i >> k & 1][k] for k in range(3)] for i in range(8)], turn)
+    corners = [[(low, high)[i >> k & 1][k] for k in range(3)] for i in range(8)]
+    gui, display = slot_view(corners, turn), {**HELD}
+    in_hand(name, corners, display, [{"from": low, "to": high}])
     write(ASSETS / f"models/item/{name}.json", {"parent": "builtin/entity", "gui_light": "side", "textures": {"particle": texture},
-                                                "display": {**HELD, "gui": gui}})
+                                                "display": {**display, "gui": gui}})
 
 
 def cables_inside(box):
@@ -744,7 +746,7 @@ def boards():
 ROUND = set()  # Names of discs
 
 
-AWAY = {"polarock_600", "stony_handycart", "sandstone_stick", "netherelec_pebble", "hopperauge_pockettv"}  # Whoever holds a camera stands behind it, and sticks are held by the side
+AWAY = {"polarock_600", "stony_handycart", "sandstone_stick", "netherelec_pebble", "hopperauge_pockettv", "davistone_stormstick"}  # Whoever holds a camera stands behind it, and sticks are held by the side
 
 
 def turned(p, turn):
@@ -756,7 +758,7 @@ def turned(p, turn):
     return x, y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
 
 
-def in_hand(name, points, display):
+def in_hand(name, points, display, elements):
     """
     How a model is held, lies on the ground and hangs in a frame: by its middle and with its front to whoever looks at it.
     Many devices are low, and where the game holds a whole block they would be below the edge of the screen.
@@ -772,8 +774,10 @@ def in_hand(name, points, display):
         t = turned([m * scale for m in middle], turn)
         return {"rotation": list(turn), "translation": [round(a - b, 2) for a, b in zip(at, t)], "scale": [round(scale, 3)] * 3}
     if name not in AWAY:
-        height = size[1] * scale
-        display["firstperson_righthand"] = put((18 if flat else 0, 250 if side else 160, 0), scale, (0, 4.2 + 0.35 * max(0, height - 4) - height / 2, 0))
+        # A thin mast on top may reach out of the picture, but the body may not
+        top = max((e["to"][1] for e in elements if all(e["to"][k] - e["from"][k] > 0.4 * size[k] for k in (0, 2))), default=high[1])
+        height, body = size[1] * scale, (min(top, high[1]) - low[1]) * scale
+        display["firstperson_righthand"] = put((18 if flat else 0, 250 if side else 160, 0), scale, (0, 4.2 + 0.35 * max(0, body - 4) - body + height / 2, 0))
         display["firstperson_lefthand"] = display["firstperson_righthand"]  # The game mirrors it
     display["thirdperson_righthand"] = display["thirdperson_lefthand"] = put((75, 45, 0), scale * 0.85, (0, 2.5, 0))
     display["ground"] = put((0, 0, 0), scale * 0.62, (0, 2 + size[1] * scale * 0.31, 0))
@@ -806,7 +810,7 @@ def fit():
         own.setdefault("display", {})["gui"] = slot_view(points, gui.get("rotation", (0, 0, 0)), 17.5 if path.stem in ROUND else 14.8)  # The corners of discs are empty
         if path.stem not in ROUND and not path.stem.startswith(("cactuscraft_", "skyhopper_", "redstone_shack_telescope", "redstone_shack_rabbit")) and path.stem != "logo":
             display = {**whole["display"], **own["display"]}
-            in_hand(path.stem, points, display)
+            in_hand(path.stem, points, display, whole["elements"])
             own["display"] = display
         if path.stem in ROUND: own["display"]["fixed"] = {"rotation": [-90, 0, 0], "translation": [0, 0, 0], "scale": [3] * 3}
         write(path, own)
