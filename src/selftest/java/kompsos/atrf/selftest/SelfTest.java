@@ -237,6 +237,10 @@ public final class SelfTest {
             laptop();
             return;
         }
+        if ("trays".equals(System.getenv("ATRF_ONLY"))) {
+            trays();
+            return;
+        }
         if ("film".equals(System.getenv("ATRF_ONLY"))) {
             films();
             typing();
@@ -611,6 +615,28 @@ public final class SelfTest {
         step("tighten", () -> use(laptop, LaptopBlock.SCREWS[1]), null, 30);
         step("turn it back", () -> use(laptop, SHUT_TOP), () -> !laptopIs(LaptopBlock.FLIPPED), 40);
         folding();
+    }
+
+    /** What slides into a drive, a socket or a bay from the front, and out again. */
+    private static void trays() {
+        final BlockPos server = TestBench.SERVER;
+        final Vec3 usb = Chassis.DELLSLATE_433D.usb.getCenter().with(Direction.Axis.Z, 4), drive = Chassis.DELLSLATE_433D.disc.getCenter().with(Direction.Axis.Z, 4);
+        step("go to the computer", () -> subject = TestBench.COMPUTER, null, 1);
+        view(0.5, -60, -1.6, 0, 40);
+        step("a USB drive", () -> take(AtRf.stack(Part.SANDSTONE_STICK)), null, 10);
+        film("a-usb-in", () -> use(TestBench.COMPUTER, usb), 22);
+        emptyHand();
+        film("b-usb-out", () -> use(TestBench.COMPUTER, usb), 22);
+        step("a CD", () -> take(AtRf.stack(Part.VERBATLITH_CDRW)), null, 10);
+        film("c-disc-in", () -> use(TestBench.COMPUTER, drive), 22);
+        emptyHand();
+        film("d-disc-out", () -> use(TestBench.COMPUTER, drive), 22);
+        step("go to the server", () -> subject = server, null, 1);
+        view(2.6, -60, 1.4, -84, 28);
+        emptyHand();
+        film("e-tray-out", () -> flat(server, front(Slot.BAY2)), 22);
+        film("f-tray-in", () -> flat(server, front(Slot.BAY5)), 22);
+        step("it is in", () -> {}, () -> !computer().part(Slot.BAY5).isEmpty(), 2);
     }
 
     /** Opens and shuts the laptop, from the front and from the side. */
