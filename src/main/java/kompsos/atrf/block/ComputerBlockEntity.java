@@ -35,6 +35,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -315,7 +316,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         final boolean blank = Media.holdsFiles(disc) && !disc.has(AtRf.MEDIUM) || Media.holdsFiles(usb) && !usb.has(AtRf.MEDIUM);
         ports.cd = Media.of(level.getServer(), disc);
         ports.usb = Media.of(level.getServer(), usb);
-        ports.usbName = usb.isEmpty() ? "none" : PartItem.of(usb).label();
+        ports.usbName = usb.isEmpty() ? "none" : ((PartItem) usb.getItem()).label();
         if (blank) setChanged();
         if (machine != null) machine.setDisc(PartItem.of(disc) == Part.MINESTONE_DISC ? Computers.file(level.getServer(), Machine.discFile()) : null);
     }
@@ -591,6 +592,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         public int ports() {
             return Math.min(Ports.COUNT, computer.model().serialPorts());
         }
+
+        @Override
+        public ItemStack usb() {
+            return computer.part(computer.usbSlot());
+        }
     }
 
     /** Presses the power button. */
@@ -745,26 +751,71 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
         return null;
     }
 
-    /** Lets the TV card work for one tick, or else the USB receiver, which gets television too. */
+    /** Decibels of the stub antenna of a stick, compared to a whip: a signal is heard over a quarter of the way. */
+    private static final double STUB = -12;
+    /** How many blocks away the small speaker of a stick is heard, which also works without a sound card. */
+    private static final double STICK_REACH = 8;
+    private StickTuner stick;
+
+    /** The receiver in the USB socket. It remembers its station on the item. */
+    private final class StickTuner extends SdrTuner {
+        private final ItemStack item;
+
+        StickTuner(ItemStack item) {
+            super(1024, STICK_REACH);
+            this.item = item;
+            load(item.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag());
+        }
+
+        @Override
+        Level level() {
+            return level;
+        }
+
+        @Override
+        Air.Antenna aerial() {
+            return stub();
+        }
+
+        @Override
+        void changed() {
+            CustomData.update(DataComponents.CUSTOM_DATA, item, this::save);
+            setChanged();
+        }
+    }
+
+    private Air.Antenna stub() {
+        final Vec3 at = place().getCenter();
+        return new Air.Antenna(level, at.x, at.y, at.z, STUB, Double.NaN);
+    }
+
+    /** Whether a stick of a kind is in the USB socket. */
+    private boolean hasStick(Part.Role role) {
+        final Part part = PartItem.of(part(usbSlot()));
+        return part != null && part.role == role;
+    }
+
+    /** Lets the TV card work for one tick, or else the USB receiver, which gets television too, or the stick in the USB socket. */
     private void runTv() {
         final TvCard tv = ports.tv;
         final long now = level.getGameTime();
         final Part card = machine.spec().card(Part.Role.TV);
         final SdrBlockEntity sdr = card == null ? usb(SdrBlockEntity.class) : null;
-        tv.kind = card != null ? card.label() : sdr != null ? "Netherelec SmartStone USB receiver" : "";
+        final boolean pocket = card == null && sdr == null && hasStick(Part.Role.TV);
+        tv.kind = card != null ? card.label() : sdr != null ? "Netherelec SmartStone USB receiver" : pocket ? Part.HOPPERAUGE_POCKETTV.label() : "";
         final Feed feed = sdr == null && card != null ? Feed.from(level, worldPosition, cables[ANTENNA]) : null;
-        final Air.Antenna antenna = sdr != null ? sdr.aerial() : feed != null ? feed.antenna() : null;
+        final Air.Antenna antenna = pocket ? stub() : sdr != null ? sdr.aerial() : feed != null ? feed.antenna() : null;
         final boolean in = card != null && cables[VIDEO] != null;
         final Frame direct = in && tv.wantsVideo() ? videoIn() : null;
         final short[] sound = tv.tick(now, antenna, in, direct, AntennaBlockEntity::loss, noise);
-        if (sound != null && hasCard(Part.Role.SOUND)) {
-            Microphones.speak(level, worldPosition, place(), HEARING_DISTANCE, tvSpeaker.pack(sound, 0.3));
+        if (sound != null && (pocket || hasCard(Part.Role.SOUND))) {
+            Microphones.speak(level, worldPosition, place(), pocket ? STICK_REACH : HEARING_DISTANCE, tvSpeaker.pack(sound, 0.3));
         }
     }
 
     private final AudioLine radioOut = new AudioLine();
 
-    /** Lets the radio card do its work for one tick, or else the adapter box or the USB receiver. A card without a cable steps back for them. */
+    /** Lets the radio card do its work for one tick, or else the USB receiver, the stick in the USB socket or the adapter box. A card without a cable steps back for them. */
     private void runRadio() {
         final RadioCard radio = ports.radio;
         final long now = level.getGameTime();
@@ -776,9 +827,18 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity {
             radio.kind = "Netherelec SmartStone USB receiver";
             radio.fitted = true;
             radio.cable = sdr.wired(CableItem.Kind.ANTENNA);
-            radio.tick(now, sdr.receive(now, worldPosition, hasCard(Part.Role.SOUND)), sdr);
+            radio.tick(now, sdr.tuner.receive(now, worldPosition, worldPosition, hasCard(Part.Role.SOUND)), sdr.tuner);
             return;
         }
+        if ((card == null || cables[AUDIO] == null) && hasStick(Part.Role.RADIO)) {
+            final ItemStack item = part(usbSlot());
+            if (stick == null || stick.item != item) stick = new StickTuner(item);
+            radio.kind = Part.NETHERELEC_PEBBLE.label();
+            radio.fitted = radio.cable = true;
+            radio.tick(now, stick.receive(now, worldPosition, place(), isOn()), stick);
+            return;
+        }
+        stick = null;
         if (card != null) {
             holder = this;
             radio.kind = card.label();

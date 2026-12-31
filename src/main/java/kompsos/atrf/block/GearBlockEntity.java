@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -90,16 +91,19 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
         return Feed.from(level, worldPosition, socketed(CableItem.Kind.ANTENNA));
     }
 
-    /** Decibels in equal steps around a frequency. The span is in kHz. */
     final byte[] scope(int khz, int span, java.util.Random random) {
         return scope(khz, span, RadioBlockEntity.SCOPE, random);
     }
 
     final byte[] scope(int khz, int span, int steps, java.util.Random random) {
+        return scope(level, aerial(), khz, span, steps, random);
+    }
+
+    /** Decibels in equal steps around a frequency. The span is in kHz. Without an antenna there is only noise. */
+    static byte[] scope(Level level, Air.Antenna antenna, int khz, int span, int steps, java.util.Random random) {
         final double step = (double) span / steps;
         final double[] power = new double[steps];
         for (int i = 0; i < steps; i++) power[i] = Math.pow(10, random.nextGaussian() * 0.15);
-        final Air.Antenna antenna = aerial();
         if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span / 2 + 4500, AntennaBlockEntity::loss)) {
             if (h.what().burst() == null) { // Television: the carrier, everything else above it, and the color.
                 final double carrier = (h.what().khz() - khz) / step + steps / 2;
@@ -124,8 +128,11 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
 
     /** Everything that can be heard near a frequency, one per line, strongest first. */
     final String stations(int khz, int span) {
+        return stations(level, aerial(), khz, span);
+    }
+
+    static String stations(Level level, Air.Antenna antenna, int khz, int span) {
         final StringBuilder lines = new StringBuilder();
-        final Air.Antenna antenna = aerial();
         if (antenna != null) for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, khz, span, AntennaBlockEntity::loss)) {
             if (h.strength() < Air.AUDIBLE || lines.length() > 1500) continue;
             lines.append(h.what().khz()).append(' ').append(h.what().mode().name().toLowerCase(java.util.Locale.ROOT)).append(' ').append((int) h.strength()).append('\n');

@@ -3,6 +3,7 @@ package kompsos.atrf.block;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.net.HeldActPayload;
 import kompsos.atrf.net.HeldPayload;
+import kompsos.atrf.vm.Part;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
@@ -124,6 +125,30 @@ public final class HeldLaptop extends LaptopBlockEntity {
         laptop.show(laptop.getBlockState().setValue(LaptopBlock.OPEN, true));
         laptop.write(stack);
         laptop.sound(SoundEvents.WOODEN_TRAPDOOR_OPEN, 0.4F, 1.8F);
+    }
+
+    /**
+     * Puts something in the USB socket of a laptop that a player holds, also when it is on with its lid shut, or takes out what
+     * is in there when the other hand is empty. Returns false when there is nothing to do.
+     */
+    static boolean usb(ServerPlayer player, ItemStack stack, ItemStack other) {
+        final Part part = PartItem.of(other);
+        if (!other.isEmpty() && (part == null || part.kind != Part.Kind.USB)) return false;
+        HeldLaptop laptop = of(stack, player);
+        final boolean runs = laptop != null;
+        if (!runs) { // Only for this, to work on the item with the same rules.
+            final LaptopKind kind = ((LaptopBlock) ((LaptopItem) stack.getItem()).getBlock()).kind;
+            laptop = new HeldLaptop(new BlockPos(player.getId(), NAME_Y, ++names % 1_000_000), shut(kind), player.level(), UUID.randomUUID(), player);
+            laptop.fill(stack, kind.factoryParts());
+        }
+        if (other.isEmpty() && laptop.part(laptop.usbSlot()).isEmpty()) return false;
+        laptop.useDrive(laptop.usbSlot(), other, player);
+        if (runs) laptop.write(stack);
+        else {
+            final int look = stack.getOrDefault(AtRf.LOOK, 0);
+            laptop.pack(stack).set(AtRf.LOOK, look);
+        }
+        return true;
     }
 
     /** Folds the screen down. */

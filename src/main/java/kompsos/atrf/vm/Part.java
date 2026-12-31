@@ -47,6 +47,11 @@ public enum Part {
     SOFTWARE_DISC(Kind.DISC, Fit.SOLDERED, "Microbloc", "compatible software disc", 0),
     VERBATLITH_CDRW(Kind.DISC, Fit.ANY, "Verbatlith", "CD-RW", 650),
     SANDSTONE_STICK(Kind.USB, Fit.ANY, "Sandstone", "Cruiser USB drive", 64),
+    /** Receivers with a small antenna of their own. They only get what is near. */
+    NETHERELEC_PEBBLE(Kind.USB, Fit.ANY, Role.RADIO, "Netherelec", "Pebble radio stick", 0),
+    HOPPERAUGE_POCKETTV(Kind.USB, Fit.ANY, Role.TV, "Hopperauge", "PocketTV stick", 0),
+    /** Anything for the USB socket that another mod brings. See UsbDevice. */
+    USB_DEVICE(Kind.USB, Fit.SOLDERED, "Other", "USB device", 0),
     MAXSHELL_FLOPPY(Kind.FLOPPY, Fit.ANY, "Maxshell", "HD floppy disc", 0),
     QUARTZTRONICS_SKYLINK(Kind.CARD, Role.RADIO, "Quartztronics", "SkyLink radio card", RadioCard.BYTES_PER_TICK),
     HOPPERAUGE_WINTV(Kind.CARD, Role.TV, "Hopperauge", "WinTV card", 0),
@@ -98,7 +103,7 @@ public enum Part {
 
     public enum Kind {CPU, RAM, DISK, CARD, POWER, BATTERY, BOARD, DISC, USB, FLOPPY}
 
-    /** What a card is for. Everything that isn't a card has none. */
+    /** What a card or a USB receiver is for. Everything else has none. */
     public enum Role {NONE, VIDEO, NETWORK, MODEM, SOUND, RADIO, TV}
 
     /**

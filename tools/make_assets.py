@@ -1807,6 +1807,28 @@ def drives():
         box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], (196, 200, 208), skip=("north",), paint={"up": lambda f: (f.rect(1, 3, 2, 5, (60, 62, 70)), f.rect(f.w - 2, 3, f.w - 1, 5, (60, 62, 70))), "south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (236, 236, 232))})
     part("sandstone_stick", (1.1, 0.42, 3.1), 4.4, stick)
 
+    def plug(box):
+        box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], (196, 200, 208), skip=("north",), paint={"up": lambda f: (f.rect(1, 3, 2, 5, (60, 62, 70)), f.rect(f.w - 2, 3, f.w - 1, 5, (60, 62, 70))), "south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (236, 236, 232))})
+
+    def pebble(box):
+        """A round red stone with a stub antenna that stands up."""
+        red, gold = (122, 28, 44), (255, 179, 107)
+        box([-0.1, -0.02, 0.3], [1.2, 0.5, 1.9], red, paint={"up": lambda f: (f.rect(2, 2, f.w - 2, 4, gold), f.rect(2, f.h - 4, 4, f.h - 2, (102, 184, 255)))})
+        box([0.05, 0, 0.1], [1.05, 0.46, 0.3], tint(red, -14)); box([0.05, 0, 1.9], [1.05, 0.44, 2.2], tint(red, -14))
+        box([0.3, 0.5, 0.45], [0.8, 0.8, 0.95], (206, 170, 90), skip=("down",)); box([0.4, 0.8, 0.55], [0.7, 2.9, 0.85], (34, 35, 40), skip=("down",)); box([0.35, 2.9, 0.5], [0.75, 3.1, 0.9], gold)
+        plug(box)
+    part("netherelec_pebble", (1.1, 0.42, 3.1), 3.6, pebble)
+
+    def pocket(box):
+        """A flat teal stick with two thin rods, like rabbit ears."""
+        teal, yellow = (40, 96, 108), (255, 226, 122)
+        box([-0.15, -0.04, 0], [1.25, 0.52, 2.2], teal, paint={"up": lambda f: (f.rect(2, 2, f.w - 2, 7, (18, 24, 30)), f.rect(3, 3, 5, 6, (90, 190, 220)), f.rect(5, 3, 7, 6, yellow), f.rect(2, 10, f.w - 2, 11, yellow)), "north": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(teal, -30), 2)})
+        box([0.3, 0.52, 1.5], [0.8, 0.75, 2.0], (34, 35, 40), skip=("down",))
+        for x, lean in ((0.36, 22.5), (0.6, -22.5)):
+            box([x, 0.7, 1.68], [x + 0.14, 3.6, 1.82], (206, 210, 216), turn=("z", lean, (x + 0.07, 0.7, 1.75)), skip=("down",))
+        plug(box)
+    part("hopperauge_pockettv", (1.1, 0.42, 3.1), 3.4, pocket)
+
     def floppy(box):
         shell, label = (38, 40, 48), (238, 234, 220)
         box([0, 0, 0], [3.5, 0.18, 3.6], shell, paint={
@@ -2179,6 +2201,8 @@ def data():
     shaped("minestone_disc", 1, " G ", "GYG", " G ")
     shaped("verbatlith_cdrw", 1, " G ", "GLG", " G ")
     shaped("sandstone_stick", 1, "VQN", "VER")
+    shaped("netherelec_pebble", 1, "N1N", "VMN", "VER")
+    shaped("hopperauge_pockettv", 1, "NGN", "VMN", "VER")
     shaped("maxshell_floppy", 1, "VNV", "VCV", "V4V")
     shaped("iomegalith_slab", 1, "INI", "RMR", "IEI")
     shaped("compick_prismario", 1, "IGI", "RMR", "ILI")

@@ -32,11 +32,14 @@ public final class LaptopItem extends BlockItem {
         return true;
     }
 
-    /** In the air it opens in the hands. On something it is put down, which {@link BlockItem} does. */
+    /**
+     * In the air it opens in the hands. On something it is put down, which {@link BlockItem} does. When its player sneaks, what
+     * is in the other hand goes into its USB socket, and an empty hand takes out what is in there.
+     */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         final ItemStack stack = player.getItemInHand(hand);
-        if (player instanceof ServerPlayer at) HeldLaptop.open(at, stack);
+        if (player instanceof ServerPlayer at && !(player.isSecondaryUseActive() && HeldLaptop.usb(at, stack, player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND)))) HeldLaptop.open(at, stack);
         return InteractionResultHolder.consume(stack);
     }
 
@@ -52,8 +55,9 @@ public final class LaptopItem extends BlockItem {
         final Stream<ItemStack> parts = inside == null ? ((LaptopBlock) getBlock()).kind.factoryParts().stream() : inside.stream();
         lines.add(Component.literal(((LaptopBlock) getBlock()).kind.model.cpu().label()).withStyle(ChatFormatting.GRAY));
         parts.filter(part -> PartItem.of(part) != null).forEach(part -> {
-            final String label = PartItem.of(part).label();
+            final String label = ((PartItem) part.getItem()).label();
             lines.add(Component.literal(PartItem.of(part).kind == Part.Kind.BATTERY ? label + ", " + PartItem.percent(part) + " %" : label).withStyle(ChatFormatting.GRAY));
         });
+        lines.add(Component.translatable("tooltip.atrf.laptop.usb").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

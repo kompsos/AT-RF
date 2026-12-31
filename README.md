@@ -107,6 +107,11 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **USB receiver**: the Netherelec SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
   socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.
+- **Sticks for a laptop in your hands**: the Netherelec Pebble is a radio and the Hopperauge PocketTV a television, each in the USB socket itself, with no
+  cable. Sneak and use the laptop in the air with a stick in the other hand to put it in, and with that hand empty to take it out. Then open `radio screen`
+  or Television as with the SmartStone. They pay for being so small: their stub antenna hears a quarter as far as a whip and the walls around you count, the
+  Pebble shows at most 1 MHz at once, their speaker is only heard within 8 blocks, and the battery lasts two thirds as long with the radio and half as long
+  with the television. They only receive, and there is one socket, so it is one stick at a time.
 - **Television**: join a Stony StudioCam to a Harrisite TV-100 transmitter with a **Video Cable** (24 blocks), and the transmitter to an antenna.
   Click the camera to aim it where you look, sneak and click to zoom. A Stony Trinibrick with an antenna shows channels 2 to 69, and snow and
   ghosts when the signal is weak. Sound for the channel comes from the audio cable of the transmitter. A camera also plugs straight into a

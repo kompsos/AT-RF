@@ -31,6 +31,8 @@ public class LaptopBlockEntity extends ComputerBlockEntity {
     private boolean mains;
     private int percent = -1;
     private int warned = 100;
+    /** What the thing in the USB socket used, in hundredths of a tick. */
+    private int drained;
 
     // Client
     public int screenTicks = 1000, flipTicks = 1000;
@@ -193,7 +195,8 @@ public class LaptopBlockEntity extends ComputerBlockEntity {
         int left = -1;
         if (!battery.isEmpty()) {
             final int full = capacity(battery), before = charge(battery);
-            final int now = Math.clamp(before + (mainsNow ? CHARGE_SPEED : on ? -1 : 0), 0, full);
+            drained = on && part(Slot.LAPTOP_USB).getItem() instanceof PartItem usb ? drained % 100 + usb.drain() : 0;
+            final int now = Math.clamp(before + (mainsNow ? CHARGE_SPEED : on ? -1 - drained / 100 : 0), 0, full);
             if (now != before) {
                 battery.set(AtRf.CHARGE, now);
                 setChanged();

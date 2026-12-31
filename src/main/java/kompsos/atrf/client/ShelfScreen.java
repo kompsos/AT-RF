@@ -48,7 +48,8 @@ final class ShelfScreen {
             default -> true;
         }),
         STORAGE(() -> AtRf.PARTS.get(Part.MAXSHELL_FLOPPY).get(), stack -> gear(stack, Gear.IOMEGALITH_SLAB) || cable(stack, CableItem.Kind.USB) || PartItem.of(stack) instanceof Part part && switch (part.kind) {
-            case DISK, DISC, USB, FLOPPY -> true;
+            case USB -> part.role == Part.Role.NONE;
+            case DISK, DISC, FLOPPY -> true;
             default -> false;
         }),
         NETWORK(AtRf.HUB_ITEM::get, stack -> stack.is(AtRf.HUB_ITEM) || stack.is(AtRf.JACK_ITEM) || stack.is(AtRf.SERIAL_PORT_ITEM) || card(stack, Part.Role.NETWORK, Part.Role.MODEM)

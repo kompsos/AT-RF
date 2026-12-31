@@ -344,7 +344,7 @@ public final class DeskBlock extends BaseEntityBlock {
     }
 
     static void told(Player player, String key, ItemStack part) {
-        player.displayClientMessage(Component.translatable("message.atrf.case." + key, PartItem.of(part).label()), true);
+        player.displayClientMessage(Component.translatable("message.atrf.case." + key, ((PartItem) part.getItem()).label()), true);
     }
 
     static ItemInteractionResult say(Player player, String key) {

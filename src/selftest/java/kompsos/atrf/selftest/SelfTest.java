@@ -159,6 +159,10 @@ public final class SelfTest {
             held();
             return;
         }
+        if ("sticks".equals(System.getenv("ATRF_ONLY"))) {
+            sticks();
+            return;
+        }
         if ("laptop".equals(System.getenv("ATRF_ONLY"))) { // To try just this part while working on it.
             aimedMonitors();
             laptop();
@@ -1003,6 +1007,57 @@ public final class SelfTest {
         step("the same machine", () -> {}, () -> text().contains("again kept"), 20);
         picture("h6-down");
         step("away", () -> GAME.setScreen(null), null, 2);
+    }
+
+    /** Sneaks and uses the laptop in the hand, with something in the other one. */
+    private static void plugIn(ItemStack other, String now) {
+        step("in the other hand", () -> server(level -> level.players().getFirst().setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, other.copy())), () -> ItemStack.matches(GAME.player.getOffhandItem(), other), 40);
+        sneak(true);
+        step("plug " + now, () -> GAME.gameMode.useItem(GAME.player, net.minecraft.world.InteractionHand.MAIN_HAND), null, 5);
+        sneak(false);
+        step("in is " + now, () -> server(level -> {
+            final var player = level.players().getFirst();
+            final var parts = player.getMainHandItem().getOrDefault(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.EMPTY);
+            usb = parts.stream().map(s -> s.getDescriptionId()).filter(s -> s.contains(now)).findAny().orElse("none");
+        }), () -> usb.contains(now) || now.equals("nothing") && usb.equals("none"), 40);
+    }
+
+    private static String usb = "";
+
+    /** The sticks for a laptop that is held: in and out with its lid shut, off and on. */
+    private static void sticks() {
+        view(0.5, -60, 7.5, 180, -8);
+        hold(new ItemStack(AtRf.LAPTOP_ITEM.get()));
+        pause(10);
+        plugIn(new ItemStack(AtRf.PARTS.get(Part.NETHERELEC_PEBBLE).get()), "pebble");
+        step("not open", () -> {}, () -> inHands() == null, 2);
+        openInAir("s-open");
+        step("press its button", () -> PacketDistributor.sendToServer(new kompsos.atrf.net.PowerPayload(subject)), () -> computer().lit, 60);
+        prompt("prompt in the hands", () -> {}, "minestone:~#", 1600);
+        command("clear; radio tune 162400; radio; hardware usb; cat /mnt/atrf/hardware/usb");
+        step("it is a radio", () -> {}, () -> text().contains("Pebble"), 60);
+        picture("s1-radio");
+        step("shut", () -> GAME.setScreen(null), () -> inHands() == null, 60);
+        plugIn(ItemStack.EMPTY, "nothing");
+        plugIn(new ItemStack(AtRf.PARTS.get(Part.HOPPERAUGE_POCKETTV).get()), "pockettv");
+        openInAir("s-tv");
+        command("clear; tv; cat /mnt/atrf/hardware/usb");
+        step("it is a television", () -> {}, () -> text().contains("PocketTV"), 60);
+        picture("s2-tv");
+        step("shut", () -> GAME.setScreen(null), () -> inHands() == null, 60);
+        final var storm = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.parse("atrf_weather:davistone_stormstick"));
+        if (storm.isEmpty()) return;
+        plugIn(ItemStack.EMPTY, "nothing");
+        plugIn(new ItemStack(storm.get()), "stormstick");
+        openInAir("s-storm");
+        pause(60);
+        command("clear; cat /mnt/atrf/weather/info /mnt/atrf/weather/now; head -c 48 /mnt/atrf/weather/radar");
+        step("it sees the weather", () -> {}, () -> text().contains("radar on") && text().contains("station on") && text().contains("temperature"), 100);
+        picture("s3-storm");
+        command("clear; R=/mnt/atrf/weather/radar; cat $R > /dev/null; sleep 13; head -c 40 $R; cat $R | wc -c; tail -c 18432 $R | tr -d '\\000' | wc -c");
+        step("its radar turns", () -> {}, () -> text().contains("WX 96 10.7") && text().contains("18480"), 500);
+        picture("s4-radar");
+        step("shut", () -> GAME.setScreen(null), () -> inHands() == null, 60);
     }
 
     private static void laptop() {

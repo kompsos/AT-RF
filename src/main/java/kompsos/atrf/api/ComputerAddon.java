@@ -7,6 +7,7 @@ import kompsos.atrf.vm.MachineSpec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -61,5 +62,10 @@ public interface ComputerAddon {
         BlockPos device(int port);
 
         int ports();
+
+        /** What is in the USB socket, or an empty stack. See {@link UsbDevice}. */
+        default ItemStack usb() {
+            return ItemStack.EMPTY;
+        }
     }
 }

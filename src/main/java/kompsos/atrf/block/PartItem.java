@@ -33,6 +33,21 @@ public class PartItem extends Item {
         return stack.getItem() instanceof PartItem item ? item.part : null;
     }
 
+    /** The way computers and messages name it. */
+    public String label() {
+        return part.label();
+    }
+
+    /** How much faster it empties the battery of a laptop that is on, in percent, while it is in the USB socket. */
+    public int drain() {
+        return part.kind != Part.Kind.USB ? 0 : part.role == Part.Role.RADIO ? 50 : part.role == Part.Role.TV ? 100 : 0;
+    }
+
+    /** A line about that, when it does. */
+    protected final void drains(List<Component> lines) {
+        if (drain() > 0) lines.add(Component.translatable("tooltip.atrf.usb.drain", drain()).withStyle(ChatFormatting.DARK_GRAY));
+    }
+
     /** How full a battery is, from 0 to 100. */
     static int percent(ItemStack battery) {
         return (int) Math.ceilDiv(LaptopBlockEntity.charge(battery) * 100L, LaptopBlockEntity.capacity(battery));
@@ -63,6 +78,12 @@ public class PartItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        if (part.kind == Part.Kind.USB && part.role != Part.Role.NONE) {
+            lines.add(Component.translatable("tooltip.atrf.kind.usb." + part.role.name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.atrf.usb.small").withStyle(ChatFormatting.DARK_GRAY));
+            drains(lines);
+            return;
+        }
         final boolean own = part.kind == Part.Kind.POWER && MachineSpec.Model.values().stream().anyMatch(model -> model.preBuilt() && model.brand().equals(part.brand));
         lines.add(Component.translatable("tooltip.atrf.kind." + (part.fit == Part.Fit.LAPTOP ? "laptop." : "") + (part.kind == Part.Kind.CARD ? "card." + part.role.name() : part.kind == Part.Kind.DISC && part.room() > 0 ? "cd" : part.kind.name()).toLowerCase(Locale.ROOT)
                 + (part.fit == Part.Fit.SOCKET_5 ? ".socket_5" : own ? ".own" : part.fit == Part.Fit.SERVER ? ".server" : ""), part.brand).withStyle(ChatFormatting.GRAY));

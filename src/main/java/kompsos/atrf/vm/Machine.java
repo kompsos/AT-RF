@@ -127,7 +127,7 @@ public final class Machine {
                 .drive("drives/usb", () -> ports.usb, true)
                 .drive("drives/floppy", () -> ports.floppy, true)
                 .text("hardware/cd", () -> drive.loaded != null ? "Minestone install disc" : room(ports.cd))
-                .text("hardware/usb", () -> ports.usb == null ? "empty" : ports.usbName + ", " + room(ports.usb))
+                .text("hardware/usb", () -> ports.usb != null ? ports.usbName + ", " + room(ports.usb) : ports.usbName.equals("none") ? "empty" : ports.usbName)
                 .text("hardware/floppy", () -> ports.floppyName.equals("none") ? "none" : ports.floppyName + ", " + room(ports.floppy))
                 .text("radio/state", ports.radio::state)
                 .text("radio/address", () -> ports.radio.on() && ports.radio.fitted ? ports.radio.address : "")
