@@ -984,6 +984,8 @@ public final class SelfTest {
         command("clear; ls /; X=kept");
         picture("h2-in-use");
         film("h-type", () -> type("echo typing"), 8);
+        film("h-rest", () -> {}, 45); // The hand rests on the keys, then goes back to the edge.
+        picture("h2a-rested");
         step("walk", () -> {
             GAME.screen.keyPressed(GLFW.GLFW_KEY_LEFT_ALT, 0, 0);
             GAME.screen.keyReleased(GLFW.GLFW_KEY_LEFT_ALT, 0, 0);
@@ -997,6 +999,9 @@ public final class SelfTest {
         step("the same laptop", () -> {}, () -> text().contains("walked kept"), 20);
         step("from the front", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT), null, 4);
         picture("h3-front");
+        step("from below", () -> GAME.player.setXRot(50), null, 4);
+        picture("h3b-below");
+        step("straight ahead", () -> GAME.player.setXRot(-8), null, 2);
         step("from behind", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK), null, 4);
         picture("h4-behind");
         step("own eyes", () -> GAME.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON), null, 2);

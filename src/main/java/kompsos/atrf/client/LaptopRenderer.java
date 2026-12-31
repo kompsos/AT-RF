@@ -11,6 +11,7 @@ import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.block.LaptopKind;
 import kompsos.atrf.block.Slot;
 import kompsos.atrf.vm.Terminal;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -100,10 +101,15 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
         DeskRenderer.socket(stack.last(), buffers.getBuffer(RenderType.entitySolid(DeskRenderer.WHITE)), LaptopBlock.USB.move(0.15, 0, 0), light);
         DeskRenderer.disc(laptop, laptop.discSlot(), new Vec3(2.5, 0.9, 8.2), new Vec3(-1, 0, 0), partial, stack, buffers, light);
         DeskRenderer.disc(laptop, laptop.usbSlot(), new Vec3(-0.2, 0.8, 4.05), new Vec3(-1, 0, 0), partial, stack, buffers, light);
-        if (flipped || turning) bottom(laptop, partial, half, stack, buffers, light);
+        // On a table nobody sees it. In a hand, as an item and from below it would be a hole with the board in it.
+        if (flipped || turning || carried || laptop.getLevel() == null || eyes().y < laptop.getBlockPos().getY()) bottom(laptop, partial, half, stack, buffers, light);
         stack.popPose();
 
         CableShape.draw(laptop, partial, stack, buffers);
+    }
+
+    private static Vec3 eyes() {
+        return Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
     }
 
     private static void lights(LaptopBlockEntity laptop, float partial, BlockState state, PoseStack.Pose pose, VertexConsumer out, int light) {

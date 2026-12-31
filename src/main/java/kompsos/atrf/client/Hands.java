@@ -245,7 +245,10 @@ public final class Hands {
         final int hand = laptop.keyTicks[Keyboard.LEFT] < laptop.keyTicks[Keyboard.RIGHT] ? Keyboard.LEFT : Keyboard.RIGHT;
         final float type = laptop.mouseTicks < laptop.typeTicks ? 0 : visiting(laptop.typeFor, laptop.typeTicks, partial), press = visit(laptop.keyTicks[hand] + partial, 1.5F, 1.5F, 2.5F);
         final float[] key = Keyboard.place(laptop.keys[hand]);
-        at = at.lerp(new Vec3(Mth.lerp(key[0], 13.7, 2.3), 1.8 + 0.7 * (1 - press), Mth.lerp(key[1], 6.2, 10)), type);
+        final float home = smooth((laptop.keyTicks[hand] + partial - 6) / 8); // After the last key it goes back to its own side, not stretched out over the keys.
+        at = at.lerp(new Vec3(Mth.lerp(Mth.lerp(home, key[0], 0.73F), 13.7, 2.3), 1.8 + 0.7 * (1 - press), Mth.lerp(Mth.lerp(home, key[1], 0.4F), 6.2, 10)), type);
+        final float moved = Math.max(mouse, type);
+        at = at.add(0, 6 * moved * (1 - moved), 0); // Over the edge of the laptop, not through it.
         final float button = visit(laptop.buttonTicks + partial, 2, 6, 4);
         at = at.lerp(new Vec3(2.5, 2, 11.4), button);
         final float lid = lid(laptop.screenTicks + partial, foldTicks, up);
@@ -305,6 +308,7 @@ public final class Hands {
         final Vector3f place = rest.lerp(grip, reach, new Vector3f());
         final Vector3f along = new Vector3f(place).sub(shoulder);
         final float stretch = Mth.clamp(along.length() / 0.45F, 1, 2.2F);
+        final boolean far = inView && along.length() / 0.45F > 2.2F;
         along.normalize().sub(out.mul(0.15F * reach)).normalize(); // The elbow is up.
         final Vector3f x = new Vector3f(along).cross(up);
         if (x.lengthSquared() < 0.001F) x.set(left).negate();
@@ -319,10 +323,18 @@ public final class Hands {
         if (!(GAME.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
         final PlayerModel<AbstractClientPlayer> model = renderer.getModel();
         final boolean right = side == HumanoidArm.RIGHT;
-        part(right ? model.rightArm : model.leftArm, arm, buffers, RenderType.entitySolid(player.getSkin().texture()), light);
-        if (player.isModelPartShown(right ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE)) {
-            part(right ? model.rightSleeve : model.leftSleeve, arm, buffers, RenderType.entityTranslucent(player.getSkin().texture()), light);
-        }
+        final boolean sleeve = player.isModelPartShown(right ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE);
+        whole(player, right ? model.rightArm : model.leftArm, sleeve ? right ? model.rightSleeve : model.leftSleeve : null, arm, buffers, light);
+        if (!far) return;
+        // Too far away for one arm: its upper end would hang in the air. A second one starts inside the first and goes on out of sight.
+        arm.translate(0, -7 / 16F, 0);
+        arm.scale(0.88F, 1, 0.88F); // So thin that even its sleeve, with the cuff, stays inside the first arm.
+        whole(player, right ? model.rightArm : model.leftArm, sleeve ? right ? model.rightSleeve : model.leftSleeve : null, arm, buffers, light);
+    }
+
+    private static void whole(AbstractClientPlayer player, ModelPart arm, ModelPart sleeve, PoseStack stack, MultiBufferSource buffers, int light) {
+        part(arm, stack, buffers, RenderType.entitySolid(player.getSkin().texture()), light);
+        if (sleeve != null) part(sleeve, stack, buffers, RenderType.entityTranslucent(player.getSkin().texture()), light);
     }
 
     private static void part(ModelPart part, PoseStack stack, MultiBufferSource buffers, RenderType type, int light) {
