@@ -51,7 +51,10 @@ public final class CameraItem extends Item {
         final Item camera = kompsos.atrf.AtRf.CAMERA.get();
         if (!player.getMainHandItem().is(camera) && !player.getOffhandItem().is(camera) || player.getCooldowns().isOnCooldown(camera)) return;
         final Picture picture = Picture.unpack(packed);
-        if (picture == null) return;
+        if (picture == null) {
+            player.getCooldowns().addCooldown(camera, WAIT); // Whoever sends nonsense waits too.
+            return;
+        }
         if (!player.hasInfiniteMaterials()) {
             final ItemStack paper = paper(player);
             if (paper.isEmpty()) return;

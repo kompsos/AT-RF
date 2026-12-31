@@ -70,6 +70,8 @@ public final class CamcorderItem extends Item {
     /** A picture has arrived from the player who holds it. */
     public static void shot(ServerPlayer player, byte[] packed) {
         if (live(player).isEmpty()) return;
+        final Shot last = SHOTS.get(player);
+        if (last != null && last.when == player.level().getGameTime()) return; // One in a tick is plenty, and unpacking is work.
         final Frame frame = Frame.unpack(packed);
         if (frame != null) SHOTS.put(player, new Shot(frame, player.level().getGameTime()));
     }
