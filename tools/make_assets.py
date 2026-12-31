@@ -336,6 +336,27 @@ def rear(f, color, y=0):
     for x in (1, f.w - 2): f.dot(x, y + 1, tint(color, -80)); f.dot(x, y + 12, tint(color, -80))
 
 
+def rear_sockets(box, top, tower=False):
+    """What stands out from the back of a case: the shells of the sockets and the ends of the cards."""
+    shell = px(lambda g: g.art(0, 0, ("ss", "ld", "ld", "ss") if tower else ("slls", "sdds"), {"s": STEEL, "l": tint(BLUE, 16), "d": tint(BLUE, -50)}))
+    ring = lambda c: px(lambda g: (g.rect(0, 0, 2, 1, tint(c, 20)), g.rect(0, 1, 2, 2, tint(c, -60))))
+    for i in range(4):
+        x, y = (2, 10 - 3 * i) if tower else (3 + 3 * i, top - 3)
+        box([x, y, 16], [x + (1 if tower else 2), y + (2 if tower else 1), 16.25], STEEL, skip=("north",), paint={"south": shell}, mat="flat")
+    for i, c in enumerate(((79, 166, 106), (138, 95, 192))):
+        x, y = (3.5, 3 - 2 * i) if tower else (11 + 2 * i, top - 1.5)
+        box([x, y, 16], [x + 1, y + 1, 16.2], c, skip=("north",), paint={"south": ring(c)}, mat="flat")
+    for i in range(2 if tower else 3):
+        x, y = (3.5, 9 - 3 * i) if tower else (3 + 2.5 * i, top - 2)
+        box([x, y, 16], [x + 0.5, y + 1.5, 16.12], STEEL, skip=("north",), mat="flat")
+
+
+def around(box, x0, y0, x1, y1, color, z=5, deep=0.2, wide=0.25):
+    """A raised edge around something on the front."""
+    for p, q in (((x0 - wide, y1), (x1 + wide, y1 + wide)), ((x0 - wide, y0 - wide), (x1 + wide, y0)), ((x0 - wide, y0), (x0, y1)), ((x1, y0), (x1 + wide, y1))):
+        box([p[0], p[1], z - deep], [q[0], q[1], z], color, skip=("south",), mat="flat")
+
+
 def drive(box, y, color, live=True):
     """The front of a drive, 4.2 wide. A live one has a slit for discs, the other is an empty bay with a plate on it."""
     def face(f):
@@ -358,32 +379,38 @@ def recess(f, x0, y0, x1, y1, color):
     f.rect(x0, y0, x1, y1, tint(color, -58))
 
 
-def flat_case(name="dellslate_433d", CASE=CASE, badge=None, lid_paint=None, plate=None):
+def flat_case(name="dellslate_433d", CASE=CASE, badge=None, lid_paint=None, plate=None, body=None, extra=None):
+    """The front is plastic in the color CASE, and the sheet metal behind it has the color of the body."""
     a = Atlas(name, 256, 4)
-    plate = plate or CASE
+    plate, body = plate or CASE, body or CASE
 
     def front(f):
         if badge: badge(f)
         for x in (16, 40): f.rect(x, 2, x + 2, -2, tint(CASE, -34))
         if not badge:  # Lines across the plastic, around the drives
             for x0, x1 in ((2, 14), (42, 54)): f.rect(x0, 10, x1, 12, tint(CASE, -26))
-        if not badge: f.pixels(2, 2, ("bbbbbb", "bwwbwb"), {"b": BLUE, "w": (226, 232, 240)})
         # The USB socket is under the badge. See Chassis.usb.
         recess(f, 46, 2, 54, 10, CASE)
 
-    side = lambda f: slits(f, 5, 4, f.w - 5, 11, CASE)
+    side = lambda f: slits(f, 5, 4, f.w - 5, 11, body)
     a.box([1, 0, 5], [15, 3.5, 5.5], CASE, paint={"north": front, "south": hollow})
+    around(a.box, 1.5, 1, 3.5, 3, tint(CASE, 8))
+    if extra: extra(a.box)
+    else:
+        a.box([1, 3.25, 4.8], [15, 3.5, 5], tint(CASE, 10), skip=("south",), mat="flat")  # The lip of the plastic front
+        a.box([11.3, 2, 4.88], [14.7, 3.1, 5], BLUE, skip=("south",), paint={"north": px(lambda g: g.art(0, 0, ("bwwbwbb", "bwbwwwb"), {"b": BLUE, "w": (226, 232, 240)}))}, mat="flat")  # The maker's plate
     drive(a.box, 2.02, plate)
     drive(a.box, 0.4, plate, False)
     a.box([1, 0, 4.85], [15, 0.35, 5], tint(plate, -40), skip=("south",), mat="flat")
-    a.box([1, 0, 15.5], [15, 3.5, 16], CASE, paint={"south": lambda f: rear(f, CASE), "north": hollow})
-    a.box([1, 0, 5.5], [1.5, 3.5, 15.5], CASE, paint={"west": side, "east": hollow}, skip=("north", "south"))
-    a.box([14.5, 0, 5.5], [15, 3.5, 15.5], CASE, paint={"east": side, "west": hollow}, skip=("north", "south"))
+    a.box([1, 0, 15.5], [15, 3.5, 16], body, paint={"south": lambda f: rear(f, body), "north": hollow})
+    rear_sockets(a.box, 3.5)
+    a.box([1, 0, 5.5], [1.5, 3.5, 15.5], body, paint={"west": side, "east": hollow}, skip=("north", "south"))
+    a.box([14.5, 0, 5.5], [15, 3.5, 15.5], body, paint={"east": side, "west": hollow}, skip=("north", "south"))
     a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], INSIDE, skip=("north", "south", "east", "west"))
     cables_inside(a.box)
     a.save_texture()
     a.model(f"block/{name}_case", BEHIND)
-    lid(name, CASE, lid_paint or (lambda f: slits(f, 6, 30, 22, 38, CASE)))
+    lid(name, body, lid_paint or (lambda f: slits(f, 6, 30, 22, 38, body)))
     live_item(name, f"atrf:block/{name}", {"rotation": [30, 45, 0], "translation": [0, 3.5, 0], "scale": [0.68] * 3})
 
 
@@ -403,7 +430,7 @@ def lid(name, color, paint=None):
     b.save()
 
 
-def tower_case(name, color, front, lid_paint=None, side_paint=None, plate=None):
+def tower_case(name, color, front, lid_paint=None, side_paint=None, plate=None, extra=None, ring=None):
     """The same case standing on its side. The front is painted 14 dots wide and 56 high."""
     a = Atlas(name, 256, 4)
 
@@ -430,8 +457,11 @@ def tower_case(name, color, front, lid_paint=None, side_paint=None, plate=None):
     foot = lambda f: slits(f, 2, 5, f.w - 2, f.h - 4, color, 4)
     a.box([1, 0, 5], [4.5, 14, 5.5], color, paint={"north": front, "south": hollow})
     bezel(11.03, True); bezel(9.4, False)
+    around(a.box, 1.5, 6.5, 4, 9, ring or tint(color, 8))
+    if extra: extra(a.box)
     for z in (5.6, 13.6): a.box([0.4, 0, z], [5.6, 0.45, z + 1.8], tint(plate or color, -60))  # Feet, so that it doesn't fall over
     a.box([1, 0, 15.5], [4.5, 14, 16], color, paint={"south": back, "north": hollow})
+    rear_sockets(a.box, 14, True)
     a.box([1, 0, 5.5], [4.5, 0.5, 15.5], color, paint={"down": foot, "up": hollow}, skip=("north", "south"))
     a.box([1, 13.5, 5.5], [4.5, 14, 15.5], color, paint={"down": hollow}, skip=("north", "south"))
     a.box([1, 0.5, 5.5], [1.5, 13.5, 15.5], color, paint={"east": hollow, **({"west": side_paint} if side_paint else {})}, skip=("north", "south", "up", "down"))
@@ -454,18 +484,19 @@ def server_case(name, color, grille, badge):
 
     def bottom(f):
         f.rect(4, 2, f.w - 4, f.h - 4, tint(grille, -76))
-        f.small(lambda g: [g.dot(x, y, grille) for y in range(1, g.h - 2) for x in range(2, g.w - 2) if (x + y) % 2])
+        f.small(lambda g: [g.dot(x, y, grille) for y in range(1, g.h - 2) for x in range(2, g.w - 2) if x % 2 == 0 or y % 2 == 0])  # Sheet metal with holes
 
     def back(f):
         rear(f, color)
         f.rect(1, 16, -1, 17, tint(color, -36))
-        def fans(g):  # Two behind guards of wire, and the socket for the mains between them
-            for cx in (7.5, 20.5):
-                fan(g, cx, 17, 5, (92, 96, 106), (62, 65, 73))
-                g.ring(cx, 17, 5.4, tint(color, -46)); g.ring(cx, 17, 3.2, (168, 172, 180), 0.8)
-                for d in (-6, 5): g.dot(int(cx) + d, 12, (90, 94, 100)); g.dot(int(cx) + d, 22, (90, 94, 100))
+        def fans(g):  # The socket for the mains between the fans
             g.rect(12, 21, 16, 25, INK); g.rect(13, 22, 15, 24, (14, 14, 16)); g.dot(13, 23, STEEL); g.dot(14, 22, STEEL)
         f.small(fans)
+
+    def blower(g):  # Behind a guard of wire, with a screw in each corner
+        fan(g, 6, 6, 5, (92, 96, 106), (62, 65, 73))
+        g.ring(6, 6, 5.4, tint(color, -46)); g.ring(6, 6, 3.2, (168, 172, 180), 0.8)
+        for x in (0, 11): g.dot(x, 0, (90, 94, 100)); g.dot(x, 11, (90, 94, 100))
 
     def side(f):
         slits(f, 5, 24, f.w - 5, 44, color)
@@ -477,7 +508,15 @@ def server_case(name, color, grille, badge):
     a.box([1, 0, 5], [15, 5, 5.5], color, paint={"north": bottom})
     for x in (1, 14.3): a.box([x, 5, 5], [x + 0.7, 9.5, 5.5], color)
     a.box([0.9, 0, 4.85], [15.1, 0.5, 5], tint(color, -50), skip=("south",))
+    a.box([0.9, 9.3, 4.8], [15.1, 9.65, 5], tint(color, 8), skip=("south",), mat="flat")
+    a.box([0.9, 13.2, 4.8], [15.1, 13.5, 5], tint(color, 10), skip=("south",), mat="flat")
+    around(a.box, 1.5, 11, 3.5, 13, tint(color, 8))
     a.box([1, 0, 15.5], [15, 13.5, 16], color, paint={"south": back, "north": hollow})
+    rear_sockets(a.box, 13.5)
+    for x in (4.75, 11.25): a.box([x - 3, 3.1, 16], [x + 3, 9.1, 16.2], color, paint={"south": px(blower)}, skip=("north",), mat="flat")
+    for x0, x1 in ((0.45, 1), (15, 15.55)):  # Two handles, as it takes two to carry one
+        for z in (8, 12.4): a.box([x0, 10.9, z], [x1, 11.7, z + 0.6], (52, 54, 60), mat="flat")
+        a.box([x0 if x0 < 1 else x1 - 0.3, 10.9, 8.6], [x0 + 0.3 if x0 < 1 else x1, 11.7, 12.4], (52, 54, 60), mat="flat")
     a.box([1, 0, 5.5], [1.5, 13.5, 15.5], color, paint={"west": side, "east": hollow}, skip=("north", "south"))
     a.box([14.5, 0, 5.5], [15, 13.5, 15.5], color, paint={"east": side, "west": hollow}, skip=("north", "south"))
     a.box([1.5, 0, 5.5], [14.5, 0.5, 15.5], color, skip=("north", "south", "east", "west"))
@@ -496,7 +535,7 @@ def server_case(name, color, grille, badge):
 
 
 def cases():
-    flat_case()
+    flat_case(body=(190, 187, 176))
     pickaxe = lambda f: f.pixels(4, 2, (".bbb.", "..wbb", ".w..b", "w...b"), {"b": (40, 90, 180), "w": (130, 92, 54)})
     flower = lambda f: f.pixels(4, 2, (".y.y.", "yykyy", ".kkk.", "yykyy"), {"y": (240, 186, 40), "k": (96, 60, 30)})
     server_case("netherserver_lc", (206, 204, 196), (136, 136, 132), pickaxe)
@@ -515,11 +554,11 @@ def cases():
     def blockway(f):
         spots(((0, 10, 3.4, 3), (7, 21, 2.4, 3.4), (0, 27.5, 3, 2)))(f)
         recess(f, 2, 20, 11, 30, white)
-        f.pixels(2, 42, ("ppppp", "pkpkp", "ddddd"), {"p": pink, "k": black, "d": tint(pink, -30)})  # The nose
         slits(f, 3, 50, 11, 54, white, 2)
 
     big_spots = spots(((6, 5, 5, 4), (20, 14, 6, 5), (24, 2, 3, 3), (9, 19, 4, 2)))
-    tower_case("blockway_p5", white, blockway, big_spots, spots(((5, 6, 4, 4), (14, 18, 5, 6), (3, 24, 3, 2))))
+    tower_case("blockway_p5", white, blockway, big_spots, spots(((5, 6, 4, 4), (14, 18, 5, 6), (3, 24, 3, 2))),
+               extra=lambda box: box([1.25, 1.9, 4.55], [4.25, 3.4, 5], pink, skip=("south",), paint={"north": px(lambda g: g.art(0, 0, ("pppppp", "pkppkp", "dppppd"), {"p": pink, "k": black, "d": tint(pink, -24)}))}, mat="flat"))  # The nose
 
     grey, wood, dark_wood, latch = (148, 151, 150), (166, 118, 58), (108, 72, 32), (214, 218, 222)
 
@@ -530,10 +569,14 @@ def cases():
         for y0, y1 in ((0, 2), (18, 20), (f.h - 2, f.h)): f.rect(0, y0, f.w, y1, dark_wood)
         f.rect(0, 0, 1, f.h, dark_wood); f.rect(-1, 0, f.w, f.h, dark_wood)
         recess(f, 2, 20, 11, 30, (120, 84, 44))
-        f.pixels(4, 36, ("lll", "lkl", "ddd"), {"l": latch, "k": (84, 88, 96), "d": tint(latch, -50)})
         slits(f, 3, 46, 11, 52, wood)
 
-    tower_case("chestec_pallet", grey, chestec, lambda f: slits(f, 34, 12, 50, 32, grey), plate=(74, 76, 80))
+    def iron(box):  # The latch of a chest, and the beams around it
+        box([2, 2.9, 4.6], [3.5, 4.6, 5], latch, skip=("south",), paint={"north": px(lambda g: (g.rect(1, 1, 2, 2, (84, 88, 96)), g.rect(0, 2, 3, 4, tint(latch, -40))))}, mat="flat")
+        for y0, y1 in ((0, 0.5), (12.75, 14)): box([0.95, y0, 4.8], [4.55, y1, 5], dark_wood, skip=("south",), mat="wood")
+        for x in (0.95, 4.2): box([x, 0.5, 4.85], [x + 0.35, 9.3, 5], dark_wood, skip=("south",), mat="flat")
+
+    tower_case("chestec_pallet", grey, chestec, lambda f: slits(f, 34, 12, 50, 32, grey), plate=(74, 76, 80), extra=iron, ring=dark_wood)
 
     def crate(f):
         """Planks with a frame around them."""
@@ -542,7 +585,11 @@ def cases():
         for x0, x1 in ((0, 2), (f.w - 2, f.w)): f.rect(x0, 0, x1, f.h, dark_wood)
         f.rect(0, 0, f.w, 1, dark_wood); f.rect(0, f.h - 1, f.w, f.h, dark_wood)
     crate_lid = lambda f: (crate(f), [f.rect(x, 4, x + 2, f.h - 4, dark_wood) for x in (14, f.w - 16)])
-    flat_case("chestec_crate", wood, crate, crate_lid, (74, 76, 80))
+    def battens(box):
+        for x in (1, 14.4, 4.2, 10.9): box([x, 0.35, 4.75], [x + 0.6, 3.5, 5], dark_wood, skip=("south",), mat="wood")
+        for x0, x1 in ((1.6, 4.2), (11.5, 14.4)): box([x0, 3.2, 4.8], [x1, 3.5, 5], dark_wood, skip=("south",), mat="flat")
+        for x in (1.2, 14.6, 4.4, 11.1): box([x, 2.9, 4.7], [x + 0.2, 3.1, 4.75], STEEL, skip=("south",), mat="flat"); box([x, 0.7, 4.7], [x + 0.2, 0.9, 4.75], STEEL, skip=("south",), mat="flat")  # Nails
+    flat_case("chestec_crate", wood, crate, crate_lid, (74, 76, 80), extra=battens)
 
     purple, shell = (142, 100, 146), (108, 72, 112)
 
@@ -553,10 +600,13 @@ def cases():
         f.rect(1, 1, 2, 18, tint(purple, 14)); f.rect(-2, 1, -1, 18, tint(purple, -20))
         recess(f, 2, 20, 11, 30, shell)
         f.rect(1, 35, f.w - 1, 43, (60, 40, 64))
-        f.pixels(4, 36, ("yyy", "yyy", "kyk"), {"y": (214, 208, 150), "k": (40, 34, 30)})
         slits(f, 3, 47, 11, 53, purple, 2)
+    def shells(box):  # The two halves stand out, and the head sits between them
+        box([0.9, 12.7, 4.7], [4.6, 14, 5], tint(purple, 10), skip=("south",), mat="flat"); box([0.9, 0, 4.7], [4.6, 0.7, 5], shell, skip=("south",), mat="flat")
+        for x in (0.9, 3.9): box([x, 0.7, 4.7], [x + 0.7, 3.2, 5], tint(purple, -6), skip=("south",), mat="flat")
+        box([1.9, 3.5, 4.75], [3.6, 4.8, 5], (214, 208, 150), skip=("south",), paint={"north": px(lambda g: (g.dot(0, 1, (40, 34, 30)), g.dot(g.w - 1, 1, (40, 34, 30))))}, mat="flat")
     ribs = lambda f: [f.rect(4, y, f.w - 4, y + 2, shell) for y in range(6, f.h - 6, 10)]
-    tower_case("chestec_shulker", purple, shulker, ribs, ribs, plate=(96, 64, 100))
+    tower_case("chestec_shulker", purple, shulker, ribs, ribs, plate=(96, 64, 100), extra=shells)
     latches = lambda f: f.pixels(4, 2, ("wwww", "wllw", "dlkd", "dddd"), {"w": wood, "l": latch, "k": (84, 88, 96), "d": dark_wood})
     server_case("chestec_stack", (70, 72, 78), (104, 106, 112), latches)
 
