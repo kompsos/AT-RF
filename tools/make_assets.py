@@ -735,7 +735,7 @@ def boards():
     board("pickaxe_d5", (36, 92, 74), (60, 132, 106), alu, ["bbb", ".b.", ".b."], True)
     board("sunflower_u2", (88, 76, 126), (122, 108, 166), (212, 176, 84), ["y.y", ".k.", "y.y"], True, 1)
     board("asustone_pvi", (52, 66, 92), (84, 104, 140), CHIP, ["www", "w.w", "www"], False, 2)
-    board("asustone_p55", (48, 52, 68), (84, 92, 120), (88, 120, 176), ["ww.", "w.w", "ww."], True, 2)
+    board("asustone_p55", (112, 76, 50), (146, 106, 74), (88, 120, 176), ["ww.", "w.w", "ww."], True, 2)
     board("gigablock_ga586", (44, 90, 170), (80, 130, 210), (206, 150, 70), ["yyy", "y..", "y.y", "yyy"], True, 2)
     board("asustone_xg", (42, 44, 50), (84, 86, 94), (206, 172, 84), ["y.y", ".y.", "y.y"], True, 2)
     board("minestar_ms5", (142, 44, 42), (182, 76, 68), (84, 86, 94), ["k..k", ".kk.", "kkkk", "k..k"], True)
@@ -1194,8 +1194,9 @@ def parts():
         return draw
 
     red, blue, yellow = (172, 54, 46), (46, 92, 168), (242, 211, 74)
-    for name, color, chips, tag in (("kingstone_16", red, 4, (212, 60, 48)), ("kingstone_32", red, 6, (212, 60, 48)), ("kingstone_64", red, 8, (212, 60, 48)), ("kingstone_ecc_128", (124, 34, 62), 9, GOLD),
-                                    ("minecron_64", blue, 8, (60, 130, 220)), ("minecron_ecc_256", (34, 64, 118), 9, GOLD), ("corsalt_128", (46, 50, 58), 7, yellow)):
+    size = {16: (212, 60, 48), 32: (60, 130, 220), 64: (78, 160, 92), 128: GOLD, 256: (146, 98, 200)}  # The same color for the same size, whoever made it
+    for name, color, chips, tag in (("kingstone_16", red, 4, size[16]), ("kingstone_32", red, 6, size[32]), ("kingstone_64", red, 8, size[64]), ("kingstone_ecc_128", (124, 34, 62), 9, size[128]),
+                                    ("minecron_64", blue, 8, size[64]), ("minecron_ecc_256", (34, 64, 118), 9, size[256]), ("corsalt_128", (46, 50, 58), 7, size[128])):
         part(name, (3.8, 1.8, 0.5), 3.4, ram(color, chips, tag))
 
     def slim(color, chips, tag):
@@ -1207,9 +1208,9 @@ def parts():
             box([0.35, 0.38, 0.3], [1.6, 0.4, 1.0], (236, 234, 226), paint={"up": lambda f: (f.rect(0, 0, f.w, 2, tag), f.rect(0, f.h - 2, f.w - 2, f.h, (120, 120, 124)))}, skip=("down",), mat="flat")
         return draw
 
-    part("kingstone_slim_16", (3.6, 0.4, 1.6), 3.6, slim(red, 2, (212, 60, 48)))
-    part("minecron_slim_32", (3.6, 0.4, 1.6), 3.6, slim(blue, 3, (60, 130, 220)))
-    part("minecron_slim_64", (3.6, 0.4, 1.6), 3.6, slim((34, 64, 118), 4, GOLD))
+    part("kingstone_slim_16", (3.6, 0.4, 1.6), 3.6, slim(red, 2, size[16]))
+    part("minecron_slim_32", (3.6, 0.4, 1.6), 3.6, slim(blue, 3, size[32]))
+    part("minecron_slim_64", (3.6, 0.4, 1.6), 3.6, slim((34, 64, 118), 4, size[64]))
 
     # -------------------------------------------------------------- hard disks
     def disk(color, style, wide=3.4, tall=1.4, shell=(186, 190, 197)):
