@@ -3,12 +3,12 @@ package kompsos.atrf.block;
 import kompsos.atrf.radio.Air;
 
 /**
- * The shapes of antennas, and what each is good at. The first two take every frequency. All others have a range they are
+ * The shapes of antennas, and what each is good at. The first one takes every frequency. All others have a range they are
  * made for, and get worse the farther away from it they are used.
  */
 public enum Aerial {
     WHIP(null, false, 6),
-    BEAM(null, true, -4),
+    BEAM(new Air.Pattern(9, 50_000, 230_000, 30, 21, false), true, -4),
     DIPOLE(new Air.Pattern(3, 6_500, 30_000, 45, 18, true), true, -3),
     FOLDED_DIPOLE(new Air.Pattern(3.5, 50_000, 220_000, 45, 18, true), true, 0),
     INVERTED_V(new Air.Pattern(2.5, 3_500, 30_000, 0, 0, false), false, 3),
@@ -73,6 +73,6 @@ public enum Aerial {
 
     /** Whether it matters where it points. */
     public boolean directed() {
-        return this == BEAM || (tuned == null ? pattern != null && pattern.least() > 0 : least > 0);
+        return tuned == null ? pattern != null && pattern.least() > 0 : least > 0;
     }
 }

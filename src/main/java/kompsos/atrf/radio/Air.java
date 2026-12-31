@@ -38,14 +38,42 @@ public final class Air {
      * @param gain decibels to the front, compared to a simple whip near the ground
      * @param yaw where a beam points, in degrees as Minecraft counts them. NaN for an antenna that works the same all around
      * @param pattern what it does with each frequency and direction, or null for one that takes every frequency
+     * @param cable how many blocks of cable lead to it
      */
-    public record Antenna(Object world, double x, double y, double z, double gain, double yaw, Pattern pattern) {
+    public record Antenna(Object world, double x, double y, double z, double gain, double yaw, Pattern pattern, double cable) {
+        /** From this mismatch on a radio sends with less power, so that nothing breaks. */
+        private static final double MISMATCH = 2;
+
+        public Antenna(Object world, double x, double y, double z, double gain, double yaw, Pattern pattern) {
+            this(world, x, y, z, gain, yaw, pattern, 0);
+        }
+
         public Antenna(Object world, double x, double y, double z, double gain, double yaw) {
             this(world, x, y, z, gain, yaw, null);
         }
 
+        /** The same at the end of a cable. */
+        public Antenna on(double cable) {
+            return new Antenna(world, x, y, z, gain, yaw, pattern, cable);
+        }
+
+        /** The same one, even if each has a cable of its own to it. */
+        boolean is(Antenna other) {
+            return equals(other.cable == cable ? other : other.on(cable));
+        }
+
+        /** How badly it fits a frequency. 1 is perfect, and from 3 on something should be done about it. */
+        public double swr(int khz) {
+            return pattern == null ? 1.5 : Math.min(10, 1.2 * Math.pow(4, pattern.octaves(khz)));
+        }
+
+        /** Decibels that a radio takes away from its power because of that. */
+        public static double careful(double swr) {
+            return Math.clamp(10 * Math.log10(swr / MISMATCH), 0, 7);
+        }
+
         double toward(Antenna other, int khz) {
-            final double best = gain + (pattern == null ? 0 : pattern.gain(khz));
+            final double best = gain - Waves.cable(cable, khz) + (pattern == null ? 0 : pattern.gain(khz));
             if (Double.isNaN(yaw)) return best;
             final double to = Math.toDegrees(Math.atan2(-(other.x - x), other.z - z));
             final double off = Math.abs(((to - yaw) % 360 + 540) % 360 - 180);
@@ -71,9 +99,13 @@ public final class Air {
         /** What every doubling away from its own frequencies takes, and the most that all of them do. */
         private static final double OCTAVE = 6, MOST = 20;
 
+        /** How far a frequency is outside, in doublings. */
+        double octaves(int khz) {
+            return Math.log(khz < low ? (double) low / khz : khz > high ? (double) khz / high : 1) / Math.log(2);
+        }
+
         double gain(int khz) {
-            final double off = khz < low ? (double) low / khz : khz > high ? (double) khz / high : 1;
-            return gain - Math.min(MOST, OCTAVE * Math.log(off) / Math.log(2));
+            return gain - Math.min(MOST, OCTAVE * octaves(khz));
         }
 
         double loss(double off) {
@@ -242,7 +274,7 @@ public final class Air {
     public List<Heard> receive(long tick, Antenna at, int khz, double width, Land land) {
         final List<Heard> found = new ArrayList<>();
         for (Emission e : of(tick - 1)) {
-            if (!e.from.world().equals(at.world()) || Math.abs(e.khz - khz) > width || e.from.equals(at)) continue;
+            if (!e.from.world().equals(at.world()) || Math.abs(e.khz - khz) > width || e.from.is(at)) continue;
             final double strength = strength(tick, e, at, land);
             if (strength > -20) found.add(new Heard(e, strength));
         }
@@ -260,7 +292,7 @@ public final class Air {
         if (world == null || !world.interference()) return 0;
         double most = 0;
         for (Emission e : of(tick - 1)) {
-            if (!e.rough || !e.from.world().equals(at.world()) || Math.abs(e.khz - khz) <= width || e.from.equals(at) || e.from.distance(at) > CLOSE) continue;
+            if (!e.rough || !e.from.world().equals(at.world()) || Math.abs(e.khz - khz) <= width || e.from.is(at) || e.from.distance(at) > CLOSE) continue;
             most = Math.max(most, strength(tick, e, at, land) - TOO_STRONG);
         }
         return most;

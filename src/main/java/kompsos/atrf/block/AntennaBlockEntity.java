@@ -17,7 +17,6 @@ import net.minecraft.world.phys.Vec3;
 /** Any antenna. What it is good at is in its {@link Aerial}. The higher it stands, the better. */
 public final class AntennaBlockEntity extends GearBlockEntity {
     public static final int TURNS = 16;
-    private static final double BEAM_GAIN = 9;
     private static final String[] NAMES = {"south", "south_west", "west", "north_west", "north", "north_east", "east", "south_east"};
     private static final int KEEP = 100;
 
@@ -64,7 +63,7 @@ public final class AntennaBlockEntity extends GearBlockEntity {
                 ground += level.isLoaded(beside) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, beside.getX(), beside.getZ()) : worldPosition.getY();
             }
             final double high = Mth.clamp((worldPosition.getY() - ground / 4) * 0.3, 0, 6);
-            antenna = new Air.Antenna(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, high + (gear.aerial == Aerial.BEAM ? BEAM_GAIN : 0),
+            antenna = new Air.Antenna(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1, worldPosition.getZ() + 0.5, high,
                     gear.aerial.directed() ? turn * 360.0 / TURNS : Double.NaN, gear.aerial.at(length()));
         }
         return antenna;

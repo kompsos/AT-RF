@@ -20,11 +20,17 @@ public final class FeedBlockEntity extends GearBlockEntity {
     /** The tuner takes this many decibels, and makes the range of an antenna this many times wider at both ends. */
     private static final double COST = 1;
     private static final int WIDER = 4, CHOICES = 3;
+    /** How many ticks the tubes of the amplifier need. */
+    private static final int WARM = 200;
 
     private boolean on;
     private int choice;
     private boolean busy;
     private long last = -100;
+    /** How badly the antenna fits, in tenths. */
+    private int swr = 10;
+    /** Ticks since it was switched on, until its tubes are warm. */
+    private int warm;
 
     // Client
     public float needle, lastNeedle;
@@ -41,6 +47,11 @@ public final class FeedBlockEntity extends GearBlockEntity {
         return choice;
     }
 
+    /** Whether its tubes are hot, or it has none. */
+    public boolean warm() {
+        return gear != Gear.AMETHYTRON_AMPLIFIER || warm >= WARM;
+    }
+
     /** Whether a radio sends through it. */
     public boolean busy() {
         return busy;
@@ -55,21 +66,27 @@ public final class FeedBlockEntity extends GearBlockEntity {
     }
 
     double boost() {
-        return gear == Gear.AMETHYTRON_AMPLIFIER && on ? BOOST : 0;
+        return gear == Gear.AMETHYTRON_AMPLIFIER && on && warm() ? BOOST : 0;
     }
 
     Air.Antenna match(Air.Antenna a) {
         final Air.Pattern p = a.pattern();
         if (gear != Gear.AMETHYTRON_TUNER || !on || p == null) return a;
-        return new Air.Antenna(a.world(), a.x(), a.y(), a.z(), a.gain() - COST, a.yaw(), new Air.Pattern(p.gain(), p.low() / WIDER, p.high() * WIDER, p.half(), p.least(), p.twoSided()));
+        return new Air.Antenna(a.world(), a.x(), a.y(), a.z(), a.gain() - COST, a.yaw(), new Air.Pattern(p.gain(), p.low() / WIDER, p.high() * WIDER, p.half(), p.least(), p.twoSided()), a.cable());
     }
 
-    void sent(long now) {
+    void sent(long now, double swr) {
         last = now;
+        final int tenths = (int) Math.round(swr * 10);
+        if (gear != Gear.AMETHYTRON_TUNER || Math.abs(tenths - this.swr) < 2) return;
+        this.swr = tenths;
+        changed();
     }
 
     @Override
     void serverTick(long now) {
+        if (!on) warm = Math.max(0, warm - 1);
+        else if (warm < WARM && ++warm == WARM) changed();
         if (now - last < 10 == busy) return;
         busy = !busy;
         changed();
@@ -78,7 +95,7 @@ public final class FeedBlockEntity extends GearBlockEntity {
     @Override
     void clientTick() {
         lastNeedle = needle;
-        needle += ((busy ? on ? 0.8F : 0.25F : 0) - needle) * 0.35F;
+        needle += ((!busy ? 0 : gear == Gear.AMETHYTRON_TUNER ? 0.15F + 0.75F * (float) Math.log10(swr / 10.0) : on && warm() ? 0.8F : 0.25F) - needle) * 0.35F;
     }
 
     @Override
@@ -89,7 +106,7 @@ public final class FeedBlockEntity extends GearBlockEntity {
             say(player, "feed.choice", choice + 1);
         } else {
             on = !on;
-            say(player, "feed." + (gear == Gear.AMETHYTRON_TUNER ? "tuner." : "amplifier.") + (on ? "on" : "off"));
+            say(player, "feed." + (gear == Gear.AMETHYTRON_TUNER ? "tuner." : "amplifier.") + (!on ? "off" : warm() ? "on" : "warming"));
         }
         sound(SoundEvents.LEVER_CLICK, 0.4F, on ? 1.4F : 1.1F);
         changed();
@@ -101,6 +118,7 @@ public final class FeedBlockEntity extends GearBlockEntity {
         super.saveAdditional(tag, registries);
         tag.putBoolean("on", on);
         tag.putInt("choice", choice);
+        tag.putInt("warm", warm);
     }
 
     @Override
@@ -108,13 +126,16 @@ public final class FeedBlockEntity extends GearBlockEntity {
         super.loadAdditional(tag, registries);
         on = tag.getBoolean("on");
         choice = Math.clamp(tag.getInt("choice"), 0, CHOICES - 1);
+        warm = tag.contains("warm") ? tag.getInt("warm") : on ? WARM : 0;
         busy = tag.getBoolean("busy");
+        swr = Math.clamp(tag.getInt("swr"), 10, 100);
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         final CompoundTag tag = super.getUpdateTag(registries);
         tag.putBoolean("busy", busy);
+        tag.putInt("swr", swr);
         return tag;
     }
 }

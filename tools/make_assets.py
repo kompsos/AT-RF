@@ -2212,7 +2212,7 @@ def gear():
     aerial("cactuscraft_beam", 14, -4, beam, 0.46, -2, foot=foot, cap=(70, 74, 80))
     antennas(foot)
 
-    # Xerocks 33: a teletype with a punch for tape on its left. The paper and the head are drawn by GearRenderer.
+    # Xerocks 32: a teletype with a punch for tape on its left. The paper and the head are drawn by GearRenderer.
     a = Atlas("tellystone_33", 256, 4)
     body, trim, key = (206, 198, 172), (128, 124, 112), (60, 62, 68)
 

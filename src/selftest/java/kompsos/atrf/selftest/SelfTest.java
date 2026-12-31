@@ -1731,8 +1731,29 @@ public final class SelfTest {
         step("the radio sends", () -> {}, () -> ((RadioBlockEntity) gear(cb)).sending() && ((kompsos.atrf.block.FeedBlockEntity) gear(amplifier)).busy(), 20);
         picture("g3-sending");
         step("dash", () -> use(paddle, new Vec3(10, 2, 10)), null, 6);
-        step("scan", () -> act(scanner, "scan", 0), () -> ((RadioBlockEntity) gear(scanner)).khz() == 27_185, 20);
-        step("it hears something", () -> use(paddle, new Vec3(10, 2, 10)), () -> ((RadioBlockEntity) gear(scanner)).needle > 5, 40);
+        step("a channel between two others", () -> act(cb, "tune", 27_195), () -> ((RadioBlockEntity) gear(cb)).khz() == 27_185, 20);
+        step("scan", () -> {
+            act(cb, "power", 0); // It has to pass everything while there is nothing.
+            act(scanner, "scan", 0);
+        }, () -> ((RadioBlockEntity) gear(scanner)).khz() > 600_000 && ((RadioBlockEntity) gear(scanner)).searching(), 300);
+        picture("g3-scanning");
+        step("send all the time", () -> server(level -> {
+            level.setBlockAndUpdate(cb.north(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        }), null, 5);
+        step("switch it on again", () -> act(cb, "power", 0), () -> ((RadioBlockEntity) gear(scanner)).khz() == 27_185 && !((RadioBlockEntity) gear(scanner)).searching(), 400);
+        step("it hears something", () -> {}, () -> ((RadioBlockEntity) gear(scanner)).needle > 5, 60);
+        step("the antenna fits as well as the meter says", () -> {}, () -> ((RadioBlockEntity) gear(cb)).swr() >= 1, 20);
+        pause(210); // The amplifier's tubes
+        step("the amplifier is warm", () -> {}, () -> ((kompsos.atrf.block.FeedBlockEntity) gear(amplifier)).warm(), 20);
+        step("no antenna", () -> click(box, Direction.SOUTH), () -> ((RadioBlockEntity) gear(cb)).swr() > 0, 20);
+        step("the third choice is empty", () -> click(box, Direction.SOUTH), () -> ((RadioBlockEntity) gear(cb)).swr() == RadioBlockEntity.NO_ANTENNA, 20);
+        step("open the radio", () -> GearBlock.onOpen.accept(gear(cb)), () -> GAME.screen != null, 20);
+        picture("g3-no-antenna");
+        step("back", () -> GAME.screen.onClose(), null, 5);
+        step("the first antenna", () -> click(box, Direction.SOUTH), () -> ((RadioBlockEntity) gear(cb)).sending(), 40);
+        step("the scanner goes on when it is over", () -> server(level -> level.removeBlock(cb.north(), false)), () -> ((RadioBlockEntity) gear(scanner)).searching(), 200);
+        step("scanning again stops it", () -> act(scanner, "scan", 0), () -> !((RadioBlockEntity) gear(scanner)).searching(), 20);
+        step("back to the channel", () -> act(scanner, "tune", 27_185), null, 5);
         pause(30);
         picture("g4-all");
         for (int i = 0; i < 2; i++) {
@@ -2006,6 +2027,8 @@ public final class SelfTest {
         view(3.5, -60, -7.5, 180, 14);
         step("switch on the second radio", () -> use(b, power), () -> ((RadioBlockEntity) gear(b)).on(), 40);
         step("tune the old one", () -> act(TestBench.RECEIVER, "tune", 7000), null, 5);
+        step("its tubes get warm", () -> {}, () -> !((RadioBlockEntity) gear(TestBench.RECEIVER)).warming(), 260);
+        pause(80);
         view(-2.5, -60, -7.5, 180, 14);
         step("open the teletype", () -> use(TestBench.TELETYPE_A, new Vec3(8, 4, 4)), () -> GAME.screen != null, 40);
         step("type", () -> {

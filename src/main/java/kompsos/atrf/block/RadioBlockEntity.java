@@ -26,10 +26,23 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     private static final double REACH = 20;
     /** How long nobody has to look before the signals around aren't measured any more. */
     private static final int WATCHED = 40;
+    /** The tubes of the old receiver: how many ticks nothing is heard, and until when it gets louder. */
+    private static final int COLD = 160, WARM = 240;
+    /** How loud they hum. */
+    private static final double HUM = 0.03;
+    /** How many kHz the scanner looks through in a tick, and how many ticks it waits after a station went silent. */
+    private static final int STRIDE = 5000, STAY = 100;
+    /** What the meter shows when there is no antenna to send with. */
+    public static final double NO_ANTENNA = 99;
 
     public final Rig rig = Rig.of(gear);
     private boolean on, squelch = true;
     private int khz = Math.max(rig.low, 7000), volume = 2, watts = rig.watts;
+    /** Ticks since it was switched on, for one with tubes. */
+    private int warm;
+    /** Looks for stations by itself, and stays at one for as long as there is something to hear. */
+    private boolean scanning, found;
+    private int silent;
     private Air.Mode mode = rig.mode == null ? Air.Mode.AM : rig.mode;
 
     // What it does right now
@@ -37,9 +50,11 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     private int strength;
     private int shown = -1;
     private double heard = -30;
+    /** How badly the antenna fits while it sends, or 0. */
+    private double swr;
     private long watched = -WATCHED;
     private final AudioLine out = new AudioLine();
-    private final Tone key = new Tone();
+    private final Tone key = new Tone(), hum = new Tone();
     private final SoundCard.Packer speaker = new SoundCard.Packer();
     private final Random random = new Random();
 
@@ -71,6 +86,21 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     public boolean sending() {
         return sending;
+    }
+
+    /** How badly the antenna fits what it sends right now, {@link #NO_ANTENNA}, or 0 when it isn't asked to send. */
+    public double swr() {
+        return swr;
+    }
+
+    /** Whether the tubes are still too cold to hear anything. */
+    public boolean warming() {
+        return on && rig.old() && warm < COLD;
+    }
+
+    /** Whether it is on its way through the frequencies. */
+    public boolean searching() {
+        return scanning && !found;
     }
 
     /** Whole decibels above the noise, as everyone nearby sees them. */
@@ -106,6 +136,11 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     @Override
     public void tune(int to) {
+        scanning = false;
+        turn(to);
+    }
+
+    private void turn(int to) {
         to = rig.fit(to, khz);
         if (to == khz) return;
         khz = to;
@@ -146,26 +181,38 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     void serverTick(long now) {
         if (on && canSend()) ChunkKeeper.look(this);
         final boolean wasSending = sending;
+        final double fitted = swr;
         sending = false;
+        swr = 0;
         heard = -30;
-        if (on) {
+        if (rig.old()) {
+            if (!on) warm = Math.max(0, warm - 1);
+            else if (warm < WARM && ++warm == WARM) changed();
+        }
+        if (on && scanning) scan(now);
+        if (on && !searching() && !warming()) {
             final Feed feed = feed();
             final Air.Antenna antenna = feed == null ? null : feed.antenna();
             Air.Burst burst = canSend() && antenna != null ? audioIn() : null;
             final boolean power = level.hasNeighborSignal(worldPosition);
             if (power && canSend() && antenna != null) burst = new Air.Burst(key.tick(700));
+            if (canSend() && antenna == null && (power || audioIn() != null)) swr = NO_ANTENNA;
             if (burst != null) {
                 sending = true;
-                Air.WORLD.send(now, new Air.Emission(antenna, khz, 0, mode, 10 * Math.log10(watts) + feed.boost(), burst, null, true));
-                feed.sent(now);
+                swr = antenna.swr(khz);
+                Air.WORLD.send(now, new Air.Emission(antenna, khz, 0, mode, 10 * Math.log10(watts) + feed.boost() - Air.Antenna.careful(swr), burst, null, true));
+                feed.sent(now, swr);
                 play(burst.sound(), burst.fine(), 0.25);
             } else {
                 final Air.Reception reception = Air.WORLD.listen(now, antenna == null ? ears() : antenna, khz, mode, AntennaBlockEntity::loss, random, rig.quality());
+                if (rig.old()) tubes(reception.sound());
                 heard = reception.strength();
                 // A repeater would never stop if the noise went on to the next radio.
                 if (heard > 0) out.send(now, new Air.Burst(reception.sound(), reception.sender(), reception.frames(), reception.fine(), rig.quality()));
                 if (!squelch || heard > (mode == Air.Mode.FM ? 6 : Air.AUDIBLE)) play(reception.sound(), reception.fine(), 1);
             }
+        }
+        if (on) {
             if (now - watched < WATCHED && now % 4 == 0) {
                 final CompoundTag tag = new CompoundTag();
                 tag.putByteArray("scope", scope());
@@ -173,10 +220,17 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             }
         }
         strength = (int) Math.max(0, heard);
-        if (sending != wasSending || now % 5 == 0 && Math.abs(strength - shown) > 1) {
+        if (sending != wasSending || Math.abs(swr - fitted) > 0.1 || now % 5 == 0 && Math.abs(strength - shown) > 1) {
             shown = strength;
             changed();
         }
+    }
+
+    /** Tubes get louder while they warm up, and always hum a little. */
+    private void tubes(short[] sound) {
+        final double loud = Math.min(1, (double) (warm - COLD) / (WARM - COLD));
+        final short[] low = hum.tick(120);
+        for (int i = 0; i < sound.length; i++) sound[i] = (short) Math.clamp((sound[i] + low[i] * HUM) * loud, -32000, 32000);
     }
 
     private void play(short[] sound, short[] fine, double loud) {
@@ -202,7 +256,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         }
         if (Math.abs(x - (old ? OLD_KNOB_X : KNOB_X)) > 2.2 || y > 4.2) return false;
         if (!level.isClientSide) {
-            act("tune", khz + (x > (old ? OLD_KNOB_X : KNOB_X) ? 1 : -1) * (old ? 10 : 1));
+            act("tune", rig.step(khz, x > (old ? OLD_KNOB_X : KNOB_X) ? 1 : -1, old ? 10 : 1));
             say(player, "radio.tuned", khz);
         }
         return true;
@@ -216,25 +270,34 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         }
         if (Math.abs(x - SMALL_KNOB_X) > 1.7) return false;
         if (!level.isClientSide) {
-            act("tune", khz + (x > SMALL_KNOB_X ? 1 : -1) * rig.step);
+            act("tune", rig.step(khz, x > SMALL_KNOB_X ? 1 : -1, 1));
             say(player, "radio.tuned", khz);
         }
         return true;
     }
 
-    /** Goes to the next station above this one, and from the last back to the first. */
-    private void scan() {
-        final Air.Antenna antenna = ears();
-        Air.Emission next = null, first = null;
-        for (Air.Heard h : Air.WORLD.receive(level.getGameTime(), antenna, (rig.low + rig.high) / 2, (rig.high - rig.low) / 2.0, AntennaBlockEntity::loss)) {
-            if (h.what().burst() == null || h.strength() < Air.AUDIBLE) continue;
-            if (first == null || h.what().khz() < first.khz()) first = h.what();
-            if (h.what().khz() > khz && (next == null || h.what().khz() < next.khz())) next = h.what();
+    /** One tick of the way through all frequencies, from the last back to the first. It stays at a station until that is gone. */
+    private void scan(long now) {
+        if (found) {
+            silent = strength > Air.AUDIBLE ? 0 : silent + 1;
+            if (silent < STAY) return;
+            found = false;
         }
-        if (next == null) next = first;
-        if (next == null) return;
+        final int from = khz >= rig.high ? rig.low : khz + 1, to = Math.min(from + STRIDE, rig.high);
+        Air.Emission next = null;
+        for (Air.Heard h : Air.WORLD.receive(now, ears(), (from + to) / 2, (to - from) / 2.0 + 1, AntennaBlockEntity::loss)) {
+            if (h.what().burst() == null || h.strength() <= Air.AUDIBLE + 1 || h.what().khz() < from || h.what().khz() > to) continue;
+            if (next == null || h.what().khz() < next.khz()) next = h.what();
+        }
+        if (next == null) {
+            turn(to);
+            return;
+        }
+        found = true;
+        silent = 0;
         mode(next.mode());
-        tune(next.khz());
+        turn(next.khz());
+        changed();
     }
 
     @Override
@@ -247,6 +310,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         switch (what) {
             case "power" -> {
                 on = !on;
+                found = false;
                 sound(SoundEvents.LEVER_CLICK, 0.4F, on ? 1.4F : 1.1F);
             }
             case "tune" -> {
@@ -257,8 +321,9 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
             case "volume" -> volume = Mth.clamp(value, 0, MOST_VOLUME);
             case "watts" -> watts = watts == rig.watts ? rig.mostWatts : rig.watts;
             case "scan" -> {
-                if (rig == Rig.SCANNER && on) scan();
-                return;
+                if (rig != Rig.SCANNER || !on) return;
+                scanning = !scanning || found; // Again leaves a station, or stops on the way.
+                found = false;
             }
             case "squelch" -> squelch = !squelch;
             default -> {
@@ -276,6 +341,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
 
     @Override
     void clientTick() {
+        if (on && rig.old() && warm < WARM) warm++;
         lastNeedle = needle;
         lastDial = dial;
         needle += ((on ? sending ? 45 : strength : 0) - needle) * 0.35F;
@@ -300,6 +366,9 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         tag.putInt("volume", volume);
         tag.putInt("watts", watts);
         tag.putBoolean("fm", mode == Air.Mode.FM);
+        if (rig.old()) tag.putInt("warm", warm);
+        if (scanning) tag.putBoolean("scanning", true);
+        if (found) tag.putBoolean("found", true);
     }
 
     @Override
@@ -312,7 +381,11 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
         volume = tag.getInt("volume");
         watts = tag.getInt("watts") == rig.mostWatts ? rig.mostWatts : rig.watts;
         mode = rig.mode != null ? rig.mode : tag.getBoolean("fm") ? Air.Mode.FM : Air.Mode.AM;
+        warm = tag.contains("warm") ? tag.getInt("warm") : on ? WARM : 0;
+        scanning = tag.getBoolean("scanning");
+        found = tag.getBoolean("found");
         sending = tag.getBoolean("sending");
+        swr = tag.getDouble("swr");
         strength = tag.getInt("strength");
     }
 
@@ -320,6 +393,7 @@ public final class RadioBlockEntity extends GearBlockEntity implements RadioCard
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         final CompoundTag tag = super.getUpdateTag(registries);
         tag.putBoolean("sending", sending);
+        tag.putDouble("swr", swr);
         tag.putInt("strength", strength);
         return tag;
     }

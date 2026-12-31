@@ -73,7 +73,7 @@ final class StationScenes {
         stage.data(box, box(true, true, 0));
         waves(stage, mast, other, 90);
         stage.data(there, radio(true, KHZ, false, 34));
-        stage.say("Click it to switch it on. Now the radio sends with ten times the power", front);
+        stage.say("Click it to switch it on. Once its tubes are warm after ten seconds, the radio sends with ten times the power", front);
         stage.data(here, radio(true, KHZ, false, 0));
         stage.data(box, box(true, false, 0));
         stage.data(there, radio(true, KHZ, false, 0));
@@ -92,6 +92,7 @@ final class StationScenes {
         stage.show(here);
         raise(stage, mast, 2);
         stage.say("Every antenna is made for some frequencies. Far outside them it hears and sends only weakly", util.vector().centerOf(mast));
+        stage.say("While it sends, a radio shows how badly the antenna fits as SWR. 1 is perfect, and above 2 it sends with less power", Stage.point(here, 4, 5, 3));
         stage.show(box);
         join(stage, here, box, mast, back(box));
         stage.say("A tuner goes between the radio and the antenna, with an Antenna Cable on each side", front);
@@ -99,17 +100,17 @@ final class StationScenes {
         stage.data(box, box(true, false, 0));
         stage.data(here, radio(true, SHORT_KHZ, false, 36));
         stage.say("Click it to switch it on. The antenna now works from a quarter of its lowest frequency to four times its highest", front);
-        stage.say("It takes away a little of the signal, so switch it off when the antenna fits by itself. Whips and beams take every frequency and need none", front);
+        stage.say("It takes away a little of the signal, so switch it off when the antenna fits by itself. Whips take every frequency and need none", front);
         scene.markAsFinished();
     }
 
-    private static final int SHORT_KHZ = 50_000;
+    private static final int SHORT_KHZ = 50_000, SWITCHED = 145_000;
 
     static void antennaSwitch(SceneBuilder scene, SceneBuildingUtil util) {
         final Stage stage = new Stage(scene, util, "antenna_switch", "Three antennas for one radio", 7, 0.95F);
         final BlockPos here = Stage.at(6, 1, 1), box = Stage.at(3, 1, 2);
         final BlockPos whip = between(stage, here, box, Cast.SWITCH, Stage.at(5, 1, 5), Cast.WHIP), loop = mast(stage, Stage.at(3, 1, 5), 2, Cast.LOOP), beam = mast(stage, Stage.at(0, 1, 4), 2, Cast.BEAM);
-        stage.prepare(here, radio(true, KHZ, false, 22)).ready();
+        stage.prepare(here, radio(true, SWITCHED, false, 22)).ready();
         final Vec3 front = Stage.point(box, 8, 2, 6), top = Stage.point(box, 8, 3, 8);
 
         stage.show(here, box);
@@ -127,7 +128,7 @@ final class StationScenes {
         for (int i = 1; i <= 2; i++) {
             stage.click(top, 16);
             stage.data(box, box(false, false, i));
-            stage.data(here, radio(true, KHZ, false, strength[i]));
+            stage.data(here, radio(true, SWITCHED, false, strength[i]));
             scene.idle(22);
         }
         scene.idle(Math.max(10, time - 70));

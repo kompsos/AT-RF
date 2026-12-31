@@ -59,7 +59,7 @@ public final class TransmitterBlockEntity extends GearBlockEntity implements Chu
         final Frame frame = videoIn();
         final Air.Burst sound = audioIn();
         final double power = 10 * Math.log10(watts) + feed.boost();
-        feed.sent(now);
+        feed.sent(now, antenna.swr(Tv.khz(channel)));
         Air.WORLD.send(now, new Air.Emission(antenna, Tv.khz(channel), Air.Mode.TV, power, null, frame == null ? Tv.CARD : frame));
         Air.WORLD.send(now, new Air.Emission(antenna, Tv.khz(channel) + Tv.SOUND, Air.Mode.FM, power - 7, sound == null ? SILENCE : sound, null));
     }

@@ -58,13 +58,8 @@ final class RadioScreen extends Screen {
 
     /** Short wave bands go by their length, and everything else by its number. */
     private String band(int khz) {
-        if (radio.rig.small()) return khz % 1000 == 0 ? khz / 1000 + "M" : "ch " + channel(khz);
+        if (radio.rig.small()) return khz % 1000 == 0 ? khz / 1000 + "M" : "ch " + Rig.channel(khz);
         return khz < RadioBlockEntity.SHORT_WAVE ? Math.round(300_000F / khz / 5) * 5 + " m" : "2 m";
-    }
-
-    /** The number of a channel for everyone, simply counted from the lowest one. */
-    static int channel(int khz) {
-        return (khz - Rig.MIDLANTERN.low) / 10 + 1;
     }
 
     @Override
@@ -78,8 +73,8 @@ final class RadioScreen extends Screen {
         button(130, y, 16, () -> Component.literal("+"), () -> act("volume", radio.volume() + 1));
         button(150, y, 62, () -> word(radio.squelch() ? "quiet" : "open"), () -> act("squelch", 0));
         if (radio.rig.mode == null) button(216, y, 28, () -> Component.literal(radio.mode().name()), () -> act("mode", 0));
-        if (radio.canSend()) button(248, y, 32, () -> Component.literal(radio.watts() + "W"), () -> act("watts", 0));
-        else if (radio.rig == Rig.SCANNER) button(248, y, 32, () -> word("scan"), () -> act("scan", 0));
+        if (radio.rig.watts != radio.rig.mostWatts) button(248, y, 32, () -> Component.literal(radio.watts() + "W"), () -> act("watts", 0));
+        else if (radio.rig == Rig.SCANNER) button(248, y, 32, () -> word(radio.searching() ? "stop" : "scan"), () -> act("scan", 0));
         for (int i = 0; i < radio.rig.bands.size(); i++) {
             final int band = radio.rig.bands.get(i);
             final String name = band(band);
@@ -127,15 +122,19 @@ final class RadioScreen extends Screen {
         wheel += up;
         final int steps = (int) wheel;
         wheel -= steps;
-        if (steps != 0) tune(wanted + steps * (hasControlDown() ? 100 : hasShiftDown() ? 10 : radio.rig.step));
+        if (steps != 0) tune(radio.rig.step(wanted, steps, size(radio.rig.step)));
         return true;
+    }
+
+    /** How many kHz a step has, or how many channels. */
+    private int size(int least) {
+        return radio.rig == Rig.MIDLANTERN ? hasControlDown() ? 10 : 1 : hasControlDown() ? 100 : hasShiftDown() ? 10 : least;
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        final int step = hasControlDown() ? 100 : hasShiftDown() ? 10 : radio.rig == Rig.MIDLANTERN ? 10 : 1;
-        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN) tune(wanted - step);
-        else if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP) tune(wanted + step);
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_DOWN) tune(radio.rig.step(wanted, -1, size(1)));
+        else if (key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP) tune(radio.rig.step(wanted, 1, size(1)));
         else return super.keyPressed(key, scan, modifiers);
         return true;
     }
@@ -157,9 +156,9 @@ final class RadioScreen extends Screen {
         if (!radio.rig.old()) modern(g, mouseX, mouseY);
         else old(g);
         g.drawCenteredString(font, word("volume", radio.volume()), left + 104, top + HIGH - 38, 0xE0E0DC);
-        final String missing = !radio.on() ? null : !radio.hasAntenna() ? "no_antenna" : null;
+        final String missing = !radio.on() ? null : radio.warming() ? "warming" : !radio.hasAntenna() ? "no_antenna" : null;
         if (missing != null) g.drawCenteredString(font, word(missing), width / 2, top + HIGH + 4, 0xFFB050);
-        else g.drawCenteredString(font, word("help"), width / 2, top + HIGH + 4, 0x9A9A94);
+        else g.drawCenteredString(font, word(radio.rig == Rig.MIDLANTERN ? "channels" : "help"), width / 2, top + HIGH + 4, 0x9A9A94);
     }
 
     @Override
@@ -182,7 +181,7 @@ final class RadioScreen extends Screen {
             g.drawString(font, "MHz", left + 136, top + 28, 0xFF4FB4BE, false);
             g.drawString(font, radio.mode().name(), left + 170, top + 12, 0xFFFFC860, false);
             if (radio.sending()) g.drawString(font, "TX", left + 190, top + 12, 0xFFFF5040, false);
-            if (radio.rig == Rig.MIDLANTERN) g.drawString(font, "CH " + channel(radio.khz()), left + 214, top + 12, 0xFFFFC860, false);
+            if (radio.rig == Rig.MIDLANTERN) g.drawString(font, "CH " + Rig.channel(radio.khz()), left + 214, top + 12, 0xFFFFC860, false);
             meter(g, left + 170, top + 26);
         }
         final int x = left + 16, y = top + 52;
@@ -215,6 +214,9 @@ final class RadioScreen extends Screen {
         final int lit = Math.round(radio.needle * 32 / 60);
         for (int i = 0; i < 32; i++) g.fill(x + i * 3, y, x + i * 3 + 2, y + 6, i < lit ? i > 22 ? 0xFFFF6040 : 0xFF7FF6FF : 0xFF17303A);
         g.drawString(font, radio.sending() ? radio.watts() + " W" : radio.meter() + " dB", x, y + 9, 0xFF4FB4BE, false);
+        if (radio.swr() == 0) return;
+        final String swr = radio.swr() == RadioBlockEntity.NO_ANTENNA ? "HI" : String.format(Locale.ROOT, "%.1f", radio.swr());
+        g.drawString(font, "SWR " + swr, x + 40, y + 9, radio.swr() > 3 ? 0xFFFF5040 : 0xFF4FB4BE, false);
     }
 
     /** From black through blue and yellow to white, with blue and red swapped as pictures want it. */

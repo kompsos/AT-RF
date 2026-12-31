@@ -92,7 +92,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   three antennas go into the antenna cable.
 - **Morse**: click the left half of the Kenwoodland paddle for dots and the right half for dashes. It tells you what you sent.
 - **Unplugging**: click a plug to take it out and hold that end, or sneak and click it to take the whole cable.
-- **Text by radio**: the Xerocks 33 teletype sends what you type as two tones, and prints what the radio hears. Join it to a radio with an
+- **Text by radio**: the Xerocks 32 teletype sends what you type as two tones, and prints what the radio hears. Join it to a radio with an
   **Audio Cable** (16 blocks). Paper takes the print.
 - **Microphone**: join a Stony 55 to a radio or a television transmitter with an **Audio Cable**. It picks up the sounds of the game around it, such as mobs,
   footsteps, note blocks, jukeboxes and the speakers of computers, and the radio sends while there is something to hear. Click it to switch it

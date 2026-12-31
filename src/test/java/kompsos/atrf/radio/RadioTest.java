@@ -422,6 +422,34 @@ class RadioTest {
         }
     }
 
+    @Test
+    void cablesTakeTheirPart() {
+        for (double[] row : new double[][]{{48, 10_000, 1.1}, {48, 145_000, 4.8}, {48, 800_000, 10}, {10, 10_000, 0.2}, {10, 145_000, 1}, {10, 800_000, 3}})
+            assertEquals(row[2], Waves.cable(row[0], (int) row[1]), 0.35, row[0] + " blocks at " + row[1]);
+        // Two radios that share an antenna don't hear each other, however long their cables are.
+        final Air air = new Air();
+        air.send(1, new Air.Emission(HERE.on(3), 7000, Air.Mode.AM, 10, new Air.Burst(new short[Tone.TICK]), null));
+        assertTrue(air.receive(2, HERE.on(20), 7000, 5, OPEN).isEmpty());
+        assertEquals(1, air.receive(2, away(100).on(48), 7000, 5, OPEN).size());
+    }
+
+    @Test
+    void antennasHaveToFit() {
+        final Air.Pattern beam = new Air.Pattern(9, 50_000, 230_000, 30, 21, false), wide = new Air.Pattern(9, 12_500, 920_000, 30, 21, false);
+        final Air.Antenna a = new Air.Antenna("world", 0, 80, 0, 0, 0, beam), tuned = new Air.Antenna("world", 0, 80, 0, -1, 0, wide);
+        assertEquals(1.2, a.swr(145_000), 0.01);
+        assertEquals(4.8, a.swr(25_000), 0.01);
+        assertEquals(10, a.swr(3_500), 0.01);
+        assertEquals(1.2, tuned.swr(14_000), 0.01);
+        assertEquals(1.5, HERE.swr(14_000), 0.01);
+        assertEquals(0, Air.Antenna.careful(1.9), 0.01);
+        assertEquals(0.8, Air.Antenna.careful(2.4), 0.05);
+        assertEquals(3.8, Air.Antenna.careful(4.8), 0.05);
+        assertEquals(7, Air.Antenna.careful(10), 0.05);
+        assertEquals(9, a.toward(new Air.Antenna("world", 0, 80, 50, 0, Double.NaN), 145_000), 0.01);
+        assertEquals(-2, a.toward(new Air.Antenna("world", 0, 80, 50, 0, Double.NaN), 14_000), 0.2);
+    }
+
     /** Wires inside a radio hear 50 watts on 2 meters about 180 blocks away, and a small CB 70. */
     @Test
     void strongStationsNeedNoAntenna() {

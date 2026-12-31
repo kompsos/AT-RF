@@ -154,7 +154,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
             return;
         }
         final boolean big = feed.gear == Gear.AMETHYTRON_AMPLIFIER;
-        lamp(stack, buffers, big ? 2.4F : 4, big ? 1.4F : 0.9F, big ? 3 : 4, 0.6F, feed.on(), 0xFF7A2A, light);
+        lamp(stack, buffers, big ? 2.4F : 4, big ? 1.4F : 0.9F, big ? 3 : 4, 0.6F, feed.on(), feed.warm() ? 0xFF7A2A : 0x8A3E16, light);
         // The needle of the meter
         stack.pushPose();
         stack.translate(big ? 11.5 : 10.5, big ? 3.5 : 1.75, big ? 2.94 : 3.94);
@@ -162,7 +162,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
         Shapes3d.box(stack.last(), white(buffers), -0.07F, 0, -0.03F, 0.07F, big ? 1.9F : 1.3F, 0, 0xC03A28, feed.on() ? Shapes3d.GLOW : light);
         stack.popPose();
         if (big && feed.on()) for (int i = 0; i < 2; i++) // The tubes behind their window
-            Shapes3d.box(stack.last(), white(buffers), 4.6F - i * 2, 3.4F, 2.92F, 5.4F - i * 2, 5.2F, 2.98F, feed.busy() ? 0xFFB060 : 0xE07A30, Shapes3d.GLOW);
+            Shapes3d.box(stack.last(), white(buffers), 4.6F - i * 2, 3.4F, 2.92F, 5.4F - i * 2, 5.2F, 2.98F, !feed.warm() ? 0x7A2A10 : feed.busy() ? 0xFFB060 : 0xE07A30, Shapes3d.GLOW);
     }
 
     /** What sits on the mast of an antenna, as models with their front to the south. The first one and those that slide have none. */

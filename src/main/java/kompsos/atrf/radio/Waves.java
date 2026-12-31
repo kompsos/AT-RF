@@ -84,4 +84,10 @@ public final class Waves {
         final double at = tick / 20.0;
         return 1.5 * Math.sin(at / 17 * 2 * Math.PI + (place & 255)) + 1.5 * Math.sin(at / 41 * 2 * Math.PI + (place >> 8 & 255));
     }
+
+    /** What a cable takes, in decibels: half as much as a real thin one, as television would hardly work otherwise. */
+    static double cable(double blocks, int khz) {
+        final double mhz = khz / 1000.0;
+        return Math.min(10, 0.5 * blocks / 30.5 * (0.4 * Math.sqrt(mhz) + 0.009 * mhz));
+    }
 }
