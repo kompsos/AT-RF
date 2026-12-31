@@ -1035,8 +1035,13 @@ def part(name, size, scale, draw, texture=256):
 def chip(box, side, x, y, z, w, h, color=CHIP, high=0.14):
     """A chip with silver legs. Side is "east" on an upright card and "up" on a flat board."""
     def legs(g):
+        """A row of legs with shadow between them: along the two long sides, or all around a big square chip."""
+        square = min(g.w, g.h) > 6 and abs(g.w - g.h) < 3
         for i in range(g.w):
-            for j in range(g.h): g.dot(i, j, (186, 190, 198) if (i in (0, g.w - 1)) != (j in (0, g.h - 1)) and (i + j) % 2 else None)
+            for j in range(g.h):
+                ends, sides = j in (0, g.h - 1) and 0 < i < g.w - 1, i in (0, g.w - 1) and 0 < j < g.h - 1
+                leg = ends or sides if square else sides if g.h >= g.w else ends
+                g.dot(i, j, (164, 168, 177) if leg and (i + j) % 2 else (104, 107, 116) if leg else None)
 
     def top(g):  # A dot where the first leg is, and the print of the maker
         g.dot(0, 0, tint(color, 44))
@@ -1162,9 +1167,9 @@ def parts():
                 def face(g):
                     if chips < 7:  # Wide enough to see the legs above and below
                         for x in range(g.w):
-                            for y in (0, g.h - 1): g.dot(x, y, (146, 150, 158) if x % 2 == 0 else tint(CHIP, -8))
+                            for y in (0, g.h - 1): g.dot(x, y, (146, 150, 158) if x % 2 == 0 else (98, 101, 109))
+                    elif g.w > 2: g.rect(1, 2, g.w - 1, 3, tint(CHIP, 46))
                     g.dot(0, 1, tint(CHIP, 40))
-                    if g.w > 2: g.rect(1, 2, g.w - 1, 3, tint(CHIP, 46))
                 for i in range(chips):
                     x = 0.15 + i * step + step * 0.12
                     box([x, 0.65, z0], [x + max(0.25, step * 0.76), 1.62, z1], CHIP, paint={side: px(face)}, skip=("south" if side == "north" else "north",))
