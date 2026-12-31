@@ -367,7 +367,7 @@ def flat_case(name="dellslate_433d", CASE=CASE, badge=None, lid_paint=None, plat
         for x in (16, 40): f.rect(x, 2, x + 2, -2, tint(CASE, -34))
         if not badge:  # Lines across the plastic, around the drives
             for x0, x1 in ((2, 14), (42, 54)): f.rect(x0, 10, x1, 12, tint(CASE, -26))
-        if not badge: f.pixels(2, 2, ("bwbwwb", "dwdwdd"), {"b": BLUE, "d": tint(BLUE, -26), "w": (226, 232, 240)})
+        if not badge: f.pixels(2, 2, ("bbbbbb", "bwwbwb"), {"b": BLUE, "w": (226, 232, 240)})
         # The USB socket is under the badge. See Chassis.usb.
         recess(f, 46, 2, 54, 10, CASE)
 
@@ -375,6 +375,7 @@ def flat_case(name="dellslate_433d", CASE=CASE, badge=None, lid_paint=None, plat
     a.box([1, 0, 5], [15, 3.5, 5.5], CASE, paint={"north": front, "south": hollow})
     drive(a.box, 2.02, plate)
     drive(a.box, 0.4, plate, False)
+    a.box([1, 0, 4.85], [15, 0.35, 5], tint(plate, -40), skip=("south",), mat="flat")
     a.box([1, 0, 15.5], [15, 3.5, 16], CASE, paint={"south": lambda f: rear(f, CASE), "north": hollow})
     a.box([1, 0, 5.5], [1.5, 3.5, 15.5], CASE, paint={"west": side, "east": hollow}, skip=("north", "south"))
     a.box([14.5, 0, 5.5], [15, 3.5, 15.5], CASE, paint={"east": side, "west": hollow}, skip=("north", "south"))
@@ -411,6 +412,7 @@ def tower_case(name, color, front, lid_paint=None, side_paint=None, plate=None):
 
     def back(f):  # Seen from behind, x runs from the case on the left to the lid on the right. Matches the sockets.
         for x in (4, 8): f.rect(x, 2, x + 2, 8, tint(color, -84))
+        f.rect(10, 12, 12, 34, tint(color, -40)); f.rect(10, 14, 12, 20, STEEL); f.rect(10, 26, 12, 32, STEEL)  # Strips of metal where cards could look out
         for i in range(4):
             y = 9 + i * 12
             f.pixels(4, y, ("ss", "ld", "ld", "ss"), {"s": STEEL, "l": tint(BLUE, 20), "d": tint(BLUE, -50)})
@@ -428,6 +430,7 @@ def tower_case(name, color, front, lid_paint=None, side_paint=None, plate=None):
     foot = lambda f: slits(f, 2, 5, f.w - 2, f.h - 4, color, 4)
     a.box([1, 0, 5], [4.5, 14, 5.5], color, paint={"north": front, "south": hollow})
     bezel(11.03, True); bezel(9.4, False)
+    for z in (5.6, 13.6): a.box([0.4, 0, z], [5.6, 0.45, z + 1.8], tint(plate or color, -60))  # Feet, so that it doesn't fall over
     a.box([1, 0, 15.5], [4.5, 14, 16], color, paint={"south": back, "north": hollow})
     a.box([1, 0, 5.5], [4.5, 0.5, 15.5], color, paint={"down": foot, "up": hollow}, skip=("north", "south"))
     a.box([1, 13.5, 5.5], [4.5, 14, 15.5], color, paint={"down": hollow}, skip=("north", "south"))
@@ -1374,24 +1377,25 @@ def parts():
 
 
 def port():
+    """A plate of metal with a socket of nine pins, like the one on the back of a computer. The lamp shows redstone."""
     for name, lamp in (("serial_port", (36, 64, 26)), ("serial_port_on", (157, 255, 90))):
         a = Atlas(name, 128, 4)
-        body = (74, 78, 84)
+        body = (92, 96, 103)
 
-        def top(f):
-            for x, y in ((2, 2), (f.w - 5, 2), (2, f.h - 5), (f.w - 5, f.h - 5)): f.rect(x, y, x + 3, y + 3, STEEL); f.rect(x, y + 1, x + 3, y + 2, tint(STEEL, -70))
-            f.rect(8, 4, f.w - 8, 5, tint(body, 26))
+        def top(g):  # A screw in each corner, and two short lines beside the socket: in and out
+            for x in (1, g.w - 2):
+                for y in (1, g.h - 2): g.dot(x, y, STEEL)
+            g.rect(6, 2, 9, 3, tint(body, 40)); g.dot(7, 1, tint(body, 40))
 
-        a.box([4, 0, 4], [12, 1.7, 12], body)
-        a.box([4.3, 1.7, 4.3], [11.7, 2, 11.7], tint(body, 10), paint={"up": top}, skip=("down",))
-
-        def pins(f):
-            f.rect(2, 2, f.w - 2, f.h - 2, BLUE)
-            f.pixels(4, 2, ("w.w.w.", "......", ".w.w.w"), {"w": (226, 230, 236)})
-
-        a.box([5.5, 2, 6.5], [10.5, 3, 9.5], STEEL, paint={"up": pins}, skip=("down",))
-        for x in (4.9, 10.6): a.box([x, 2, 7.75], [x + 0.5, 2.6, 8.25], tint(STEEL, 14), skip=("down",))
-        a.box([7.5, 2, 10.4], [8.5, 2.4, 11.4], lamp, skip=("down",), glow=name.endswith("on"))
+        def pins(g):
+            for x in range(1, 7, 2): g.dot(x, 1, (226, 230, 236))
+            for x in range(2, 7, 2): g.dot(x, 2, (226, 230, 236))
+        a.box([4, 0, 4], [12, 1.3, 12], (62, 65, 71)); a.box([4.3, 1.3, 4.3], [11.7, 1.8, 11.7], body, paint={"up": px(top)}, skip=("down",), mat="metal")
+        a.box([5.6, 1.8, 6.6], [10.4, 2.9, 9.4], STEEL, skip=("down",), mat="flat")
+        a.box([6, 2.9, 7], [10, 2.92, 9], BLUE, skip=("down",), paint={"up": px(pins)}, mat="flat")
+        for p, q in (((5.6, 6.6), (10.4, 7)), ((5.6, 9), (10.4, 9.4)), ((5.6, 7), (6, 9)), ((10, 7), (10.4, 9))): a.box([p[0], 2.9, p[1]], [q[0], 3.1, q[1]], tint(STEEL, 14), skip=("down",), mat="flat")
+        for x in (4.7, 10.7): a.box([x, 1.8, 7.7], [x + 0.6, 2.5, 8.3], SILVER, skip=("down",), mat="flat")
+        a.box([7.4, 1.8, 10.3], [8.6, 2.1, 11.2], (40, 42, 46), skip=("down",), mat="flat"); a.box([7.6, 2.1, 10.5], [8.4, 2.4, 11], lamp, skip=("down",), glow=name.endswith("on"), mat="flat")
         a.save()
     turn = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "south": {"x": 90, "y": 180},
             "east": {"x": 90, "y": 90}, "west": {"x": 90, "y": 270}}
@@ -1404,23 +1408,25 @@ def port():
 
 
 def hub():
+    """Eight sockets at the back, and two rows of little lamps in the front."""
     a = Atlas("cobble_hub", 256, 4)
-    body = (92, 98, 104)
+    body, dark = (112, 118, 125), (34, 36, 40)
 
-    def front(f):
-        f.rect(1, f.h - 3, f.w - 1, f.h - 1, (56, 108, 116))
-        f.rect(16, 2, 40, 7, (34, 36, 40))
-        for i in range(8): f.dot(17 + i * 3, 3, (90, 150, 80)); f.dot(17 + i * 3, 5, (150, 110, 50))
-
-    def behind(f):
-        f.rect(4, 2, f.w - 4, 9, (34, 36, 40))
-
-    a.box([1, 0.2, 5], [15, 2.8, 12], body, paint={"north": front, "south": behind, "east": lambda f: slits(f, 5, 3, f.w - 5, 9, body), "west": lambda f: slits(f, 5, 3, f.w - 5, 9, body)})
-    a.box([1.2, 2.8, 5.2], [14.8, 3, 11.8], tint(body, 8), paint={"up": lambda f: f.sunk(4, 4, f.w - 4, f.h - 4, tint(body, 2))}, skip=("down",))
-    for i in range(8): a.box([2.35 + i * 1.5, 0.9, 12.0], [3.15 + i * 1.5, 1.9, 12.3], (196, 200, 206), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h, (22, 24, 28))}, skip=("north",))
-    a.box([12.2, 1.2, 4.9], [13.6, 1.9, 5], CREAM, skip=("south",))
+    def front(g):  # 28 by 5
+        g.rect(2, 1, 5, 2, (226, 230, 232)); g.rect(6, 1, 7, 2, (56, 148, 156))
+        g.rect(9, 1, 27, 4, dark)
+        for i in range(8): g.dot(11 + i * 2, 1, (104, 176, 88)); g.dot(11 + i * 2, 3, (96, 74, 36) if i % 3 else (214, 150, 56))
+        g.rect(1, 4, 9, 5, (56, 108, 116)); g.rect(27, 4, g.w - 1, 5, (56, 108, 116))
+    side = lambda f: slits(f, 5, 3, f.w - 5, 9, body)
+    a.box([1, 0.2, 5], [15, 2.6, 12], body, paint={"north": px(front), "east": side, "west": side}, mat="metal")
+    a.box([1.2, 2.6, 5.4], [14.8, 3, 11.8], tint(body, 6), paint={"up": px(lambda g: [g.rect(x, 3, x + 1, 6, tint(body, -46)) for x in range(18, 25, 2)], True)}, skip=("down",), mat="metal")
+    a.box([1.9, 0.7, 12], [14.1, 2.1, 12.1], dark, skip=("north",), mat="flat")
+    for i in range(8):  # Each with a frame, a hole and the notch for the clip
+        x = 2.2 + i * 1.5
+        a.box([x, 0.8, 12.1], [x + 1.1, 2.0, 12.3], (196, 200, 206), skip=("north",), mat="flat")
+        a.box([x + 0.2, 0.95, 12.2], [x + 0.9, 1.6, 12.32], (22, 24, 28), skip=("north", "east", "west", "up", "down"), mat="flat"); a.box([x + 0.38, 1.6, 12.2], [x + 0.72, 1.85, 12.32], (22, 24, 28), skip=("north", "east", "west", "up", "down"), mat="flat")
     for x in (2, 13):
-        for z in (6, 10): a.box([x, 0, z], [x + 1, 0.2, z + 1], CHIP)
+        for z in (6, 10): a.box([x, 0, z], [x + 1, 0.2, z + 1], CHIP, skip=("up",))
     a.save()
     write(ASSETS / "blockstates/cobble_hub.json", {"variants": {f"facing={f}": {"model": "atrf:block/cobble_hub", **({"y": y} if y else {})} for f, y in FACINGS}})
     write(ASSETS / "models/item/cobble_hub.json", {"parent": "atrf:block/cobble_hub", "display": {
@@ -1428,15 +1434,13 @@ def hub():
 
 
 def jack():
+    """The socket of a telephone line in its plate, with a little flap of shade in the hole and four contacts of gold."""
     a = Atlas("phone_jack", 64, 4)
-
-    def plate(f):
-        for x in (1, f.w - 4): f.rect(x, f.h // 2 - 1, x + 3, f.h // 2 + 2, STEEL); f.rect(x, f.h // 2, x + 3, f.h // 2 + 1, tint(STEEL, -70))
-
-    a.box([5.5, 0, 5.5], [10.5, 0.6, 10.5], CREAM)
-    a.box([5.7, 0.6, 5.7], [10.3, 0.8, 10.3], tint(CREAM, 6), paint={"up": plate}, skip=("down",))
-    a.box([6.8, 0.8, 6.8], [9.2, 1.5, 9.2], tint(CREAM, -14), skip=("down",))
-    a.box([7.4, 1.5, 7.5], [8.6, 1.52, 8.5], CHIP, skip=("down",), paint={"up": lambda f: [f.dot(x, 1, GOLD) for x in range(1, f.w - 1)]})
+    a.box([5.5, 0, 5.5], [10.5, 0.5, 10.5], CREAM); a.box([5.8, 0.5, 5.8], [10.2, 0.7, 10.2], tint(CREAM, 6), skip=("down",))
+    for x in (6.0, 9.4): a.box([x, 0.7, 7.7], [x + 0.6, 0.8, 8.3], STEEL, skip=("down",), mat="flat")
+    a.box([6.9, 0.7, 6.8], [9.1, 1.4, 9.2], tint(CREAM, -10), skip=("down",))
+    a.box([7.3, 1.4, 7.2], [8.7, 1.42, 8.3], (26, 26, 30), skip=("down",), mat="flat"); a.box([7.7, 1.4, 8.3], [8.3, 1.42, 8.8], (26, 26, 30), skip=("down",), mat="flat")
+    for i in range(3): a.box([7.45 + i * 0.4, 1.42, 7.2], [7.65 + i * 0.4, 1.44, 7.7], GOLD, skip=("down",), mat="flat")
     a.save()
     turn = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "south": {"x": 90, "y": 180},
             "east": {"x": 90, "y": 90}, "west": {"x": 90, "y": 270}}
@@ -1543,12 +1547,13 @@ def aerial(name, top, wall, head, scale, up, foot, fixed=False, cap=None, drawn=
 
     def bracket():
         steel, z = (96, 100, 106), wall
-        a.box([6.2, 3, 15.2], [9.8, 13, 16], steel, skip=("south",), paint={"north": lambda f: [f.rect(x, y, x + 2, y + 2, (40, 42, 46)) for x in (2, f.w - 4) for y in (2, f.h - 4)]})
-        a.box([6.6, 3.8, 13], [9.4, 7.2, 15.2], (76, 138, 70), skip=("south",))
-        a.box([9.4, 5, 13.5], [9.85, 6, 14.5], (198, 170, 96), skip=("west",), paint={"east": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
-        a.box([7.4, 9.4, z - 0.6], [8.6, 10.6, 15.2], ALU, skip=("south",))
-        long = min(6, (14.6 - z) * 0.7)
-        if long > 2: a.box([7.6, 9.7 - 0.4, 15 - long], [8.4, 9.7 + 0.4, 15 + long * 0.35], tint(ALU, -20), turn=("x", 45, (8, 9.7 - long * 0.5, 15 - long * 0.5)))
+        a.box([6.2, 3, 15.4], [9.8, 13, 16], steel, skip=("south",), mat="metal", paint={"north": px(lambda g: [g.dot(x, y, (40, 42, 46)) for x in (1, g.w - 2) for y in (1, g.h - 2)])})
+        a.box([6.8, 3.8, 13.2], [9.2, 7, 15.4], (76, 138, 70), skip=("south",)); a.box([6.6, 6.6, 13], [9.4, 7.2, 15.4], tint((76, 138, 70), 14), skip=("south",))
+        for x, r in ((9.2, 0.65), (9.32, 0.45)): a.box([x, 5.5 - r, 14 - r], [x + (0.12 if r > 0.5 else 0.4), 5.5 + r, 14 + r], STEEL if r > 0.5 else (198, 170, 96), skip=("west",), mat="flat")
+        a.box([9.6, 5.3, 13.8], [9.74, 5.7, 14.2], (18, 19, 22), skip=("west",), mat="flat")
+        a.box([7.4, 9.4, z - 0.6], [8.6, 10.6, 15.4], ALU, skip=("south",), mat="metal")
+        long = min(2.6, (14.4 - z) * 0.7)  # A strut to the top of the plate, as the cable needs the room below
+        if long > 1.5: a.box([7.7, 10.2 + long / 2 - 0.3, 15.4 - long / 2 - long * 0.7], [8.3, 10.2 + long / 2 + 0.3, 15.4 - long / 2 + long * 0.7], tint(ALU, -20), turn=("x", -45, (8, 10.2 + long / 2, 15.4 - long / 2)), mat="flat")
         a.box([7.2, 9, z - 0.9], [8.8, 11, z + 0.9], steel)
         if top > 11: a.box([7.4, 11, z - 0.6], [8.6, top, z + 0.6], ALU, skip=("down",))
         if cap: a.box([6.8, max(top, 11) - 1, z - 1.2], [9.2, max(top, 11) + 1.4, z + 1.2], cap)
@@ -1574,7 +1579,7 @@ def wall_state(name):
 def antennas(foot):
     """What turns on top of the masts. The front is at the south."""
     green, dark = (76, 138, 70), (70, 74, 80)
-    rod = lambda a, p, q, c=ALU, r=0.3, **kw: a.box([min(u, v) - (0 if u != v else r) for u, v in zip(p, q)], [max(u, v) + (0 if u != v else r) for u, v in zip(p, q)], c, **kw)
+    rod = lambda a, p, q, c=ALU, r=0.3, **kw: a.box([min(u, v) - (0 if u != v else r) for u, v in zip(p, q)], [max(u, v) + (0 if u != v else r) for u, v in zip(p, q)], c, mat="flat", **kw)
 
     def dipole(a):
         a.box([6.6, 14, 7], [9.4, 16, 9], green)
@@ -1660,18 +1665,21 @@ def antennas(foot):
             z += 0.95
 
     def dish(a):
-        y, n, cell = 17, 12, 2.0
-        deep = lambda i, j: (((i - (n - 1) / 2) ** 2 + (j - (n - 1) / 2) ** 2) * cell * cell)
-        level = lambda i, j: None if deep(i, j) > 134 else round((deep(i, j) / 134) ** 0.9 * 6) / 6 * 5
+        """A bowl from flat steps. Each step goes a little under the next, so that nobody looks through between them."""
+        y, n, cell = 17, 16, 1.5
+        far = lambda i, j: ((i - (n - 1) / 2) ** 2 + (j - (n - 1) / 2) ** 2) ** 0.5 * cell / 12
+        level = lambda i, j: None if far(i, j) > 1 else round(far(i, j) ** 1.9 * 7)
         for j in range(n):
             i = 0
             while i < n:
                 k, z = i, level(i, j)
                 while k < n and level(k, j) == z: k += 1
-                if z is not None: a.box([8 + (i - n / 2) * cell, y + (j - n / 2) * cell, 4 + z], [8 + (k - n / 2) * cell, y + (j + 1 - n / 2) * cell, 5.4 + z], WHITE_PAINT if z < 5 else (176, 182, 190))
+                if z is not None: a.box([8 + (i - n / 2) * cell, y + (j - n / 2) * cell, 3.9 + z * 0.75], [8 + (k - n / 2) * cell, y + (j + 1 - n / 2) * cell, 5.5 + z * 0.75], tint((224, 227, 230), -3 * z) if z < 7 else (168, 174, 182), mat="flat")
                 i = k
         a.box([6.4, y - 1.6, 2.6], [9.6, y + 1.6, 4], dark); a.box([7.2, 13, 2.6], [8.8, y - 1.6, 5], dark); a.box([7.2, 13, 5], [8.8, 14.4, 8.8], dark)
-        a.box([7.7, y - 0.3, 5.4], [8.3, y + 0.3, 16], ALU); a.box([6.9, y - 1.1, 15.4], [9.1, y + 1.1, 17.6], (56, 60, 68)); a.box([7.2, y - 0.8, 14.8], [8.8, y + 0.8, 15.4], GOLD)
+        a.box([7.7, y - 0.3, 5.4], [8.3, y + 0.3, 16], ALU, mat="flat")
+        for s in (-1, 1): a.box([8 + s * 3.9 - 3.9, y - 0.2, 12.4], [8 + s * 3.9 + 3.9, y + 0.2, 12.8], ALU, turn=("y", 45 * s, (8 + s * 3.9, y, 12.6)), mat="flat")  # Two struts from the rim
+        a.box([6.9, y - 1.1, 15.4], [9.1, y + 1.1, 17.6], (56, 60, 68)); a.box([7.2, y - 0.8, 14.8], [8.8, y + 0.8, 15.4], GOLD)
     A = lambda name, top, wall, head, scale, up, **kw: aerial(name, top, wall, head, scale, up, foot, **kw)
     A("cactuscraft_dipole", 14, -3, dipole, 0.42, -1); A("cactuscraft_folded_dipole", 13.4, 0, folded, 0.48, -1.5); A("cactuscraft_inverted_v", 14, 3, inverted, 0.44, -4)
     A("cactuscraft_loop", 14, 6, loop, 0.48, -3.5); A("cactuscraft_ground_plane", 13, 7, ground_plane, 0.46, -3.6); A("cactuscraft_j_pole", 9, 8, j_pole, 0.46, -3.8)
@@ -1689,9 +1697,11 @@ def antennas(foot):
     # Rabbit ears stand on a table, or have a little box on the wall.
     a = Atlas("redstone_shack_rabbit_ears", 256, 4)
     wood, black = (92, 58, 40), (48, 49, 55)
-    a.box([4, 0, 5], [12, 0.5, 9.7], black); a.box([4.4, 0.5, 5.4], [11.6, 2.6, 9.65], wood, skip=("down",), paint={"north": lambda f: (f.rect(3, 3, f.w - 3, f.h - 3, GOLD), f.disk(f.w / 2, f.h / 2, 1.6, black))})
-    for x in (6.8, 9.2): a.box([x - 0.9, 2.6, 7.1], [x + 0.9, 4, 8.9], black, skip=("down",))
-    a.box([7.6, 1.1, 9.65], [8.4, 1.9, 10], (198, 170, 96), skip=("north",), paint={"south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
+    plate = px(lambda g: (g.rect(1, 1, g.w - 1, g.h - 1, GOLD), [g.dot(x, 1, (120, 92, 30)) for x in range(2, g.w - 2, 2)]))
+    a.box([4, 0, 5], [12, 0.5, 9.7], black); a.box([4.4, 0.5, 5.4], [11.6, 2.6, 9.65], wood, skip=("down",), paint={"north": plate}, mat="wood")
+    a.box([7.2, 0.8, 4.9], [8.8, 2.2, 5.4], black, skip=("south",)); a.box([7.8, 1.6, 4.85], [8.2, 2.2, 4.9], WHITE_PAINT, skip=("south",), mat="flat")  # The knob to tune with
+    for x in (6.8, 9.2): a.box([x - 0.9, 2.6, 7.1], [x + 0.9, 3.4, 8.9], black, skip=("down",)); a.box([x - 0.6, 3.4, 7.4], [x + 0.6, 4, 8.6], tint(black, 20), skip=("down",), mat="flat")
+    a.box([7.6, 1.1, 9.65], [8.4, 1.9, 10], (198, 170, 96), skip=("north",), mat="flat"); a.box([7.8, 1.3, 9.9], [8.2, 1.7, 10.02], (18, 19, 22), skip=("north",), mat="flat")
     a.model("block/redstone_shack_rabbit_ears")
     ground = list(a.elements)
     for s in (-1, 1):
@@ -1702,9 +1712,9 @@ def antennas(foot):
     a.model("item/redstone_shack_rabbit_ears", display={"gui": {"rotation": [20, 215, 0], "translation": [0, -3.4, 0], "scale": [0.66] * 3}})
     a.elements = []
     a.box([6.2, 3, 15.2], [9.8, 13, 16], black, skip=("south",)); a.box([6.6, 3.8, 13], [9.4, 7.2, 15.2], wood, skip=("south",))
-    a.box([9.4, 5, 13.5], [9.85, 6, 14.5], (198, 170, 96), skip=("west",), paint={"east": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (18, 19, 22))})
-    a.box([4.4, 8.4, 6.4], [11.6, 10.4, 15.2], wood, skip=("south",), paint={"north": lambda f: (f.rect(3, 2, f.w - 3, f.h - 2, GOLD), f.disk(f.w / 2, f.h / 2, 1.6, black))})
-    for x in (6.8, 9.2): a.box([x - 0.9, 10.4, 7.1], [x + 0.9, 11.8, 8.9], black, skip=("down",))
+    a.box([9.4, 5, 13.5], [9.85, 6, 14.5], (198, 170, 96), skip=("west",), mat="flat"); a.box([9.75, 5.3, 13.8], [9.87, 5.7, 14.2], (18, 19, 22), skip=("west",), mat="flat")
+    a.box([4.4, 8.4, 6.4], [11.6, 10.4, 15.2], wood, skip=("south",), paint={"north": plate}, mat="wood"); a.box([7.2, 8.7, 5.9], [8.8, 10.1, 6.4], black, skip=("south",)); a.box([7.8, 9.5, 5.85], [8.2, 10.1, 5.9], WHITE_PAINT, skip=("south",), mat="flat")
+    for x in (6.8, 9.2): a.box([x - 0.9, 10.4, 7.1], [x + 0.9, 11.2, 8.9], black, skip=("down",)); a.box([x - 0.6, 11.2, 7.4], [x + 0.6, 11.8, 8.6], tint(black, 20), skip=("down",), mat="flat")
     a.model("block/redstone_shack_rabbit_ears_wall"); a.save_texture(); wall_state("redstone_shack_rabbit_ears")
 
 
@@ -2234,40 +2244,59 @@ def gear():
 
 def drives():
     """What files go on, apart from CDs. The end that goes in first is at the south."""
-    def stick(box):
-        red, black = (196, 48, 40), (34, 35, 40)
-        box([0, 0, 0], [1.1, 0.42, 2.2], black, paint={"up": lambda f: (f.rect(1, 2, f.w - 1, 7, red), f.rect(2, 3, f.w - 2, 4, (240, 220, 180)), f.rect(2, 10, f.w - 2, 14, (201, 168, 92))), "north": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, red)})
-        box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], (196, 200, 208), skip=("north",), paint={"up": lambda f: (f.rect(1, 3, 2, 5, (60, 62, 70)), f.rect(f.w - 2, 3, f.w - 1, 5, (60, 62, 70))), "south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (236, 236, 232))})
-    part("sandstone_stick", (1.1, 0.42, 3.1), 4.4, stick)
+    def plug(box):  # Metal with two square holes, and the white tongue inside
+        steel = (196, 200, 208)
+        box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], steel, skip=("north",), mat="flat")
+        for x in (0.27, 0.65): box([x, 0.36, 2.55], [x + 0.18, 0.37, 2.75], (52, 54, 62), skip=("down",), mat="flat")
+        box([0.23, 0.1, 3.0], [0.87, 0.32, 3.11], (40, 42, 50), skip=("north",), mat="flat"); box([0.23, 0.1, 3.0], [0.87, 0.2, 3.12], (236, 236, 232), skip=("north",), mat="flat")
 
-    def plug(box):
-        box([0.17, 0.06, 2.2], [0.93, 0.36, 3.1], (196, 200, 208), skip=("north",), paint={"up": lambda f: (f.rect(1, 3, 2, 5, (60, 62, 70)), f.rect(f.w - 2, 3, f.w - 1, 5, (60, 62, 70))), "south": lambda f: f.rect(1, 1, f.w - 1, f.h - 1, (236, 236, 232))})
+    def stick(box):
+        """Black with a red slider for the thumb, and an eye for a string."""
+        red, black = (196, 48, 40), (44, 45, 52)
+        box([0, 0, 0.2], [1.1, 0.4, 2.2], black, paint={"up": px(lambda g: g.rect(1, g.h - 3, g.w - 1, g.h - 1, (201, 168, 92)))})
+        box([0.1, 0.02, 0], [1.0, 0.38, 0.2], red, mat="flat"); box([0.18, 0.4, 0.4], [0.92, 0.48, 1.3], red, skip=("down",), mat="flat")
+        for z in (0.55, 0.8, 1.05): box([0.3, 0.48, z], [0.8, 0.53, z + 0.12], tint(red, 30), skip=("down",), mat="flat")
+        box([0.4, 0.4, 0.12], [0.7, 0.42, 0.28], (20, 20, 24), skip=("down",), mat="flat")
+        plug(box)
+    part("sandstone_stick", (1.1, 0.42, 3.1), 4.4, stick)
 
     def pebble(box):
         """A round red stone with a stub antenna that stands up."""
-        red, gold = (122, 28, 44), (255, 179, 107)
-        box([-0.1, -0.02, 0.3], [1.2, 0.5, 1.9], red, paint={"up": lambda f: (f.rect(2, 2, f.w - 2, 4, gold), f.rect(2, f.h - 4, 4, f.h - 2, (102, 184, 255)))})
-        box([0.05, 0, 0.1], [1.05, 0.46, 0.3], tint(red, -14)); box([0.05, 0, 1.9], [1.05, 0.44, 2.2], tint(red, -14))
-        box([0.3, 0.5, 0.45], [0.8, 0.8, 0.95], (206, 170, 90), skip=("down",)); box([0.4, 0.8, 0.55], [0.7, 2.9, 0.85], (34, 35, 40), skip=("down",)); box([0.35, 2.9, 0.5], [0.75, 3.1, 0.9], gold)
+        red, gold = (134, 34, 48), (255, 179, 107)
+        box([-0.1, 0, 0.35], [1.2, 0.42, 1.95], red); box([0.05, -0.01, 0.1], [1.05, 0.41, 2.2], tint(red, -8)); box([0, 0.42, 0.45], [1.1, 0.52, 1.85], tint(red, 12), skip=("down",))
+        box([0.2, 0.52, 1.35], [0.9, 0.53, 1.6], gold, skip=("down",), mat="flat"); box([0.75, 0.52, 1.68], [0.9, 0.56, 1.8], (102, 184, 255), skip=("down",), mat="flat")
+        box([0.25, 0.52, 0.5], [0.85, 0.68, 1.1], (206, 170, 90), skip=("down",)); box([0.35, 0.68, 0.6], [0.75, 0.95, 1.0], (170, 134, 62), skip=("down",))
+        box([0.4, 0.95, 0.65], [0.7, 2.9, 0.95], (44, 45, 52), skip=("down",)); box([0.45, 2.9, 0.7], [0.65, 3.0, 0.9], gold, skip=("down",), mat="flat")
         plug(box)
     part("netherelec_pebble", (1.1, 0.42, 3.1), 3.6, pebble)
 
     def pocket(box):
-        """A flat teal stick with two thin rods, like rabbit ears."""
-        teal, yellow = (40, 96, 108), (255, 226, 122)
-        box([-0.15, -0.04, 0], [1.25, 0.52, 2.2], teal, paint={"up": lambda f: (f.rect(2, 2, f.w - 2, 7, (18, 24, 30)), f.rect(3, 3, 5, 6, (90, 190, 220)), f.rect(5, 3, 7, 6, yellow), f.rect(2, 10, f.w - 2, 11, yellow)), "north": lambda f: f.slots(1, 1, f.w - 1, f.h - 1, tint(teal, -30), 2)})
-        box([0.3, 0.52, 1.5], [0.8, 0.75, 2.0], (34, 35, 40), skip=("down",))
+        """A flat teal stick with two thin rods, like rabbit ears, and a picture of a screen on it."""
+        teal, yellow = (46, 108, 120), (255, 226, 122)
+        box([-0.15, -0.04, 0.1], [1.25, 0.44, 2.2], teal); box([-0.05, 0.44, 0.2], [1.15, 0.52, 2.1], tint(teal, 10), skip=("down",)); box([0, 0, 0], [1.1, 0.4, 0.1], tint(teal, -30), mat="flat")
+        box([0.1, 0.52, 0.3], [1.0, 0.54, 1.0], (18, 24, 30), skip=("down",), mat="flat")
+        for i, c in enumerate(((90, 190, 220), yellow, (214, 90, 70))): box([0.2 + i * 0.24, 0.54, 0.4], [0.44 + i * 0.24, 0.55, 0.9], c, skip=("down",), mat="flat")
+        box([0.2, 0.52, 1.5], [0.9, 0.75, 2.0], (44, 45, 52), skip=("down",))
         for x, lean in ((0.36, 22.5), (0.6, -22.5)):
-            box([x, 0.7, 1.68], [x + 0.14, 3.6, 1.82], (206, 210, 216), turn=("z", lean, (x + 0.07, 0.7, 1.75)), skip=("down",))
+            at = (x + 0.07, 0.7, 1.75)
+            box([x, 0.7, 1.68], [x + 0.14, 2.3, 1.82], (206, 210, 216), turn=("z", lean, at), skip=("down",), mat="flat")
+            box([x + 0.03, 2.3, 1.71], [x + 0.11, 3.5, 1.79], (176, 180, 188), turn=("z", lean, at), skip=("down",), mat="flat"); box([x, 3.5, 1.68], [x + 0.14, 3.62, 1.82], (44, 45, 52), turn=("z", lean, at), mat="flat")
         plug(box)
     part("hopperauge_pockettv", (1.1, 0.42, 3.1), 3.4, pocket)
 
     def floppy(box):
-        shell, label = (38, 40, 48), (238, 234, 220)
-        box([0, 0, 0], [3.5, 0.18, 3.6], shell, paint={
-            "up": lambda f: (f.rect(3, 0, f.w - 3, 15, label), f.rect(3, 0, f.w - 3, 3, (232, 178, 58)), [f.rect(6, y, f.w - 6, y + 2, (170, 176, 190)) for y in (6, 10)], f.rect(f.w - 3, f.h - 4, f.w - 1, f.h - 2, tint(shell, -20))),
-            "down": lambda f: (f.disk(f.w / 2, f.h / 2, 5, (176, 180, 188)), f.rect(f.w // 2 - 1, f.h // 2 - 1, f.w // 2 + 1, f.h // 2 + 1, (60, 62, 70)))})
-        box([0.85, -0.03, 2.4], [2.65, 0.21, 3.63], (188, 192, 200), paint={k: lambda f: f.rect(f.w - 5, 2, f.w - 3, f.h - 1, (40, 42, 50)) for k in ("up", "down")})
+        """Three and a half inches, with the shutter at the end that goes in first."""
+        shell, label = (52, 55, 66), (238, 234, 220)
+
+        def top(g):  # The label with lines to write on. A corner is cut off, and an arrow says which way in
+            g.rect(2, 0, g.w - 2, 7, label); g.rect(2, 0, g.w - 2, 2, (232, 178, 58)); g.rect(3, 0, 6, 1, WHITE)
+            for y, x in ((3, 10), (5, 8)): g.rect(3, y, x, y + 1, (160, 166, 182))
+            g.dot(0, g.h - 1, None); g.dot(1, g.h - 3, tint(shell, 44))
+
+        def under(g): g.disk(7, 7, 2.2, (176, 180, 188)); g.rect(6, 6, 8, 8, (84, 88, 98)); g.dot(g.w - 1, 0, None)
+        box([0, 0, 0], [3.5, 0.18, 3.6], shell, paint={"up": px(top), "down": px(under)})
+        box([0.85, -0.03, 2.4], [2.65, 0.21, 3.63], (188, 192, 200), mat="metal", paint={k: px(lambda g: g.rect(g.w - 3, 1, g.w - 1, g.h - 1, (40, 42, 50))) for k in ("up", "down")})
+        box([0.1, 0.0, 0.05], [0.35, 0.19, 0.3], (20, 20, 24), mat="flat")  # The hole that keeps it from being written on
     part("maxshell_floppy", (3.5, 0.18, 3.6), 3.6, floppy)
 
 
