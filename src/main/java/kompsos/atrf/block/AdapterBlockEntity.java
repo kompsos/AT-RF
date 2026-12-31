@@ -31,7 +31,7 @@ public final class AdapterBlockEntity extends GearBlockEntity {
     /** Whether the computer on its cable is on. For the light. */
     public boolean alive() {
         if (cables[SERIAL] == null || !level.isLoaded(cables[SERIAL])) return false;
-        final BlockState state = level.getBlockState(cables[SERIAL]);
+        final BlockState state = Spot.state(level, cables[SERIAL]);
         return state.hasProperty(DeskBlock.ON) && state.getValue(DeskBlock.ON);
     }
 }

@@ -46,12 +46,12 @@ public final class SerialPortBlockEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (computer != null) tag.putLong("computer", computer.asLong());
+        if (computer != null) Spot.put(tag, "computer", computer);
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        computer = tag.contains("computer") ? BlockPos.of(tag.getLong("computer")) : null;
+        computer = Spot.get(tag, "computer");
     }
 }

@@ -1,5 +1,6 @@
 package kompsos.atrf.net;
 
+import kompsos.atrf.block.Spot;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CamcorderItem;
 import kompsos.atrf.block.CameraItem;
@@ -35,7 +36,7 @@ public final class Net {
     private Net() {}
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        final PayloadRegistrar registrar = event.registrar("12");
+        final PayloadRegistrar registrar = event.registrar("13");
         registrar.playToClient(ScreenPayload.TYPE, ScreenPayload.CODEC, (p, context) -> {
             final ComputerBlockEntity computer = HeldLaptop.find(context.player().level(), p.pos());
             if (computer != null) computer.screen.apply(p);
@@ -48,7 +49,7 @@ public final class Net {
         registrar.playToClient(PhotoPayload.TYPE, PhotoPayload.CODEC, (p, context) -> onPhoto.accept(p));
         registrar.playBidirectional(GearPayload.TYPE, GearPayload.CODEC, (p, context) -> {
             final Player player = context.player();
-            if (!player.level().isLoaded(p.pos()) || !(player.level().getBlockEntity(p.pos()) instanceof GearBlockEntity gear)) return;
+            if (!player.level().isLoaded(p.pos()) || !(Spot.at(player.level(), p.pos()) instanceof GearBlockEntity gear)) return;
             if (context.flow().isClientbound()) gear.hear(p.tag());
             else if (player.canInteractWithBlock(p.pos(), EXTRA_REACH) && !player.isSpectator()) gear.act(player, p.tag());
         });

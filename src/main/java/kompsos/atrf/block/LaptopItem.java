@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -21,19 +20,19 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /** A laptop to carry around. Keeps its parts and the charge of its battery. */
-public final class LaptopItem extends BlockItem {
+public final class LaptopItem extends PlacedItem {
     public LaptopItem(Block block, Properties properties) {
         super(block, properties);
     }
 
     @Override
     protected boolean updateCustomBlockEntityTag(BlockPos pos, Level level, Player player, ItemStack stack, BlockState state) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) laptop.put(stack, player == null ? null : HeldLaptop.of(stack, player));
+        if (!level.isClientSide && Spot.at(level, pos) instanceof LaptopBlockEntity laptop) laptop.put(stack, player == null ? null : HeldLaptop.of(stack, player));
         return true;
     }
 
     /**
-     * In the air it opens in the hands. On something it is put down, which {@link BlockItem} does. When its player sneaks, what
+     * In the air it opens in the hands. On something it is put down, which {@link PlacedItem} does. When its player sneaks, what
      * is in the other hand goes into its USB socket, and an empty hand takes out what is in there.
      */
     @Override

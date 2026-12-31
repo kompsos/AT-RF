@@ -1,7 +1,9 @@
 package kompsos.atrf.api;
 
+import kompsos.atrf.block.Spot;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.SerialPortBlockEntity;
+import kompsos.atrf.block.SharedBlockEntity;
 import kompsos.atrf.vm.HostFiles;
 import kompsos.atrf.vm.MachineSpec;
 import net.minecraft.core.BlockPos;
@@ -9,7 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -26,11 +28,15 @@ public interface ComputerAddon {
         for (Direction side : Direction.values()) {
             final BlockPos at = device.relative(side);
             if (!level.isLoaded(at)) continue;
-            final BlockState state = level.getBlockState(at);
-            if (state.getBlock() instanceof SerialPortBlock && SerialPortBlock.support(at, state).equals(device)
-                    && level.getBlockEntity(at) instanceof SerialPortBlockEntity port && port.computer() != null) return true;
+            if (level.getBlockEntity(at) instanceof SharedBlockEntity shared) {
+                for (SharedBlockEntity.Piece piece : shared.pieces()) if (plugged(piece.entity, device)) return true;
+            } else if (plugged(level.getBlockEntity(at), device)) return true;
         }
         return false;
+    }
+
+    private static boolean plugged(BlockEntity entity, BlockPos device) {
+        return entity instanceof SerialPortBlockEntity port && SerialPortBlock.support(port.getBlockPos(), port.getBlockState()).equals(Spot.block(device)) && port.computer() != null;
     }
 
     /** Called once for each computer, on the game thread. */

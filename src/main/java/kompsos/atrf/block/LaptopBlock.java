@@ -46,7 +46,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * A laptop. The screen folds, and the whole thing can lie upside down to be worked on. Model units are
  * sixteenths with the front to the north, and stay the same when it is upside down.
  */
-public final class LaptopBlock extends BaseEntityBlock {
+public final class LaptopBlock extends BaseEntityBlock implements Spot.Shareable {
     /** The screen is up. */
     public static final BooleanProperty OPEN = DeskBlock.OPEN;
     /** It lies on its closed screen. */
@@ -189,7 +189,7 @@ public final class LaptopBlock extends BaseEntityBlock {
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!(Spot.at(level, pos) instanceof LaptopBlockEntity laptop)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (stack.getItem() instanceof CableItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION; // It plugs itself in.
         final boolean tool = stack.is(AtRf.SCREWDRIVER);
         final Part part = PartItem.of(stack);
@@ -222,7 +222,7 @@ public final class LaptopBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop)) return InteractionResult.PASS;
+        if (!(Spot.at(level, pos) instanceof LaptopBlockEntity laptop)) return InteractionResult.PASS;
         final InteractionResult done = InteractionResult.sidedSuccess(level.isClientSide);
         final Vec3 point = DeskBlock.toModel(state, pos, hit.getLocation());
         final Aim aim = aim(laptop, point);
@@ -241,14 +241,19 @@ public final class LaptopBlock extends BaseEntityBlock {
             case DRIVE -> laptop.useDrive(laptop.discSlot(), ItemStack.EMPTY, player);
             case USB -> laptop.useDrive(laptop.usbSlot(), ItemStack.EMPTY, player);
             case SHUT, EDGE -> {
-                level.setBlock(pos, state.cycle(OPEN).setValue(DeskBlock.LIT, false), Block.UPDATE_ALL);
+                final SharedBlockEntity home = Spot.home(laptop);
+                if (home != null && !state.getValue(OPEN) && !home.canGrow(Spot.slot(pos), state.setValue(OPEN, true))) {
+                    DeskBlock.say(player, "no_space");
+                    return done;
+                }
+                Spot.set(level, pos, state.cycle(OPEN).setValue(DeskBlock.LIT, false), Block.UPDATE_ALL);
                 level.playSound(null, pos, aim == Aim.SHUT ? SoundEvents.WOODEN_TRAPDOOR_OPEN : SoundEvents.WOODEN_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 0.4F, 1.8F);
             }
             case SCREW, COVER -> {
                 if (!state.getValue(COVER_OPEN) && !laptop.screwsOut()) DeskBlock.say(player, "cover_screws");
                 else {
                     laptop.moveLid();
-                    level.setBlock(pos, laptop.getBlockState().setValue(COVER_OPEN, laptop.lidOpen()), Block.UPDATE_ALL);
+                    Spot.set(level, pos, laptop.getBlockState().setValue(COVER_OPEN, laptop.lidOpen()), Block.UPDATE_ALL);
                 }
             }
             case PART -> {
@@ -274,16 +279,21 @@ public final class LaptopBlock extends BaseEntityBlock {
     }
 
     private static void turnOver(BlockState state, Level level, BlockPos pos) {
-        level.setBlock(pos, state.cycle(FLIPPED), Block.UPDATE_ALL);
+        Spot.set(level, pos, state.cycle(FLIPPED), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.BLOCKS, 0.8F, 1.2F);
     }
 
     // ---------------------------------------------------------------- taking away
 
     @Override
+    public List<ItemStack> kept(BlockEntity entity) {
+        return entity instanceof LaptopBlockEntity laptop && laptop.hasUsedDisk() ? List.of(laptop.toItem()) : List.of();
+    }
+
+    @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
         // In creative nothing drops, but files shouldn't get lost.
-        if (!level.isClientSide && player.isCreative() && level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop && laptop.hasUsedDisk()) popResource(level, pos, laptop.toItem());
+        if (!level.isClientSide && player.isCreative()) for (ItemStack stack : kept(Spot.at(level, pos))) popResource(level, pos, stack);
         return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
     }
 
@@ -294,7 +304,7 @@ public final class LaptopBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) laptop.unplugComputer();
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!state.is(newState.getBlock()) && Spot.at(level, pos) instanceof LaptopBlockEntity laptop) laptop.unplugComputer();
+        if (!(pos instanceof Spot)) super.onRemove(state, level, pos, newState, movedByPiston); // A piece in a shared block has no block entity of its own there.
     }
 }

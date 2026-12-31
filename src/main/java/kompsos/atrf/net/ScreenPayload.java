@@ -1,6 +1,7 @@
 package kompsos.atrf.net;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.Spot;
 import kompsos.atrf.vm.Terminal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -18,7 +19,7 @@ public record ScreenPayload(BlockPos pos, int rows, int cursor, boolean appCurso
     }
 
     private static void write(RegistryFriendlyByteBuf buf, ScreenPayload p) {
-        buf.writeBlockPos(p.pos);
+        Spot.SPOT_STREAM_CODEC.encode(buf, p.pos);
         buf.writeInt(p.rows);
         buf.writeShort(p.cursor);
         buf.writeBoolean(p.appCursorKeys);
@@ -28,7 +29,7 @@ public record ScreenPayload(BlockPos pos, int rows, int cursor, boolean appCurso
     }
 
     private static ScreenPayload read(RegistryFriendlyByteBuf buf) {
-        final BlockPos pos = buf.readBlockPos();
+        final BlockPos pos = Spot.SPOT_STREAM_CODEC.decode(buf);
         final int rows = buf.readInt() & (1 << Terminal.ROWS) - 1;
         final int cursor = buf.readShort();
         final boolean app = buf.readBoolean(), disk = buf.readBoolean();

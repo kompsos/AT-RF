@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -19,7 +18,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /** A computer, monitor, keyboard or mouse. Goes in a space of its own, or next to other pieces in one space. */
-public final class PieceItem extends BlockItem {
+public final class PieceItem extends PlacedItem {
     public final Piece piece;
     /** Which case this is. Only means something for a {@link Piece#CASE}. */
     public final Chassis chassis;
@@ -37,15 +36,23 @@ public final class PieceItem extends BlockItem {
 
     @Override
     protected BlockState getPlacementState(BlockPlaceContext context) {
-        BlockState state = super.getPlacementState(context);
-        if (state == null) return null;
+        final BlockState state = super.getPlacementState(context);
+        return state == null ? null : only(state);
+    }
+
+    @Override
+    public BlockState gear(BlockPlaceContext context) {
+        return only(super.gear(context));
+    }
+
+    private BlockState only(BlockState state) {
         for (Piece other : Piece.values()) state = state.setValue(other.property, other == piece);
         return state.setValue(DeskBlock.CHASSIS, chassis);
     }
 
     @Override
     protected boolean updateCustomBlockEntityTag(BlockPos pos, Level level, Player player, ItemStack stack, BlockState state) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof DeskBlockEntity desk) desk.put(piece, stack, player);
+        if (!level.isClientSide && Spot.at(level, pos) instanceof DeskBlockEntity desk) desk.put(piece, stack, player);
         return true;
     }
 

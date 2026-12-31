@@ -119,7 +119,7 @@ public class LaptopBlockEntity extends ComputerBlockEntity {
 
     /** Changes how it looks. */
     void show(BlockState state) {
-        level.setBlock(worldPosition, state, Block.UPDATE_ALL);
+        Spot.set(level, worldPosition, state, Block.UPDATE_ALL);
     }
 
     /** The player who has it in the hands, or null when it stands somewhere. */

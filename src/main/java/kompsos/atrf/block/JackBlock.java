@@ -38,7 +38,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
 
 /** A phone jack on any side of a block. Click it to see its number. */
-public final class JackBlock extends BaseEntityBlock {
+public final class JackBlock extends BaseEntityBlock implements Spot.Shareable {
     public static final DirectionProperty FACING = DirectionalBlock.FACING;
 
     public JackBlock(Properties properties) {
@@ -65,7 +65,7 @@ public final class JackBlock extends BaseEntityBlock {
     @Override
     protected boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
         final Direction facing = state.getValue(FACING);
-        return level.getBlockState(pos.relative(facing.getOpposite())).isFaceSturdy(level, pos.relative(facing.getOpposite()), facing);
+        return level.getBlockState(Spot.block(pos).relative(facing.getOpposite())).isFaceSturdy(level, Spot.block(pos).relative(facing.getOpposite()), facing);
     }
 
     @Override
@@ -82,6 +82,11 @@ public final class JackBlock extends BaseEntityBlock {
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+    }
+
+    @Override
+    public Direction wall(BlockState state) {
+        return state.getValue(FACING);
     }
 
     @Override
@@ -114,7 +119,7 @@ public final class JackBlock extends BaseEntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        if (!(level.getBlockEntity(pos) instanceof JackBlockEntity jack)) return InteractionResult.PASS;
+        if (!(Spot.at(level, pos) instanceof JackBlockEntity jack)) return InteractionResult.PASS;
         if (player.isSecondaryUseActive() && pull(level, pos)) level.playSound(null, pos, SoundEvents.TRIPWIRE_CLICK_OFF, SoundSource.BLOCKS, 0.6F, 1.2F);
         player.displayClientMessage(Component.translatable("message.atrf.jack", Modem.pretty(jack.number())), true);
         return InteractionResult.CONSUME;
@@ -122,8 +127,8 @@ public final class JackBlock extends BaseEntityBlock {
 
     /** Pulls the cable out. Returns false when there was none. */
     static boolean pull(Level level, BlockPos pos) {
-        if (!(level.getBlockEntity(pos) instanceof JackBlockEntity jack) || jack.computer() == null || !level.isLoaded(jack.computer())) return false;
-        if (level.getBlockEntity(jack.computer()) instanceof ComputerBlockEntity computer && pos.equals(computer.cable(ComputerBlockEntity.PHONE))) computer.unplug(ComputerBlockEntity.PHONE);
+        if (!(Spot.at(level, pos) instanceof JackBlockEntity jack) || jack.computer() == null || !level.isLoaded(jack.computer())) return false;
+        if (Spot.at(level, jack.computer()) instanceof ComputerBlockEntity computer && Spot.same(jack.getBlockPos(), computer.cable(ComputerBlockEntity.PHONE))) computer.unplug(ComputerBlockEntity.PHONE);
         jack.setComputer(null);
         return true;
     }
@@ -131,7 +136,7 @@ public final class JackBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) pull(level, pos);
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!(pos instanceof Spot)) super.onRemove(state, level, pos, newState, movedByPiston); // A piece in a shared block has no block entity of its own there.
     }
 
     @Override

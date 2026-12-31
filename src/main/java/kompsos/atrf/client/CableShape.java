@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CablePath;
+import kompsos.atrf.block.Spot;
 import kompsos.atrf.block.CableRoute;
 import kompsos.atrf.block.CabledBlockEntity;
 import kompsos.atrf.block.ComputerBlockEntity;
@@ -84,6 +85,13 @@ final class CableShape {
     /** Draws all cables that a block owns. The pose is that of the block. */
     static void draw(CabledBlockEntity from, float partial, PoseStack stack, MultiBufferSource buffers) {
         if (from.getLevel() == null) return;
+        stack.pushPose();
+        Spot.placement(from).undo(stack); // The cable is where it is, however its owner stands.
+        cables(from, partial, stack, buffers);
+        stack.popPose();
+    }
+
+    private static void cables(CabledBlockEntity from, float partial, PoseStack stack, MultiBufferSource buffers) {
         for (int i = 0; i < from.sockets(); i++) {
             if (!from.owns(i)) continue;
             final CableRoute.Plug start = from.plug(i), end = from.farEnd(i);

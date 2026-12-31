@@ -57,6 +57,10 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Dellslate 14 monitor, keyboard and mouse**: separate pieces. Put them in blocks of their own, or
   click them onto the computer to share its block. Either way they need a **Display Cable** or a
   **Peripheral Cable** (8 blocks) to work. A monitor faces you when you place it, in 16 directions like a sign.
+- **Placing exactly**: gear goes into the middle of a block as usual. Sneak while you place it and it stands exactly where you point, turned the way
+  you look. An outline shows where. Several pieces share one block as long as they fit, also on top of each other: with one there, just click
+  the floor beside it. Each piece keeps its own cables, clicks and drops, and breaking takes only the one you look at.
+- **Serial ports** are as large as the side of the block they are on: the whole side of a full block, half of a slab, the thin post of a fence.
 - **Using it**: click the monitor or keyboard to use the computer in the world. Sneak and click for the full
   screen.
 - **Parts**: loosen the two screws with a screwdriver, lift the lid, and swap the processor, memory, disks,

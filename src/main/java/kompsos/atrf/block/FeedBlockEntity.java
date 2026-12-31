@@ -49,7 +49,7 @@ public final class FeedBlockEntity extends GearBlockEntity {
     /** Where the cable goes on, for one that came from there. */
     BlockPos next(BlockPos from) {
         final List<BlockPos> others = new ArrayList<>();
-        for (BlockPos cable : cables) if (cable != null && !cable.equals(from)) others.add(cable);
+        for (BlockPos cable : cables) if (cable != null && !Spot.same(cable, from)) others.add(cable);
         final int at = gear == Gear.AMETHYTRON_SWITCH ? choice : 0;
         return at < others.size() ? others.get(at) : null;
     }

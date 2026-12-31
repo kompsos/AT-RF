@@ -5,6 +5,8 @@ import kompsos.atrf.Brand;
 import kompsos.atrf.BrandShelf;
 import kompsos.atrf.net.KeysPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
+import kompsos.atrf.block.Spot;
+import kompsos.atrf.block.SharedBlockEntity;
 import kompsos.atrf.block.AnalyzerBlockEntity;
 import kompsos.atrf.block.CableItem;
 import kompsos.atrf.block.CableRoute;
@@ -320,6 +322,10 @@ public final class SelfTest {
             }
             return;
         }
+        if ("shared".equals(System.getenv("ATRF_ONLY"))) {
+            shared();
+            return;
+        }
         if ("parts".equals(System.getenv("ATRF_ONLY"))) {
             parts();
             return;
@@ -452,6 +458,7 @@ public final class SelfTest {
 
         // The other drivers.
         step("build a door, piston, button and sensor", () -> server(level -> {
+            level.removeBlock(TestBench.PRINTER, false); // It has com4.
             final BlockState door = Blocks.IRON_DOOR.defaultBlockState();
             level.setBlock(DOOR, door, Block.UPDATE_CLIENTS);
             level.setBlock(DOOR.above(), door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
@@ -2474,6 +2481,10 @@ public final class SelfTest {
         step("join", join, in, 2400);
         step("the other player is here", () -> {}, () -> GAME.level.players().size() == 2, 4000);
         final BlockPos a = TestBench.RADIO_A, b = TestBench.RADIO_B;
+        if ("shared".equals(System.getenv("ATRF_ONLY"))) {
+            sharedTogether(one);
+            return;
+        }
         if (one) {
             view(0.5, -60, -2.2, 0, 12);
             step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
@@ -2560,6 +2571,165 @@ public final class SelfTest {
         hold(new ItemStack(AtRf.SERIAL_CABLE.get()));
         step("cable into the " + name + " port", () -> click(port, GAME.level.getBlockState(port).getValue(SerialPortBlock.FACING)), null, 5);
         step("and into com" + (com + 1), () -> use(TestBench.COMPUTER, CASE_FRONT), () -> port.equals(computer().cable(com)), 40);
+    }
+
+    /** Where the checks of ports and shared blocks are: ports in a row along x, then a table with gear on it. */
+    private static final BlockPos TABLE = new BlockPos(26, -59, -22), CASE_AT = TABLE.east(2);
+
+    private static SharedBlockEntity table() {
+        return GAME.level.getBlockEntity(TABLE) instanceof SharedBlockEntity shared ? shared : null;
+    }
+
+    private static int pieces() {
+        return table() == null ? 0 : table().pieces().size();
+    }
+
+    private static SharedBlockEntity.Piece piece(net.minecraft.world.level.block.Block block, int number) {
+        return table() == null ? null : table().pieces().stream().filter(piece -> piece.state().is(block)).skip(number).findFirst().orElse(null);
+    }
+
+    private static void onTable(String name, ItemStack stack, double x, double z, float yaw, boolean exact, int pieces) {
+        view(TABLE.getX() + 0.5, TABLE.getY() - 0.4, TABLE.getZ() + 2.2, yaw, 30);
+        hold(stack);
+        if (exact) sneak(true);
+        step("put down " + name, () -> click(TABLE.below(), new Vec3(x / 16, 1, z / 16), Direction.UP), () -> pieces() == pieces, 40);
+        if (exact) sneak(false);
+    }
+
+    /** Serial ports on blocks of every size, and gear that shares a block. */
+    private static void shared() {
+        final var blocks = List.of(net.minecraft.world.level.block.Blocks.STONE, net.minecraft.world.level.block.Blocks.STONE_SLAB, net.minecraft.world.level.block.Blocks.OAK_FENCE,
+                net.minecraft.world.level.block.Blocks.END_PORTAL_FRAME, net.minecraft.world.level.block.Blocks.STONE_BRICK_WALL, net.minecraft.world.level.block.Blocks.OAK_STAIRS,
+                net.minecraft.world.level.block.Blocks.LANTERN, net.minecraft.world.level.block.Blocks.LIGHTNING_ROD);
+        final BlockPos row = TABLE.offset(-2, -1, 6);
+        step("a place for it", () -> server(level -> {
+            for (BlockPos pos : BlockPos.betweenClosed(TABLE.offset(-4, -1, -4), TABLE.offset(16, 5, 10))) level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            for (int i = 0; i < blocks.size(); i++) level.setBlockAndUpdate(row.east(i * 2), blocks.get(i).defaultBlockState());
+            for (int x = -1; x <= 3; x++) level.setBlockAndUpdate(TABLE.offset(x, -1, 0), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState());
+        }), () -> GAME.level.getBlockState(TABLE.below()).is(net.minecraft.world.level.block.Blocks.SMOOTH_STONE), 60);
+        for (int i = 0; i < blocks.size(); i++) {
+            final BlockPos at = row.east(i * 2);
+            view(at.getX() + 0.5, at.getY(), at.getZ() + 3, 180, 25);
+            for (Direction side : List.of(Direction.UP, Direction.SOUTH, Direction.EAST)) {
+                hold(new ItemStack(AtRf.SERIAL_PORT_ITEM.get()));
+                step("port on the " + side + " of " + blocks.get(i).getName().getString(), () -> click(at, side), () -> GAME.level.getBlockState(at.relative(side)).is(AtRf.SERIAL_PORT), 40);
+            }
+        }
+        close("s0-ports", row.getX() + 3, row.getY() + 2.6, row.getZ() + 4.5, row.getX() + 3, row.getY() + 0.6, row.getZ());
+        close("s1-ports", row.getX() + 11, row.getY() + 2.6, row.getZ() + 4.5, row.getX() + 11, row.getY() + 0.6, row.getZ());
+        step("a port is as large as its side", () -> {}, () -> {
+            final var stone = GAME.level.getBlockState(row.above()).getShape(GAME.level, row.above()).bounds();
+            final var slab = GAME.level.getBlockState(row.east(2).above()).getShape(GAME.level, row.east(2).above()).bounds();
+            final var fence = GAME.level.getBlockState(row.east(4).above()).getShape(GAME.level, row.east(4).above()).bounds();
+            RESULTS.add("Ports: " + stone + " " + slab + " " + fence);
+            return stone.getXsize() > 0.99 && slab.minY < -0.49 && fence.getXsize() < 0.3;
+        }, 20);
+
+        onTable("a keyboard", new ItemStack(AtRf.KEYBOARD_ITEM.get()), 8, 10, 180, false, 0);
+        step("it stands alone", () -> {}, () -> GAME.level.getBlockState(TABLE).is(AtRf.DESK), 20);
+        onTable("a hub behind it", new ItemStack(AtRf.HUB_ITEM.get()), 8, 2, 180, false, 2);
+        step("take everything away", () -> server(level -> level.removeBlock(TABLE, false)), () -> GAME.level.getBlockState(TABLE).isAir(), 20);
+
+        onTable("a turned radio", new ItemStack(AtRf.GEAR.get(Gear.MIDLANTERN_CB).get()), 6, 5, 202, true, 1);
+        step("it is turned", () -> {}, () -> table().pieces().iterator().next().placement().turn() != 0, 10);
+        onTable("a paddle", new ItemStack(AtRf.GEAR.get(Gear.VIBROBLOCK_PADDLE).get()), 13, 12, 180, false, 2);
+        hold(new ItemStack(AtRf.GEAR.get(Gear.HARRISITE_TRANSMITTER).get()));
+        step("a transmitter has no room", () -> click(TABLE.below(), new Vec3(0.5, 1, 0.5), Direction.UP), null, 10);
+        step("nothing was put down", () -> {}, () -> pieces() == 2, 10);
+        joinPieces();
+        picture("s2-table");
+        close("s3-table", TABLE.getX() + 1.6, TABLE.getY() + 1.4, TABLE.getZ() + 1.8, TABLE.getX() + 0.5, TABLE.getY() + 0.1, TABLE.getZ() + 0.4);
+        close("s4-behind", TABLE.getX() + 1.2, TABLE.getY() + 1.4, TABLE.getZ() - 1.4, TABLE.getX() + 0.5, TABLE.getY() + 0.1, TABLE.getZ() + 0.5);
+        reopen();
+        step("both are still there and joined", () -> {}, () -> pieces() == 2 && joined(), 100);
+        view(TABLE.getX() + 0.5, TABLE.getY() - 0.4, TABLE.getZ() + 2.2, 180, 30);
+        emptyHand();
+        step("look at the paddle", () -> lookAtPiece(piece(AtRf.GEAR.get(Gear.VIBROBLOCK_PADDLE).get(), 0)), null, 4);
+        picture("s5-aimed");
+        step("break it", () -> GAME.gameMode.startDestroyBlock(TABLE, Direction.UP), () -> pieces() == 1 && piece(AtRf.GEAR.get(Gear.MIDLANTERN_CB).get(), 0) != null, 20);
+        step("its cable is gone", () -> {}, () -> !joined(), 20);
+        step("use the radio", () -> {
+            lookAtPiece(piece(AtRf.GEAR.get(Gear.MIDLANTERN_CB).get(), 0));
+            sneakUse();
+        }, () -> GAME.screen != null, 20);
+        picture("s6-radio");
+        step("away", () -> GAME.setScreen(null), null, 2);
+        sneak(false);
+
+        view(TABLE.getX() + 0.5, TABLE.getY() - 0.4, TABLE.getZ() + 2.2, 180, 30);
+        step("a computer beside it", () -> server(level -> {
+            level.removeBlock(TABLE, false);
+            level.setBlockAndUpdate(CASE_AT, level.getBlockState(TestBench.SPREAD_CASE).setValue(DeskBlock.FACING, Direction.SOUTH));
+        }), () -> GAME.level.getBlockState(CASE_AT).is(AtRf.DESK) && GAME.level.getBlockState(TABLE).isAir(), 40);
+        onTable("a turned keyboard", new ItemStack(AtRf.KEYBOARD_ITEM.get()), 8, 6, 158, true, 1);
+        hold(new ItemStack(AtRf.PERIPHERAL_CABLE.get()));
+        step("cable from the keyboard", () -> clickPiece(piece(AtRf.DESK.get(), 0)), () -> GAME.player.getMainHandItem().has(AtRf.CABLE_START), 20);
+        step("into the computer", () -> use(CASE_AT, CASE_FRONT), () -> GAME.level.getBlockEntity(CASE_AT) instanceof DeskBlockEntity desk && desk.cable(DeskBlockEntity.KEYBOARD) != null, 40);
+        close("s7-keyboard", TABLE.getX() + 1.4, TABLE.getY() + 1.8, TABLE.getZ() + 2.6, TABLE.getX() + 1.4, TABLE.getY() + 0.1, TABLE.getZ() + 0.4);
+        step("take the table away", () -> server(level -> level.destroyBlock(TABLE, true)), () -> GAME.level.getBlockEntity(CASE_AT) instanceof DeskBlockEntity desk && desk.cable(DeskBlockEntity.KEYBOARD) == null, 40);
+    }
+
+    /** One player puts gear into a block, and the other one sees it, uses it and takes a piece away. */
+    private static void sharedTogether(boolean one) {
+        final double x = TABLE.getX() + (one ? 0.2 : 1.1), y = TABLE.getY() - 0.4, z = TABLE.getZ() + 2.4;
+        for (int i = 1; i <= 6; i++) view(x * i / 6, y + 1, -3 + (z + 3) * i / 6, 180, 30); // A server doesn't believe in one large step.
+        final Block paddle = AtRf.GEAR.get(Gear.VIBROBLOCK_PADDLE).get(), radio = AtRf.GEAR.get(Gear.MIDLANTERN_CB).get();
+        if (one) {
+            hold(new ItemStack(Blocks.SMOOTH_STONE));
+            step("a table", () -> click(TABLE.below(2), Direction.UP), () -> GAME.level.getBlockState(TABLE.below()).is(Blocks.SMOOTH_STONE), 40);
+            onTable("a turned radio", new ItemStack(radio), 6, 5, 202, true, 1);
+            onTable("a paddle", new ItemStack(paddle), 13, 12, 180, false, 2);
+            joinPieces();
+            picture("t4-shared");
+            step("the other one takes the paddle", () -> {}, () -> pieces() == 1 && piece(radio, 0) != null && !joined(), 2400);
+            pause(20);
+        } else {
+            step("both pieces and their cable", () -> {}, () -> pieces() == 2 && joined() && piece(radio, 0).placement().turn() != 0, 2400);
+            pause(20);
+            picture("t4-shared");
+            emptyHand();
+            step("look at the paddle", () -> lookAtPiece(piece(paddle, 0)), null, 4);
+            step("take it", () -> GAME.gameMode.startDestroyBlock(TABLE, Direction.UP), () -> pieces() == 1 && piece(radio, 0) != null, 40);
+            pause(60);
+        }
+    }
+
+    private static void joinPieces() {
+        hold(new ItemStack(AtRf.AUDIO_CABLE.get()));
+        step("cable from the paddle", () -> clickPiece(piece(AtRf.GEAR.get(Gear.VIBROBLOCK_PADDLE).get(), 0)), () -> GAME.player.getMainHandItem().has(AtRf.CABLE_START), 20);
+        step("into the radio in the same block", () -> clickPiece(piece(AtRf.GEAR.get(Gear.MIDLANTERN_CB).get(), 0)), SelfTest::joined, 40);
+    }
+
+    private static boolean joined() {
+        final var paddle = piece(AtRf.GEAR.get(Gear.VIBROBLOCK_PADDLE).get(), 0);
+        final var radio = piece(AtRf.GEAR.get(Gear.MIDLANTERN_CB).get(), 0);
+        return radio != null && (paddle != null && Spot.same(radio.entity.getBlockPos(), ((CabledBlockEntity) paddle.entity).cable(0))
+                || java.util.stream.IntStream.range(0, ((CabledBlockEntity) radio.entity).sockets()).anyMatch(i -> ((CabledBlockEntity) radio.entity).cable(i) != null));
+    }
+
+    /** The top of a piece in the middle of it. */
+    private static Vec3 top(SharedBlockEntity.Piece piece) {
+        final AABB box = piece.placement().out(piece.state().getShape(GAME.level, piece.entity.getBlockPos())).bounds();
+        return new Vec3(box.getCenter().x, box.maxY, box.getCenter().z);
+    }
+
+    private static void clickPiece(SharedBlockEntity.Piece piece) {
+        click(TABLE, top(piece), Direction.UP);
+    }
+
+    private static void lookAtPiece(SharedBlockEntity.Piece piece) {
+        final Vec3 way = top(piece).add(Vec3.atLowerCornerOf(TABLE)).subtract(GAME.player.getEyePosition());
+        GAME.player.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+        GAME.player.setXRot((float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z))));
+    }
+
+    /** A sneak click with an empty hand. */
+    private static void sneakUse() {
+        GAME.player.setShiftKeyDown(true);
+        GAME.player.connection.send(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(GAME.player, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.PRESS_SHIFT_KEY));
+        GAME.options.keyShift.setDown(true);
+        GAME.player.input.shiftKeyDown = true;
+        clickPiece(piece(AtRf.GEAR.get(Gear.MIDLANTERN_CB).get(), 0));
     }
 
     /** Plugs a cable in at both ends. */

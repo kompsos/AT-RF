@@ -37,7 +37,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.List;
 
 /** A network hub: every computer that is plugged into it can talk to all the others. */
-public final class HubBlock extends BaseEntityBlock {
+public final class HubBlock extends BaseEntityBlock implements Spot.Shareable {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
     public HubBlock(Properties properties) {
@@ -106,7 +106,7 @@ public final class HubBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof HubBlockEntity hub)) return InteractionResult.PASS;
+        if (!(Spot.at(level, pos) instanceof HubBlockEntity hub)) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
         final int used = hub.used();
         if (player.isSecondaryUseActive() && used > 0) {
@@ -119,8 +119,8 @@ public final class HubBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof HubBlockEntity hub) hub.unplugComputer();
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!state.is(newState.getBlock()) && Spot.at(level, pos) instanceof HubBlockEntity hub) hub.unplugComputer();
+        if (!(pos instanceof Spot)) super.onRemove(state, level, pos, newState, movedByPiston); // A piece in a shared block has no block entity of its own there.
     }
 
     @Override

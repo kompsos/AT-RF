@@ -57,8 +57,13 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     public abstract CableItem.Kind kindOf(int cable);
 
+    /** Where a cable is plugged into this block, when it stands at its usual place there. */
+    abstract CableRoute.Plug ownPlug(int cable);
+
     /** Where a cable is plugged into this block. */
-    public abstract CableRoute.Plug plug(int cable);
+    public final CableRoute.Plug plug(int cable) {
+        return Spot.out(this, ownPlug(cable));
+    }
 
     /** Front and back in model units, for cables that go around it. */
     public abstract double front();
@@ -91,12 +96,12 @@ public abstract class CabledBlockEntity extends BlockEntity {
 
     /** What a cable is plugged into when that has sockets of its own, or null. */
     final CabledBlockEntity peer(int cable, BlockPos other) {
-        return kindOf(cable).pieces() || !(level.getBlockEntity(other) instanceof CabledBlockEntity there) ? null : there;
+        return kindOf(cable).pieces() || !(Spot.at(level, other) instanceof CabledBlockEntity there) ? null : there;
     }
 
     /** The socket with a cable of this kind to a block, or -1. */
     final int socketTo(CableItem.Kind kind, BlockPos other) {
-        for (int i = 0; i < cables.length; i++) if (kindOf(i) == kind && other.equals(cables[i])) return i;
+        for (int i = 0; i < cables.length; i++) if (kindOf(i) == kind && Spot.same(other, cables[i])) return i;
         return -1;
     }
 
@@ -219,7 +224,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
         final Set<BlockPos> known = new HashSet<>(seen);
         final List<Nic> found = new ArrayList<>();
         for (int i = 0; i < seen.size(); i++) {
-            if (!level.isLoaded(seen.get(i)) || !(level.getBlockEntity(seen.get(i)) instanceof CabledBlockEntity here)) continue;
+            if (!level.isLoaded(seen.get(i)) || !(Spot.at(level, seen.get(i)) instanceof CabledBlockEntity here)) continue;
             if (here != this && here.nic() != null) found.add(here.nic());
             for (int j = 0; j < here.cables.length; j++) {
                 if (here.cables[j] != null && here.kindOf(j) == CableItem.Kind.NETWORK && known.add(here.cables[j])) seen.add(here.cables[j]);
@@ -249,7 +254,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
     /** The picture on the first video cable that has one, or null. */
     final Frame videoIn() {
         for (int i = 0; i < cables.length; i++) {
-            if (cables[i] == null || kindOf(i) != CableItem.Kind.VIDEO || !level.isLoaded(cables[i]) || !(level.getBlockEntity(cables[i]) instanceof CabledBlockEntity there)) continue;
+            if (cables[i] == null || kindOf(i) != CableItem.Kind.VIDEO || !level.isLoaded(cables[i]) || !(Spot.at(level, cables[i]) instanceof CabledBlockEntity there)) continue;
             final Frame frame = there.videoOut();
             if (frame != null) return frame;
         }
@@ -259,7 +264,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
     /** What comes out of an audio cable, or null. */
     final Air.Burst audioIn(int cable) {
         final BlockPos at = cables[cable];
-        return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof CabledBlockEntity there ? there.audioOut(level.getGameTime()) : null;
+        return at != null && level.isLoaded(at) && Spot.at(level, at) instanceof CabledBlockEntity there ? there.audioOut(level.getGameTime()) : null;
     }
 
     void changed() {
@@ -274,7 +279,7 @@ public abstract class CabledBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         for (int i = 0; i < cables.length; i++) {
             if (cables[i] == null) continue;
-            tag.putLong("com" + (i + 1), cables[i].asLong());
+            Spot.put(tag, "com" + (i + 1), cables[i]);
             if (routes[i] == null) continue;
             final Tag route = CableRoute.CODEC.encodeStart(NbtOps.INSTANCE, routes[i]).result().orElse(null);
             if (route != null) tag.put("route" + (i + 1), route);
@@ -291,13 +296,13 @@ public abstract class CabledBlockEntity extends BlockEntity {
             final CableRoute old = routes[i];
             cables[i] = at;
             routes[i] = tag.contains("route" + (i + 1)) ? CableRoute.CODEC.parse(NbtOps.INSTANCE, tag.get("route" + (i + 1))).result().orElse(CableRoute.AUTOMATIC) : null;
-            if (!Objects.equals(before, at) || !Objects.equals(old, routes[i])) shapes[i] = null;
+            if (!Spot.same(before, at) || !Objects.equals(old, routes[i])) shapes[i] = null;
         }
         loaded = true;
     }
 
     static BlockPos position(CompoundTag tag, String key) {
-        return tag.contains(key) ? BlockPos.of(tag.getLong(key)) : null;
+        return Spot.get(tag, key);
     }
 
     @Override

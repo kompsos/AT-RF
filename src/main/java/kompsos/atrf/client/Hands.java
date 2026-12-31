@@ -1,5 +1,6 @@
 package kompsos.atrf.client;
 
+import kompsos.atrf.block.Spot;
 import com.mojang.blaze3d.vertex.PoseStack;
 import kompsos.atrf.AtRf;
 import kompsos.atrf.block.ComputerBlockEntity;
@@ -106,7 +107,7 @@ public final class Hands {
         lowered = busy ? 1 : Math.max(0, lowered - 0.2F);
         double wanted = 0;
         if (GAME.screen == null && GAME.options.bobView().get() && GAME.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-                && GAME.level.getBlockEntity(hit.getBlockPos()) instanceof ComputerBlockEntity computer && (busy || worksOn(computer))) {
+                && Spot.at(GAME.level, Spot.aim(GAME.level, hit).getBlockPos()) instanceof ComputerBlockEntity computer && (busy || worksOn(computer))) {
             final double distance = hit.getLocation().distanceTo(GAME.player.getEyePosition());
             wanted = Math.max(0, Math.min(distance * LEAN, distance - NEAREST));
         }

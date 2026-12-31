@@ -64,10 +64,14 @@ public final class AtRfClient {
                 event.registerBlockEntityRenderer(AtRf.LAPTOP_ENTITY.get(), LaptopRenderer::new));
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(AtRf.HUB_ENTITY.get(), HubRenderer::new));
+        bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
+            event.registerBlockEntityRenderer(AtRf.SHARED_ENTITY.get(), SharedRenderer::new);
+            event.registerBlockEntityRenderer(AtRf.SERIAL_PORT_ENTITY.get(), PortRenderer::new);
+        });
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
                 AtRf.GEAR_ENTITIES.values().forEach(type -> event.registerBlockEntityRenderer(type.get(), GearRenderer::new)));
         bus.addListener((ModelEvent.RegisterAdditional event) ->
-                Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), GearRenderer.HEADS.values(), GearRenderer.CAMERA, LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
+                Stream.of(List.of(DeskRenderer.MONITOR), DeskRenderer.LIDS.values(), GearRenderer.HEADS.values(), GearRenderer.CAMERA, PortRenderer.MODELS, LaptopRenderer.models()).flatMap(Collection::stream).forEach(event::register));
 
         bus.addListener((RegisterKeyMappingsEvent event) -> event.register(HeldView.WALK));
         bus.addListener((RegisterClientExtensionsEvent event) -> event.registerItem(new IClientItemExtensions() {
@@ -135,6 +139,9 @@ public final class AtRfClient {
             final Item item = event.getItemStack().getItem();
             final String mod = BuiltInRegistries.ITEM.getKey(item).getNamespace();
             if (mod.equals(AtRf.ID) || mod.startsWith(AtRf.ID + "_") || item instanceof SoftwareDisc || item instanceof UsbDevice) event.setMaxWidth(event.getMaxWidth() < 0 ? TOOLTIP : Math.min(event.getMaxWidth(), TOOLTIP));
+        });
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) -> {
+            if (event.getItemStack().getItem() instanceof kompsos.atrf.block.PlacedItem item && item.moves()) event.getToolTip().add(Component.translatable("tooltip.atrf.place").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
         });
         HeldView.register(NeoForge.EVENT_BUS);
         Hands.register(NeoForge.EVENT_BUS);

@@ -1,6 +1,7 @@
 package kompsos.atrf.net;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.Spot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -12,7 +13,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public record GearPayload(BlockPos pos, CompoundTag tag) implements CustomPacketPayload {
     public static final Type<GearPayload> TYPE = new Type<>(AtRf.id("gear"));
     public static final StreamCodec<RegistryFriendlyByteBuf, GearPayload> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, GearPayload::pos, ByteBufCodecs.COMPOUND_TAG, GearPayload::tag, GearPayload::new);
+            Spot.SPOT_STREAM_CODEC, GearPayload::pos, ByteBufCodecs.COMPOUND_TAG, GearPayload::tag, GearPayload::new);
 
     @Override
     public Type<GearPayload> type() {

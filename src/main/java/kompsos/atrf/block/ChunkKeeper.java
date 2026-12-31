@@ -51,7 +51,7 @@ public final class ChunkKeeper {
 
     /** A block that is running says so in every tick. Its chunks are held from the next look on. */
     static void look(BlockEntity block) {
-        if (block.getLevel() instanceof ServerLevel level && level.getGameTime() % EVERY == 0) in(level).computeIfAbsent(block.getBlockPos(), p -> new Held());
+        if (block.getLevel() instanceof ServerLevel level && level.getGameTime() % EVERY == 0) in(level).computeIfAbsent(Spot.block(block.getBlockPos()), p -> new Held());
     }
 
     /** The world tells what was held when it was saved, before it loads these chunks again. */

@@ -74,7 +74,7 @@ public final class HeldLaptop extends LaptopBlockEntity {
     /** The computer that a message is about: a block, or a laptop in someone's hands. */
     public static ComputerBlockEntity find(Level level, BlockPos pos) {
         if (isName(pos)) return (level.isClientSide ? SHOWN : RUNNING).get(pos);
-        return level.isLoaded(pos) && level.getBlockEntity(pos) instanceof ComputerBlockEntity computer ? computer : null;
+        return level.isLoaded(pos) && Spot.at(level, pos) instanceof ComputerBlockEntity computer ? computer : null;
     }
 
     public boolean open() {
@@ -282,7 +282,11 @@ public final class HeldLaptop extends LaptopBlockEntity {
 
     /** A player did something with a laptop, or a client hears that one did. */
     public static void act(Player player, HeldActPayload p) {
-        if (!(find(player.level(), p.pos()) instanceof HeldLaptop laptop)) return;
+        final ComputerBlockEntity computer = find(player.level(), p.pos());
+        if (!(computer instanceof HeldLaptop laptop)) {
+            if (computer != null && player.level().isClientSide) computer.triggerEvent(p.id(), p.param()); // One that shares its block with other gear.
+            return;
+        }
         if (player.level().isClientSide) laptop.triggerEvent(p.id(), p.param());
         else if (p.id() == SHUT && laptop.player == player) laptop.shut();
     }

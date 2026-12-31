@@ -145,13 +145,13 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
             final Chassis kind = stack.getItem() instanceof PieceItem item ? item.chassis : kind();
             fill(stack, kind.factoryParts());
             if (stack.has(DataComponents.CONTAINER) && !stack.has(AtRf.LOOK)) upgrade();
-            level.setBlock(worldPosition, getBlockState().setValue(DeskBlock.CHASSIS, kind).setValue(DeskBlock.OPEN, lidOpen), Block.UPDATE_ALL);
+            Spot.set(level, worldPosition, getBlockState().setValue(DeskBlock.CHASSIS, kind).setValue(DeskBlock.OPEN, lidOpen), Block.UPDATE_ALL);
             if (!stack.has(DataComponents.CONTAINER) && stack.has(AtRf.DISK)) part(Slot.DISK1).set(AtRf.DISK, stack.get(AtRf.DISK)); // Picked up in 0.1.0.
         } else if (piece == Piece.MONITOR) {
             final float front = getBlockState().getValue(DeskBlock.FACING).toYRot();
             turn = player == null ? 0 : Math.round((player.getYRot() + 180 - front) / 22.5F) & 15;
         }
-        if (!has(piece)) level.setBlock(worldPosition, getBlockState().setValue(piece.property, true), Block.UPDATE_ALL);
+        if (!has(piece)) Spot.set(level, worldPosition, getBlockState().setValue(piece.property, true), Block.UPDATE_ALL);
         changed();
     }
 
@@ -169,7 +169,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         } else unplugPiece(piece);
         BlockState state = getBlockState().setValue(piece.property, false);
         if (piece == Piece.CASE) state = state.setValue(DeskBlock.ON, false).setValue(DeskBlock.OPEN, false);
-        level.setBlock(worldPosition, state, Block.UPDATE_ALL);
+        Spot.set(level, worldPosition, state, Block.UPDATE_ALL);
         changed();
         return stack;
     }
@@ -190,14 +190,14 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         final BlockState now = state.setValue(DeskBlock.ON, on)
                 .setValue(DeskBlock.OPEN, lidOpen || level.getGameTime() - lidMoved < LID_TICKS + 2)
                 .setValue(DeskBlock.LIT, Piece.MONITOR.in(state) && showsPicture(level));
-        if (now != state) level.setBlock(pos, now, Block.UPDATE_ALL);
+        if (now != state) Spot.set(level, pos, now, Block.UPDATE_ALL);
     }
 
     private boolean showsPicture(Level level) {
         final BlockPos host = hosts[Piece.MONITOR.ordinal()];
         if (host == null) return false;
         if (!level.isLoaded(host)) return getBlockState().getValue(DeskBlock.LIT);
-        return level.getBlockEntity(host) instanceof ComputerBlockEntity computer && computer.isOn() && computer.video() != null;
+        return Spot.at(level, host) instanceof ComputerBlockEntity computer && computer.isOn() && computer.video() != null;
     }
 
     /** Keys go to the computer that the keyboard here is plugged into. */
@@ -218,7 +218,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     public ComputerBlockEntity computerOf(Piece piece) {
         if (piece == Piece.CASE) return has(Piece.CASE) ? this : null;
         final BlockPos host = host(piece);
-        return host != null && level.isLoaded(host) && level.getBlockEntity(host) instanceof ComputerBlockEntity desk && desk.has(Piece.CASE) ? desk : null;
+        return host != null && level.isLoaded(host) && Spot.at(level, host) instanceof ComputerBlockEntity desk && desk.has(Piece.CASE) ? desk : null;
     }
 
     /** Pulls the cable out of the monitor, keyboard or mouse in this space. */
@@ -227,7 +227,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         if (host == null) return;
         final int cable = DISPLAY + piece.ordinal() - Piece.MONITOR.ordinal();
         hosts[piece.ordinal()] = null;
-        if (level.isLoaded(host) && level.getBlockEntity(host) instanceof ComputerBlockEntity computer && worldPosition.equals(computer.cables[cable])) computer.unplug(cable);
+        if (level.isLoaded(host) && Spot.at(level, host) instanceof ComputerBlockEntity computer && Spot.same(worldPosition, computer.cables[cable])) computer.unplug(cable);
         else changed();
     }
 
@@ -241,8 +241,8 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
         for (Piece piece : Piece.values()) {
             final BlockPos host = host(piece);
             if (host == null || !level.isLoaded(host)) continue;
-            if (level.getBlockEntity(host) instanceof ComputerBlockEntity computer
-                    && worldPosition.equals(computer.cables[DISPLAY + piece.ordinal() - Piece.MONITOR.ordinal()])) continue;
+            if (Spot.at(level, host) instanceof ComputerBlockEntity computer
+                    && Spot.same(worldPosition, computer.cables[DISPLAY + piece.ordinal() - Piece.MONITOR.ordinal()])) continue;
             hosts[piece.ordinal()] = null;
             changed();
         }
@@ -260,7 +260,7 @@ public final class DeskBlockEntity extends ComputerBlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putByte("turn", (byte) turn);
-        for (Piece piece : Piece.values()) if (host(piece) != null) tag.putLong("host_" + piece.property.getName(), host(piece).asLong());
+        for (Piece piece : Piece.values()) if (host(piece) != null) Spot.put(tag, "host_" + piece.property.getName(), host(piece));
     }
 
     @Override

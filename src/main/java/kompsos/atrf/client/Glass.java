@@ -5,6 +5,7 @@ import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.Piece;
+import kompsos.atrf.block.Spot;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -30,6 +31,7 @@ record Glass(Vec3 middle, Vec3 way, double width, double height) {
         }
         final Direction facing = state.getValue(DeskBlock.FACING);
         final Vec3 a = DeskBlock.toWorld(facing, middle.x, middle.y, middle.z), b = DeskBlock.toWorld(facing, front.x, front.y, front.z);
-        return new Glass(a.add(Vec3.atLowerCornerOf(shown.getBlockPos())), b.subtract(a).normalize(), width / 16, height / 16);
+        final Vec3 corner = Vec3.atLowerCornerOf(shown.getBlockPos()), at = Spot.out(shown, a.add(corner));
+        return new Glass(at, Spot.out(shown, b.add(corner)).subtract(at).normalize(), width / 16, height / 16);
     }
 }

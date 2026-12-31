@@ -43,7 +43,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /** Any piece of radio equipment. What it does is in its {@link GearBlockEntity}. */
-public final class GearBlock extends BaseEntityBlock {
+public final class GearBlock extends BaseEntityBlock implements Spot.Shareable {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     /** An antenna that hangs on the wall behind it. */
     public static final BooleanProperty WALL = BooleanProperty.create("wall");
@@ -82,8 +82,8 @@ public final class GearBlock extends BaseEntityBlock {
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-        if (placer instanceof Player player && level.getBlockEntity(pos) instanceof VideoCameraBlockEntity camera) camera.aim(player);
-        if (placer != null && level.getBlockEntity(pos) instanceof AntennaBlockEntity antenna) antenna.pointAlong(state.getValue(WALL) ? state.getValue(FACING).toYRot() : placer.getYRot());
+        if (placer instanceof Player player && Spot.at(level, pos) instanceof VideoCameraBlockEntity camera) camera.aim(player);
+        if (placer != null && Spot.at(level, pos) instanceof AntennaBlockEntity antenna) antenna.pointAlong(state.getValue(WALL) ? state.getValue(FACING).toYRot() : placer.getYRot());
     }
 
     @Override
@@ -94,6 +94,16 @@ public final class GearBlock extends BaseEntityBlock {
     @Override
     protected BlockState mirror(BlockState state, Mirror mirror) {
         return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+    }
+
+    @Override
+    public Direction wall(BlockState state) {
+        return state.getValue(WALL) ? state.getValue(FACING) : null;
+    }
+
+    @Override
+    public boolean turns(BlockState state) {
+        return !gear.antenna && gear != Gear.STONY_STUDIOCAM; // They already look where the player does.
     }
 
     @Override
@@ -126,14 +136,14 @@ public final class GearBlock extends BaseEntityBlock {
 
     /** Sneaking players with something in their hand can still open the screen. */
     public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().getBlockState(event.getPos()).getBlock() instanceof GearBlock block && !block.gear.antenna && event.getEntity().isSecondaryUseActive()
-                && !(event.getItemStack().getItem() instanceof CableItem)) event.setUseBlock(TriState.TRUE);
+        if (Spot.state(event.getLevel(), Spot.aim(event.getLevel(), event.getHitVec()).getBlockPos()).getBlock() instanceof GearBlock block && !block.gear.antenna && event.getEntity().isSecondaryUseActive()
+                && !(event.getItemStack().getItem() instanceof CableItem) && !(event.getItemStack().getItem() instanceof Placing.Item)) event.setUseBlock(TriState.TRUE);
     }
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         if (stack.getItem() instanceof CableItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        if (hand != InteractionHand.MAIN_HAND || !(level.getBlockEntity(pos) instanceof GearBlockEntity entity)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (hand != InteractionHand.MAIN_HAND || !(Spot.at(level, pos) instanceof GearBlockEntity entity)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (gear.antenna && !stack.isEmpty()) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION; // So that blocks can be put against it.
         if (!entity.use(player, stack, DeskBlock.toModel(state, pos, hit.getLocation()), player.isSecondaryUseActive()) && level.isClientSide) onOpen.accept(entity);
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
@@ -146,11 +156,11 @@ public final class GearBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof GearBlockEntity entity) {
+        if (!state.is(newState.getBlock()) && Spot.at(level, pos) instanceof GearBlockEntity entity) {
             entity.unplugComputer();
             entity.spill();
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!(pos instanceof Spot)) super.onRemove(state, level, pos, newState, movedByPiston); // A piece in a shared block has no block entity of its own there.
     }
 
     @Override

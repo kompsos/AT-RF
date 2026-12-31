@@ -22,7 +22,7 @@ record Feed(Air.Antenna antenna, double boost, List<FeedBlockEntity> through) {
     static Feed from(Level level, BlockPos from, BlockPos at) {
         final List<FeedBlockEntity> through = new ArrayList<>();
         while (at != null && level.isLoaded(at) && through.size() < MOST) {
-            final var there = level.getBlockEntity(at);
+            final var there = Spot.at(level, at);
             if (there instanceof AntennaBlockEntity mast) {
                 Air.Antenna antenna = mast.antenna();
                 double boost = 0;
@@ -45,7 +45,7 @@ record Feed(Air.Antenna antenna, double boost, List<FeedBlockEntity> through) {
     static void chunks(Level level, BlockPos from, BlockPos at, LongSet chunks) {
         for (int i = 0; i <= MOST && at != null; i++) {
             chunks.add(ChunkPos.asLong(at));
-            if (!level.isLoaded(at) || !(level.getBlockEntity(at) instanceof FeedBlockEntity box)) return;
+            if (!level.isLoaded(at) || !(Spot.at(level, at) instanceof FeedBlockEntity box)) return;
             final BlockPos next = box.next(from);
             from = at;
             at = next;

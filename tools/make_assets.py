@@ -1560,6 +1560,23 @@ def port():
         for x in (4.7, 10.7): a.box([x, 1.8, 7.7], [x + 0.6, 2.5, 8.3], SILVER, skip=("down",), mat="flat")
         a.box([7.4, 1.8, 10.3], [8.6, 2.1, 11.2], (40, 42, 46), skip=("down",), mat="flat"); a.box([7.6, 2.1, 10.5], [8.4, 2.4, 11], lamp, skip=("down",), glow=name.endswith("on"), mat="flat")
         a.save()
+        # What the game draws: the socket by itself, lying at the bottom of the space. See PortRenderer and PortFit.
+        a = Atlas(name.replace("port", "port_socket"), 128, 4)
+        a.box([4.6, 0, 4.8], [11.4, 0.8, 11.2], (62, 65, 71), skip=("down",), mat="flat")
+        a.box([5.6, 0.8, 6.6], [10.4, 1.8, 9.4], STEEL, skip=("down",), mat="flat")
+        a.box([6, 1.8, 7], [10, 1.82, 9], BLUE, skip=("down",), paint={"up": px(pins)}, mat="flat")
+        for p, q in (((5.6, 6.6), (10.4, 7)), ((5.6, 9), (10.4, 9.4)), ((5.6, 7), (6, 9)), ((10, 7), (10.4, 9))): a.box([p[0], 1.8, p[1]], [q[0], 2.1, q[1]], tint(STEEL, 14), skip=("down",), mat="flat")
+        for x in (4.8, 10.6): a.box([x, 0.8, 7.7], [x + 0.6, 1.4, 8.3], SILVER, skip=("down",), mat="flat")
+        a.box([7.4, 0.8, 9.9], [8.6, 1, 10.8], (40, 42, 46), skip=("down",), mat="flat"); a.box([7.6, 1, 10.1], [8.4, 1.3, 10.6], lamp, skip=("down",), glow=name.endswith("on"), mat="flat")
+        a.save()
+    a = Atlas("serial_port_plate", 128, 4)  # Gets as wide and deep as the side of the block it is on
+    a.box([0, 0, 0], [16, 1, 16], (92, 96, 103), skip=("down",), mat="metal")
+    a.save()
+    a = Atlas("serial_port_screw", 32, 4)
+    a.box([7.4, 0, 7.4], [8.6, 0.3, 8.6], STEEL, skip=("down",), mat="flat"); a.box([7.5, 0.3, 7.9], [8.5, 0.32, 8.1], (40, 42, 46), skip=("down",), mat="flat")
+    a.save()
+    write(ASSETS / "models/block/shared.json", {"textures": {"particle": "atrf:block/serial_port_plate"}})
+    write(ASSETS / "blockstates/shared.json", {"variants": {"": {"model": "atrf:block/shared"}}})
     turn = {"up": {}, "down": {"x": 180}, "north": {"x": 90}, "south": {"x": 90, "y": 180},
             "east": {"x": 90, "y": 90}, "west": {"x": 90, "y": 270}}
     write(ASSETS / "blockstates/serial_port.json", {"variants": {
@@ -2808,7 +2825,7 @@ def data():
     shaped("seagravel_pebble_40", 1, "II", "XR", "II")
     shaped("western_diggital_burrow_120", 1, "II", "LR", "II")
     shaped("toshibamboo_pa24", 1, "ICI", "RRR", "III")
-    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:compick_prismario", "atrf:serial_port", "atrf:cobble_hub", "atrf:phone_jack", *(f"atrf:{name}" for name in gear)]})
+    write(RES / "data/minecraft/tags/block/mineable/pickaxe.json", {"values": ["atrf:desk", "atrf:toshibamboo_425", "atrf:compick_prismario", "atrf:serial_port", "atrf:shared", "atrf:cobble_hub", "atrf:phone_jack", *(f"atrf:{name}" for name in gear)]})
 
 
 def font(bdf):

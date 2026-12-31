@@ -1,6 +1,7 @@
 package kompsos.atrf.net;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.Spot;
 import kompsos.atrf.vm.Gpu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,7 +20,7 @@ public record PicturePayload(BlockPos pos, int pointer, Gpu.Frame frame) impleme
     public static final StreamCodec<RegistryFriendlyByteBuf, PicturePayload> CODEC = StreamCodec.of(PicturePayload::write, PicturePayload::read);
 
     private static void write(RegistryFriendlyByteBuf buf, PicturePayload p) {
-        buf.writeBlockPos(p.pos);
+        Spot.SPOT_STREAM_CODEC.encode(buf, p.pos);
         buf.writeInt(p.pointer);
         buf.writeBoolean(p.frame != null);
         if (p.frame == null) return;
@@ -28,7 +29,7 @@ public record PicturePayload(BlockPos pos, int pointer, Gpu.Frame frame) impleme
     }
 
     private static PicturePayload read(RegistryFriendlyByteBuf buf) {
-        final BlockPos pos = buf.readBlockPos();
+        final BlockPos pos = Spot.SPOT_STREAM_CODEC.decode(buf);
         final int pointer = buf.readInt();
         if (!buf.readBoolean()) return new PicturePayload(pos, pointer, null);
         return new PicturePayload(pos, pointer, new Gpu.Frame(buf.readShort(), buf.readShort(), buf.readShort(), buf.readShort(), buf.readShort(), buf.readShort(), buf.readByteArray(MAX)));

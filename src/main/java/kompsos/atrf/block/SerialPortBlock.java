@@ -31,16 +31,17 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.List;
 
 /**
- * Sits on any side of a vanilla block. Powers that block the way a repeater would, and reads the
+ * Sits on any side of a block, as large as that side is. Powers that block the way a repeater would, and reads the
  * signal the block gives off the way a comparator would. {@link #FACING} points away from the block.
  */
-public final class SerialPortBlock extends BaseEntityBlock {
+public final class SerialPortBlock extends BaseEntityBlock implements Spot.Shareable {
     public static final DirectionProperty FACING = DirectionalBlock.FACING;
     public static final IntegerProperty POWER = BlockStateProperties.POWER;
 
@@ -54,7 +55,30 @@ public final class SerialPortBlock extends BaseEntityBlock {
 
     /** The block the port is attached to. */
     public static BlockPos support(BlockPos pos, BlockState state) {
-        return pos.relative(state.getValue(FACING).getOpposite());
+        return Spot.block(pos).relative(state.getValue(FACING).getOpposite());
+    }
+
+    /** What it is attached to: the block, or one of the pieces of gear in a shared one. */
+    public static BlockPos device(Level level, BlockPos pos, BlockState state) {
+        final BlockPos support = support(pos, state);
+        return level.getBlockEntity(support) instanceof SharedBlockEntity shared
+                ? shared.nearest(fit(level, pos, state).behind(state.getValue(FACING)).add(Vec3.atLowerCornerOf(state.getValue(FACING).getNormal()))) : support;
+    }
+
+    /** How it fits on the side of its block. */
+    public static PortFit fit(BlockGetter level, BlockPos pos, BlockState state) {
+        final BlockPos support = support(pos, state);
+        return PortFit.of(level, support, level.getBlockState(support), state.getValue(FACING));
+    }
+
+    @Override
+    public boolean moves(BlockState state) {
+        return false;
+    }
+
+    @Override
+    public VoxelShape room(BlockState state, BlockGetter level, BlockPos pos) {
+        return fit(level, pos, state).room(state.getValue(FACING));
     }
 
     /** Signal from 0 to 15 that the block behind the port gives off. */
@@ -72,7 +96,7 @@ public final class SerialPortBlock extends BaseEntityBlock {
 
     static void drive(Level level, BlockPos pos, BlockState state, int power) {
         if (!(state.getBlock() instanceof SerialPortBlock) || state.getValue(POWER) == power) return; // It may be gone already.
-        level.setBlock(pos, state.setValue(POWER, power), UPDATE_ALL);
+        Spot.set(level, pos, state.setValue(POWER, power), UPDATE_ALL);
         level.updateNeighborsAt(support(pos, state), state.getBlock());
     }
 
@@ -131,19 +155,12 @@ public final class SerialPortBlock extends BaseEntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.ENTITYBLOCK_ANIMATED; // Its plate has the size of the block behind it.
     }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return switch (state.getValue(FACING)) {
-            case UP -> box(4, 0, 4, 12, 3, 12);
-            case DOWN -> box(4, 13, 4, 12, 16, 12);
-            case NORTH -> box(4, 4, 13, 12, 12, 16);
-            case SOUTH -> box(4, 4, 0, 12, 12, 3);
-            case WEST -> box(13, 4, 4, 16, 12, 12);
-            case EAST -> box(0, 4, 4, 3, 12, 12);
-        };
+        return fit(level, pos, state).shape(state.getValue(FACING));
     }
 
     @Override
@@ -155,12 +172,12 @@ public final class SerialPortBlock extends BaseEntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!player.isSecondaryUseActive()) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        if (!(level.getBlockEntity(pos) instanceof SerialPortBlockEntity port) || port.computer() == null) return InteractionResult.PASS;
-        if (!level.isLoaded(port.computer()) || !(level.getBlockEntity(port.computer()) instanceof ComputerBlockEntity computer)) {
+        if (!(Spot.at(level, pos) instanceof SerialPortBlockEntity port) || port.computer() == null) return InteractionResult.PASS;
+        if (!level.isLoaded(port.computer()) || !(Spot.at(level, port.computer()) instanceof ComputerBlockEntity computer)) {
             port.setComputer(null);
             return InteractionResult.CONSUME;
         }
-        final int com = computer.unplug(pos);
+        final int com = computer.unplug(port.getBlockPos());
         level.playSound(null, pos, SoundEvents.TRIPWIRE_CLICK_OFF, SoundSource.BLOCKS, 0.6F, 1.2F);
         player.displayClientMessage(Component.translatable("message.atrf.cable.unplugged", com + 1), true);
         return InteractionResult.CONSUME;
@@ -169,13 +186,13 @@ public final class SerialPortBlock extends BaseEntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock())) {
-            if (level.getBlockEntity(pos) instanceof SerialPortBlockEntity port && port.computer() != null
-                    && level.isLoaded(port.computer()) && level.getBlockEntity(port.computer()) instanceof ComputerBlockEntity computer) {
-                computer.unplug(pos);
+            if (Spot.at(level, pos) instanceof SerialPortBlockEntity port && port.computer() != null
+                    && level.isLoaded(port.computer()) && Spot.at(level, port.computer()) instanceof ComputerBlockEntity computer) {
+                computer.unplug(port.getBlockPos());
             }
             if (state.getValue(POWER) > 0) level.updateNeighborsAt(support(pos, state), this);
         }
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!(pos instanceof Spot)) super.onRemove(state, level, pos, newState, movedByPiston); // A piece in a shared block has no block entity of its own there.
     }
 
     @Override

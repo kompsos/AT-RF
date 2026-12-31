@@ -20,7 +20,7 @@ public final class HubBlockEntity extends CabledBlockEntity {
     }
 
     @Override
-    public CableRoute.Plug plug(int cable) {
+    CableRoute.Plug ownPlug(int cable) {
         final Direction facing = getBlockState().getValue(HubBlock.FACING);
         return new CableRoute.Plug(DeskBlock.toWorld(facing, 2.75 + cable * 1.5, 1.4, back()).add(Vec3.atLowerCornerOf(worldPosition)), Vec3.atLowerCornerOf(facing.getOpposite().getNormal()));
     }
@@ -53,7 +53,7 @@ public final class HubBlockEntity extends CabledBlockEntity {
     public boolean alive(int port) {
         final BlockPos at = cables[port];
         if (at == null || !level.isLoaded(at)) return false;
-        final BlockState state = level.getBlockState(at);
+        final BlockState state = Spot.state(level, at);
         return state.getBlock() instanceof HubBlock || state.hasProperty(DeskBlock.ON) && state.getValue(DeskBlock.ON);
     }
 }

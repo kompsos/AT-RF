@@ -1,5 +1,6 @@
 package kompsos.atrf.client;
 
+import kompsos.atrf.block.Spot;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import kompsos.atrf.AtRf;
@@ -11,6 +12,7 @@ import kompsos.atrf.block.LaptopBlock;
 import kompsos.atrf.block.LaptopBlockEntity;
 import kompsos.atrf.block.PartItem;
 import kompsos.atrf.block.Piece;
+import kompsos.atrf.block.Placement;
 import kompsos.atrf.block.Slot;
 import kompsos.atrf.vm.Part;
 import net.minecraft.client.Minecraft;
@@ -46,11 +48,12 @@ final class CaseHints {
     private CaseHints() {}
 
     private static Aim aim(HitResult target) {
-        if (!(target instanceof BlockHitResult hit) || hit.getType() == HitResult.Type.MISS || GAME.level == null) return null;
+        if (!(target instanceof BlockHitResult there) || there.getType() == HitResult.Type.MISS || GAME.level == null) return null;
+        final BlockHitResult hit = Spot.aim(GAME.level, there);
         final BlockPos pos = hit.getBlockPos();
-        final BlockState state = GAME.level.getBlockState(pos);
-        if (GAME.level.getBlockEntity(pos) instanceof LaptopBlockEntity laptop) return laptop(laptop, state, DeskBlock.toModel(state, pos, hit.getLocation()));
-        if (!(state.getBlock() instanceof DeskBlock) || !(GAME.level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return null;
+        final BlockState state = Spot.state(GAME.level, pos);
+        if (Spot.at(GAME.level, pos) instanceof LaptopBlockEntity laptop) return laptop(laptop, state, DeskBlock.toModel(state, pos, hit.getLocation()));
+        if (!(state.getBlock() instanceof DeskBlock) || !(Spot.at(GAME.level, pos) instanceof DeskBlockEntity desk)) return null;
         final Vec3 point = DeskBlock.toModel(state, pos, hit.getLocation());
         final Chassis kind = desk.kind();
         final Vec3 inCase = kind.toCase(point);
@@ -125,13 +128,35 @@ final class CaseHints {
             event.setCanceled(true);
             return;
         }
+        PlaceHints.draw(event);
+        final BlockPos pos = Spot.aim(GAME.level, event.getTarget()).getBlockPos();
+        final Placement placement = Spot.placement(Spot.at(GAME.level, pos));
+        if (pos instanceof Spot) event.setCanceled(true); // Never everything in the space together.
+        final PoseStack stack = event.getPoseStack();
+        if (placement.isNone()) {
+            outline(event, pos);
+            return;
+        }
+        final Vec3 there = Vec3.atLowerCornerOf(pos).subtract(event.getCamera().getPosition());
+        stack.pushPose();
+        stack.translate(there.x, there.y, there.z);
+        placement.apply(stack);
+        stack.translate(-there.x, -there.y, -there.z);
+        outline(event, pos);
+        stack.popPose();
+    }
+
+    private static void outline(RenderHighlightEvent.Block event, BlockPos pos) {
         final Aim aim = aim(event.getTarget());
         if (aim == null || aim.box == null) {
-            if (GAME.level.getBlockEntity(event.getTarget().getBlockPos()) instanceof LaptopBlockEntity laptop) openLaptop(laptop, event);
+            if (Spot.at(GAME.level, pos) instanceof LaptopBlockEntity laptop) openLaptop(laptop, event);
+            else if (pos instanceof Spot) {
+                final Vec3 offset = Vec3.atLowerCornerOf(pos).subtract(event.getCamera().getPosition());
+                LevelRenderer.renderVoxelShape(event.getPoseStack(), event.getMultiBufferSource().getBuffer(RenderType.lines()), Spot.state(GAME.level, pos).getShape(GAME.level, pos), offset.x, offset.y, offset.z, 0, 0, 0, 0.4F, true);
+            }
             return;
         }
         event.setCanceled(true);
-        final BlockPos pos = event.getTarget().getBlockPos();
         final Vec3 offset = Vec3.atLowerCornerOf(pos).subtract(event.getCamera().getPosition());
         final PoseStack stack = event.getPoseStack();
         if (aim.turned != null) {

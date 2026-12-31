@@ -213,7 +213,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     /** The monitor or serial port on the other end of the display cable, or null when it isn't there. */
     ComputerBlockEntity externalMonitor() {
         final BlockPos at = cable(DISPLAY);
-        return at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof ComputerBlockEntity desk && desk.has(Piece.MONITOR) ? desk : null;
+        return at != null && level.isLoaded(at) && Spot.at(level, at) instanceof ComputerBlockEntity desk && desk.has(Piece.MONITOR) ? desk : null;
     }
 
     /** How it was when it was picked up, as flags on the item. */
@@ -438,7 +438,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         ports.network.address = "10.0." + place;
         ports.modem.address = "10.1." + place;
         ports.radio.address = "10.2." + place;
-        ports.modem.number = cables[PHONE] != null && level.isLoaded(cables[PHONE]) && level.getBlockEntity(cables[PHONE]) instanceof JackBlockEntity jack ? jack.number() : null;
+        ports.modem.number = cables[PHONE] != null && level.isLoaded(cables[PHONE]) && Spot.at(level, cables[PHONE]) instanceof JackBlockEntity jack ? jack.number() : null;
     }
 
     @Override
@@ -449,7 +449,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     /** The first printer on a serial cable gets everything. */
     private void runPrinter() {
         PrinterBlockEntity printer = null;
-        for (int i = 0; i < Ports.COUNT && printer == null; i++) if (cables[i] != null && level.isLoaded(cables[i]) && level.getBlockEntity(cables[i]) instanceof PrinterBlockEntity box) printer = box;
+        for (int i = 0; i < Ports.COUNT && printer == null; i++) if (cables[i] != null && level.isLoaded(cables[i]) && Spot.at(level, cables[i]) instanceof PrinterBlockEntity box) printer = box;
         if (printer == null) ports.printer.fitted = ports.printer.busy = false;
         else printer.serve(ports.printer);
     }
@@ -531,11 +531,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
                 continue;
             }
             if (!level.isLoaded(at)) continue;
-            final BlockState port = level.getBlockState(at);
+            final BlockState port = Spot.state(level, at);
             if (!(port.getBlock() instanceof SerialPortBlock)) continue;
-            final BlockPos behind = SerialPortBlock.support(at, port);
+            final BlockPos behind = SerialPortBlock.device(level, at, port);
             if (!level.isLoaded(behind)) continue; // Looking at it would load the next chunk, in every tick.
-            ports.setDevice(i, BuiltInRegistries.BLOCK.getKey(level.getBlockState(behind).getBlock()).toString());
+            ports.setDevice(i, BuiltInRegistries.BLOCK.getKey(Spot.state(level, behind).getBlock()).toString());
             ports.setIn(i, SerialPortBlock.read(level, at, port));
             SerialPortBlock.drive(level, at, port, ports.out(i));
         }
@@ -593,8 +593,8 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         public BlockPos device(int port) {
             final BlockPos at = computer.cables[port];
             if (at == null || !computer.level.isLoaded(at)) return null;
-            final BlockState state = computer.level.getBlockState(at);
-            return state.getBlock() instanceof SerialPortBlock ? SerialPortBlock.support(at, state) : null;
+            final BlockState state = Spot.state(computer.level, at);
+            return state.getBlock() instanceof SerialPortBlock ? SerialPortBlock.device(computer.level, at, state) : null;
         }
 
         @Override
@@ -619,7 +619,9 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
 
     /** Starts a movement for everyone around. */
     void event(int id, int param) {
-        level.blockEvent(worldPosition, getBlockState().getBlock(), id, param);
+        if (Spot.home(this) == null) level.blockEvent(worldPosition, getBlockState().getBlock(), id, param);
+        else if (triggerEvent(id, param) && level instanceof ServerLevel here) // The block there is another one, which doesn't know this.
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(here, null, worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, 64, new kompsos.atrf.net.HeldActPayload(worldPosition, id, param));
     }
 
     @Override
@@ -670,7 +672,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     }
 
     @Override
-    public CableRoute.Plug plug(int cable) {
+    CableRoute.Plug ownPlug(int cable) {
         final Direction facing = getBlockState().getValue(DeskBlock.FACING);
         final Vec3 socket = socket(cable);
         return new CableRoute.Plug(DeskBlock.toWorld(facing, socket.x, socket.y, socket.z).add(Vec3.atLowerCornerOf(worldPosition)), Vec3.atLowerCornerOf(facing.getOpposite().getNormal()));
@@ -683,19 +685,23 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
 
     /** The socket of a monitor, a keyboard or a mouse, or without a piece that of a serial port or a phone jack. Null when it isn't there. */
     static CableRoute.Plug end(net.minecraft.world.level.Level level, BlockPos at, Piece piece) {
-        final BlockState other = level.getBlockState(at);
+        return Spot.out(Spot.at(level, at), ownEnd(level, at, piece));
+    }
+
+    private static CableRoute.Plug ownEnd(net.minecraft.world.level.Level level, BlockPos at, Piece piece) {
+        final BlockState other = Spot.state(level, at);
         final Vec3 corner = Vec3.atLowerCornerOf(at);
         if (piece == null) {
-            final boolean jack = other.getBlock() instanceof JackBlock;
-            if (!jack && !(other.getBlock() instanceof SerialPortBlock)) return null;
-            final Vec3 way = Vec3.atLowerCornerOf(other.getValue(SerialPortBlock.FACING).getNormal());
-            return new CableRoute.Plug(corner.add(0.5, 0.5, 0.5).add(way.scale((jack ? -6.5 : -5) / 16)), way);
+            if (other.getBlock() instanceof SerialPortBlock) return SerialPortBlock.fit(level, at, other).plug(other.getValue(SerialPortBlock.FACING), corner);
+            if (!(other.getBlock() instanceof JackBlock)) return null;
+            final Vec3 way = Vec3.atLowerCornerOf(other.getValue(JackBlock.FACING).getNormal());
+            return new CableRoute.Plug(corner.add(0.5, 0.5, 0.5).add(way.scale(-6.5 / 16)), way);
         }
         if (!(other.getBlock() instanceof DeskBlock) || !piece.in(other)) return null;
         final Direction facing = other.getValue(DeskBlock.FACING);
         final AABB box = piece.box(other);
         if (piece != Piece.MONITOR) return new CableRoute.Plug(corner.add(DeskBlock.toWorld(facing, box.getCenter().x, 0.5, box.maxZ)), Vec3.atLowerCornerOf(facing.getOpposite().getNormal()));
-        final int turn = level.getBlockEntity(at) instanceof DeskBlockEntity desk ? desk.turn() : 0;
+        final int turn = Spot.at(level, at) instanceof DeskBlockEntity desk ? desk.turn() : 0;
         final Vec3 plug = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ)), behind = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ + 16));
         final Vec3 socket = DeskBlock.toWorld(facing, plug.x, plug.y, plug.z);
         return new CableRoute.Plug(corner.add(socket), DeskBlock.toWorld(facing, behind.x, behind.y, behind.z).subtract(socket));
@@ -755,7 +761,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     /** The first thing of a kind on a USB cable, or null. */
     private <T> T usb(Class<T> kind) {
         for (int cable : new int[]{USB, USB2}) {
-            if (cables[cable] != null && level.isLoaded(cables[cable]) && kind.isInstance(level.getBlockEntity(cables[cable]))) return kind.cast(level.getBlockEntity(cables[cable]));
+            if (cables[cable] != null && level.isLoaded(cables[cable]) && kind.isInstance(Spot.at(level, cables[cable]))) return kind.cast(Spot.at(level, cables[cable]));
         }
         return null;
     }
@@ -852,7 +858,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
             holder = this;
             radio.kind = card.label();
         } else for (int i = 0; i < Ports.COUNT; i++) {
-            if (cables[i] == null || !level.isLoaded(cables[i]) || !(level.getBlockEntity(cables[i]) instanceof AdapterBlockEntity box)) continue;
+            if (cables[i] == null || !level.isLoaded(cables[i]) || !(Spot.at(level, cables[i]) instanceof AdapterBlockEntity box)) continue;
             holder = box;
             cable = AdapterBlockEntity.AUDIO;
             radio.kind = "Redstone Shack TNC-1200 radio adapter";
@@ -861,7 +867,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         radio.fitted = holder != null;
         final BlockPos at = holder == null ? null : holder.cables[cable];
         radio.cable = at != null;
-        final RadioCard.Tuner tuner = at != null && level.isLoaded(at) && level.getBlockEntity(at) instanceof RadioBlockEntity set && set.on() ? set : null;
+        final RadioCard.Tuner tuner = at != null && level.isLoaded(at) && Spot.at(level, at) instanceof RadioBlockEntity set && set.on() ? set : null;
         final Air.Burst out = radio.tick(now, at == null ? null : holder.audioIn(cable), tuner);
         if (out == null) return;
         if (holder instanceof AdapterBlockEntity box) box.out.send(now, out);
@@ -872,9 +878,9 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     void attach(int cable, BlockPos other) {
         super.attach(cable, other);
         final Piece piece = pieceOn(cable);
-        if (level.getBlockEntity(other) instanceof SerialPortBlockEntity port) port.setComputer(worldPosition);
-        else if (level.getBlockEntity(other) instanceof JackBlockEntity jack) jack.setComputer(worldPosition);
-        else if (piece != null && level.getBlockEntity(other) instanceof DeskBlockEntity desk) {
+        if (Spot.at(level, other) instanceof SerialPortBlockEntity port) port.setComputer(worldPosition);
+        else if (Spot.at(level, other) instanceof JackBlockEntity jack) jack.setComputer(worldPosition);
+        else if (piece != null && Spot.at(level, other) instanceof DeskBlockEntity desk) {
             desk.hosts[piece.ordinal()] = worldPosition;
             desk.changed();
         }
@@ -883,7 +889,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     /** Pulls out the cable of a serial port. Returns the index of the com port it was in, or -1. */
     int unplug(BlockPos port) {
         for (int i = 0; i < Ports.COUNT; i++) {
-            if (!port.equals(cables[i])) continue;
+            if (!Spot.same(port, cables[i])) continue;
             unplug(i);
             return i;
         }
@@ -908,11 +914,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     void detach(int cable, BlockPos at) {
         super.detach(cable, at);
         final Piece piece = pieceOn(cable);
-        if (level.getBlockEntity(at) instanceof SerialPortBlockEntity port) {
+        if (Spot.at(level, at) instanceof SerialPortBlockEntity port) {
             port.setComputer(null);
-            SerialPortBlock.drive(level, at, level.getBlockState(at), 0);
-        } else if (level.getBlockEntity(at) instanceof JackBlockEntity jack) jack.setComputer(null);
-        else if (piece != null && level.getBlockEntity(at) instanceof DeskBlockEntity desk) {
+            SerialPortBlock.drive(level, at, Spot.state(level, at), 0);
+        } else if (Spot.at(level, at) instanceof JackBlockEntity jack) jack.setComputer(null);
+        else if (piece != null && Spot.at(level, at) instanceof DeskBlockEntity desk) {
             desk.hosts[piece.ordinal()] = null;
             desk.changed();
         }
@@ -922,9 +928,9 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
     boolean connected(int cable, BlockPos at) {
         final Piece piece = pieceOn(cable);
         if (cable == NETWORK || cable == AUDIO || cable >= USB) return super.connected(cable, at);
-        if (cable == PHONE) return level.getBlockEntity(at) instanceof JackBlockEntity jack && worldPosition.equals(jack.computer());
-        return piece == null ? level.getBlockEntity(at) instanceof SerialPortBlockEntity || super.connected(cable, at)
-                : level.getBlockEntity(at) instanceof DeskBlockEntity desk && worldPosition.equals(desk.host(piece)) && desk.has(piece);
+        if (cable == PHONE) return Spot.at(level, at) instanceof JackBlockEntity jack && Spot.same(worldPosition, jack.computer());
+        return piece == null ? Spot.at(level, at) instanceof SerialPortBlockEntity || super.connected(cable, at)
+                : Spot.at(level, at) instanceof DeskBlockEntity desk && Spot.same(worldPosition, desk.host(piece)) && desk.has(piece);
     }
 
     CompletableFuture<Void> shutDown() {

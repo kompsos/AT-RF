@@ -32,7 +32,7 @@ public abstract class GearBlockEntity extends CabledBlockEntity {
     }
 
     @Override
-    public CableRoute.Plug plug(int cable) {
+    CableRoute.Plug ownPlug(int cable) {
         final Direction facing = getBlockState().getValue(GearBlock.FACING);
         final Gear.Socket socket = gear.sockets.get(cable);
         if (getBlockState().getValue(GearBlock.WALL)) { // On the side of the box below the arm

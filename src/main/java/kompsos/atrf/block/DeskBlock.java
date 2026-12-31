@@ -49,7 +49,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** One block space with any of a computer, monitor, keyboard and mouse. The front faces {@link #FACING}. */
-public final class DeskBlock extends BaseEntityBlock {
+public final class DeskBlock extends BaseEntityBlock implements Spot.Shareable {
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
     /** The computer here is on. */
     public static final BooleanProperty ON = BooleanProperty.create("on");
@@ -143,7 +143,7 @@ public final class DeskBlock extends BaseEntityBlock {
     }
 
     private static Form form(BlockState state, BlockGetter level, BlockPos pos) {
-        return new Form(state, Piece.MONITOR.in(state) && level.getBlockEntity(pos) instanceof DeskBlockEntity desk ? desk.turn() : 0);
+        return new Form(state, Piece.MONITOR.in(state) && Spot.at(level, pos) instanceof DeskBlockEntity desk ? desk.turn() : 0);
     }
 
     @Override
@@ -204,14 +204,14 @@ public final class DeskBlock extends BaseEntityBlock {
     /** Sneaking and clicking opens the close-up view, also with something in hand. */
     public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
         final ItemStack stack = event.getItemStack();
-        final BlockState state = event.getLevel().getBlockState(event.getPos());
+        final BlockState state = Spot.state(event.getLevel(), Spot.aim(event.getLevel(), event.getHitVec()).getBlockPos());
         if ((state.getBlock() instanceof DeskBlock || state.getBlock() instanceof LaptopBlock && state.getValue(OPEN)) && event.getEntity().isSecondaryUseActive()
-                && !(stack.getItem() instanceof PieceItem) && !(stack.getItem() instanceof LaptopItem) && !(stack.getItem() instanceof CableItem)) event.setUseBlock(TriState.TRUE);
+                && !(stack.getItem() instanceof Placing.Item) && !(stack.getItem() instanceof CableItem)) event.setUseBlock(TriState.TRUE);
     }
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!(Spot.at(level, pos) instanceof DeskBlockEntity desk)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (stack.getItem() instanceof CableItem) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION; // It plugs itself in.
         final ItemInteractionResult done = ItemInteractionResult.sidedSuccess(level.isClientSide);
         if (stack.getItem() instanceof PieceItem item) {
@@ -219,6 +219,8 @@ public final class DeskBlock extends BaseEntityBlock {
             if (level.isClientSide) return done;
             if (item.piece == Piece.MONITOR && state.getValue(OPEN)) return say(player, "close_first");
             if (!Piece.together(item.piece, item.chassis, state)) return say(player, "tower");
+            final SharedBlockEntity home = Spot.home(desk);
+            if (home != null && !home.canGrow(Spot.slot(pos), (item.piece == Piece.CASE ? state.setValue(CHASSIS, item.chassis) : state).setValue(item.piece.property, true))) return say(player, "no_space");
             desk.put(item.piece, stack, player);
             stack.consume(1, player);
             level.playSound(null, pos, soundType.getPlaceSound(), SoundSource.BLOCKS, 0.8F, 1);
@@ -284,7 +286,7 @@ public final class DeskBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return InteractionResult.PASS;
+        if (!(Spot.at(level, pos) instanceof DeskBlockEntity desk)) return InteractionResult.PASS;
         final InteractionResult done = InteractionResult.sidedSuccess(level.isClientSide);
         final Vec3 point = toModel(state, pos, hit.getLocation());
         final boolean closeUp = player.isSecondaryUseActive();
@@ -362,7 +364,7 @@ public final class DeskBlock extends BaseEntityBlock {
         for (Piece piece : Piece.values()) {
             if (!piece.in(state)) continue;
             final AABB box = piece.box(state);
-            Vec3 from = toModel(state, pos, eye), to = toModel(state, pos, end);
+            Vec3 from = toModel(state, pos, Spot.in(desk, eye)), to = toModel(state, pos, Spot.in(desk, end));
             if (piece == Piece.MONITOR) {
                 from = Piece.toMonitor(state, desk.turn(), from);
                 to = Piece.toMonitor(state, desk.turn(), to);
@@ -376,7 +378,17 @@ public final class DeskBlock extends BaseEntityBlock {
         return best;
     }
 
-    private static int count(BlockState state) {
+    @Override
+    public boolean turns(BlockState state) {
+        return !Piece.MONITOR.in(state); // It already looks at the player who places it.
+    }
+
+    @Override
+    public List<ItemStack> kept(BlockEntity entity) {
+        return entity instanceof DeskBlockEntity desk && desk.hasUsedDisk() ? List.of(desk.stackOf(Piece.CASE)) : List.of();
+    }
+
+    static int count(BlockState state) {
         int count = 0;
         for (Piece piece : Piece.values()) if (piece.in(state)) count++;
         return count;
@@ -385,11 +397,11 @@ public final class DeskBlock extends BaseEntityBlock {
     /** Takes only the piece the player looks at, when there are more in this space. */
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest, FluidState fluid) {
-        if (!(level.getBlockEntity(pos) instanceof DeskBlockEntity desk)) return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
+        if (!(Spot.at(level, pos) instanceof DeskBlockEntity desk)) return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         // In creative nothing drops, but files shouldn't get lost.
         final boolean keep = player.isCreative() && desk.hasUsedDisk();
         if (count(state) == 1) {
-            if (!level.isClientSide && keep) popResource(level, pos, desk.stackOf(Piece.CASE));
+            if (!level.isClientSide) for (ItemStack stack : player.isCreative() ? kept(desk) : List.<ItemStack>of()) popResource(level, pos, stack);
             return super.onDestroyedByPlayer(state, level, pos, player, willHarvest, fluid);
         }
         final Piece piece = aimed(desk, state, pos, player);
@@ -410,13 +422,13 @@ public final class DeskBlock extends BaseEntityBlock {
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof DeskBlockEntity desk) desk.unplugAll();
-        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!state.is(newState.getBlock()) && Spot.at(level, pos) instanceof DeskBlockEntity desk) desk.unplugAll();
+        if (!(pos instanceof Spot)) super.onRemove(state, level, pos, newState, movedByPiston); // A piece in a shared block has no block entity of its own there.
     }
 
     @Override
     public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-        final Piece piece = level.getBlockEntity(pos) instanceof DeskBlockEntity desk ? Piece.at(desk, toModel(state, pos, target.getLocation())) : null;
+        final Piece piece = Spot.at(level, pos) instanceof DeskBlockEntity desk ? Piece.at(desk, toModel(state, pos, target.getLocation())) : null;
         return new ItemStack(piece == null || piece == Piece.CASE ? AtRf.CASES.get(state.getValue(CHASSIS)).get() : piece.item());
     }
 }

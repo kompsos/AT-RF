@@ -42,14 +42,14 @@ public final class JackBlockEntity extends BlockEntity {
     static Modem modem(String number) {
         final JackBlockEntity jack = BOOK.get(number);
         if (jack == null || jack.isRemoved() || jack.computer == null || !jack.level.isLoaded(jack.computer)) return null;
-        return jack.level.getBlockEntity(jack.computer) instanceof ComputerBlockEntity computer && computer.hasCard(kompsos.atrf.vm.Part.Role.MODEM) ? computer.ports.modem : null;
+        return Spot.at(jack.level, jack.computer) instanceof ComputerBlockEntity computer && computer.hasCard(kompsos.atrf.vm.Part.Role.MODEM) ? computer.ports.modem : null;
     }
 
     @Override
     public void onLoad() {
         super.onLoad();
         if (level.isClientSide) return;
-        final RandomSource random = RandomSource.create(worldPosition.asLong() * 31 + level.dimension().location().hashCode());
+        final RandomSource random = RandomSource.create((worldPosition.asLong() + Spot.slot(worldPosition)) * 31 + level.dimension().location().hashCode());
         while (number.isEmpty() || BOOK.containsKey(number) && BOOK.get(number) != this && !BOOK.get(number).isRemoved()) {
             number = String.valueOf(2_000_000 + random.nextInt(8_000_000));
             setChanged();
@@ -73,7 +73,7 @@ public final class JackBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putString("number", number);
-        if (computer != null) tag.putLong("computer", computer.asLong());
+        if (computer != null) Spot.put(tag, "computer", computer);
     }
 
     @Override

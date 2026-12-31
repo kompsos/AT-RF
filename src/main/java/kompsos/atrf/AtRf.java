@@ -33,8 +33,11 @@ import kompsos.atrf.block.Microphones;
 import kompsos.atrf.block.Photos;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.PieceItem;
+import kompsos.atrf.block.PlacedItem;
 import kompsos.atrf.block.SerialPortBlock;
 import kompsos.atrf.block.SerialPortBlockEntity;
+import kompsos.atrf.block.SharedBlock;
+import kompsos.atrf.block.SharedBlockEntity;
 import kompsos.atrf.dev.TestBench;
 import kompsos.atrf.net.Net;
 import kompsos.atrf.vm.Part;
@@ -89,9 +92,13 @@ public final class AtRf {
             BlockBehaviour.Properties.of().mapColor(MapColor.SAND).strength(1.5F, 6).sound(SoundType.METAL).noOcclusion().dynamicShape()
                     .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(DeskBlock.LIT) ? 5 : 0));
     public static final DeferredBlock<SerialPortBlock> SERIAL_PORT = BLOCKS.registerBlock("serial_port", SerialPortBlock::new,
-            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.5F).sound(SoundType.METAL).noOcclusion()
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.5F).sound(SoundType.METAL).noOcclusion().dynamicShape()
                     .noCollission().pushReaction(PushReaction.DESTROY));
 
+    /** Several pieces of gear in one space. It has no item of its own. */
+    public static final DeferredBlock<SharedBlock> SHARED = BLOCKS.registerBlock("shared", SharedBlock::new,
+            BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1.5F, 6).sound(SoundType.METAL).noOcclusion().dynamicShape().noLootTable()
+                    .pushReaction(PushReaction.BLOCK).lightLevel(state -> state.getValue(SharedBlock.LIGHT)));
     public static final DeferredBlock<HubBlock> HUB = BLOCKS.registerBlock("cobble_hub", HubBlock::new,
             BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(0.8F).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
     public static final DeferredBlock<JackBlock> JACK = BLOCKS.registerBlock("phone_jack", JackBlock::new,
@@ -107,7 +114,7 @@ public final class AtRf {
             final DeferredBlock<GearBlock> block = BLOCKS.registerBlock(gear.id(), p -> new GearBlock(gear, p),
                     BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_GRAY).strength(1, 6).sound(SoundType.METAL).noOcclusion().pushReaction(PushReaction.BLOCK));
             GEAR.put(gear, block);
-            GEAR_ITEMS.put(gear, ITEMS.registerSimpleBlockItem(block));
+            GEAR_ITEMS.put(gear, placed(block));
             GEAR_ENTITIES.put(gear, BLOCK_ENTITIES.register(gear.id(), () -> BlockEntityType.Builder.<GearBlockEntity>of((pos, state) -> gear.newEntity(pos, state), block.get()).build(null)));
         }
     }
@@ -136,7 +143,7 @@ public final class AtRf {
     public static final DeferredItem<PieceItem> MONITOR_ITEM = piece("viewsculk_14", Piece.MONITOR);
     public static final DeferredItem<PieceItem> KEYBOARD_ITEM = piece("dellslate_keyboard", Piece.KEYBOARD);
     public static final DeferredItem<PieceItem> MOUSE_ITEM = piece("dellslate_mouse", Piece.MOUSE);
-    public static final DeferredItem<BlockItem> SERIAL_PORT_ITEM = ITEMS.registerSimpleBlockItem(SERIAL_PORT);
+    public static final DeferredItem<BlockItem> SERIAL_PORT_ITEM = placed(SERIAL_PORT);
     public static final DeferredItem<CableItem> SERIAL_CABLE = cable("serial_cable", CableItem.Kind.SERIAL);
     public static final DeferredItem<CableItem> DISPLAY_CABLE = cable("display_cable", CableItem.Kind.DISPLAY);
     public static final DeferredItem<CableItem> PERIPHERAL_CABLE = cable("peripheral_cable", CableItem.Kind.PERIPHERAL);
@@ -150,8 +157,8 @@ public final class AtRf {
     public static final DeferredItem<CameraItem> CAMERA = ITEMS.registerItem("polarock_600", CameraItem::new, new Item.Properties().stacksTo(1));
     public static final DeferredItem<PageItem> PAGE_ITEM = ITEMS.registerItem("page", PageItem::new, new Item.Properties().stacksTo(16));
     public static final DeferredItem<PhotoItem> PHOTO_ITEM = ITEMS.registerItem("photo", PhotoItem::new, new Item.Properties().stacksTo(16));
-    public static final DeferredItem<BlockItem> HUB_ITEM = ITEMS.registerSimpleBlockItem(HUB);
-    public static final DeferredItem<BlockItem> JACK_ITEM = ITEMS.registerSimpleBlockItem(JACK);
+    public static final DeferredItem<BlockItem> HUB_ITEM = placed(HUB);
+    public static final DeferredItem<BlockItem> JACK_ITEM = placed(JACK);
     public static final DeferredItem<Item> SCREWDRIVER = ITEMS.registerSimpleItem("screwdriver", new Item.Properties().stacksTo(1));
     /** Only stands in the creative tab, see {@link BrandShelf}. */
     /** Only the picture on the creative tab. */
@@ -163,6 +170,8 @@ public final class AtRf {
             "computer", () -> BlockEntityType.Builder.of(DeskBlockEntity::new, DESK.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LaptopBlockEntity>> LAPTOP_ENTITY = BLOCK_ENTITIES.register(
             "laptop", () -> BlockEntityType.Builder.of(LaptopBlockEntity::new, LAPTOPS.values().stream().map(DeferredBlock::get).toArray(LaptopBlock[]::new)).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SharedBlockEntity>> SHARED_ENTITY = BLOCK_ENTITIES.register(
+            "shared", () -> BlockEntityType.Builder.of(SharedBlockEntity::new, SHARED.get()).build(null));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SerialPortBlockEntity>> SERIAL_PORT_ENTITY = BLOCK_ENTITIES.register(
             "serial_port", () -> BlockEntityType.Builder.of(SerialPortBlockEntity::new, SERIAL_PORT.get()).build(null));
 
@@ -265,6 +274,10 @@ public final class AtRf {
         NeoForge.EVENT_BUS.addListener(DeskBlock::onRightClick);
         NeoForge.EVENT_BUS.addListener(GearBlock::onRightClick);
         if (TestBench.ENABLED) NeoForge.EVENT_BUS.addListener(TestBench::onLogin);
+    }
+
+    private static DeferredItem<BlockItem> placed(DeferredBlock<?> block) {
+        return ITEMS.registerItem(block.getId().getPath(), p -> new PlacedItem(block.get(), p), new Item.Properties());
     }
 
     private static DeferredItem<PieceItem> piece(String name, Piece piece) {

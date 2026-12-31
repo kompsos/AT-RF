@@ -1,6 +1,7 @@
 package kompsos.atrf.net;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.Spot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -12,7 +13,7 @@ public record KeysPayload(BlockPos pos, byte[] keys) implements CustomPacketPayl
     public static final int MAX = 4096;
     public static final Type<KeysPayload> TYPE = new Type<>(AtRf.id("keys"));
     public static final StreamCodec<RegistryFriendlyByteBuf, KeysPayload> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, KeysPayload::pos, ByteBufCodecs.byteArray(MAX), KeysPayload::keys, KeysPayload::new);
+            Spot.SPOT_STREAM_CODEC, KeysPayload::pos, ByteBufCodecs.byteArray(MAX), KeysPayload::keys, KeysPayload::new);
 
     @Override
     public Type<KeysPayload> type() {

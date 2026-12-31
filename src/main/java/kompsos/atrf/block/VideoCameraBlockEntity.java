@@ -78,8 +78,8 @@ public final class VideoCameraBlockEntity extends GearBlockEntity {
         if (busy || now - last < PACE) return;
         busy = true;
         last = now;
-        final Vec3 at = Vec3.atLowerCornerOf(worldPosition).add(0.5, HIGH, 0.5);
-        new Eye((ServerLevel) level, worldPosition, at, yaw, pitch, VIEWS[zoom]).look(picture -> {
+        final Vec3 at = Spot.out(this, Vec3.atLowerCornerOf(worldPosition).add(0.5, HIGH, 0.5));
+        new Eye((ServerLevel) level, Spot.block(worldPosition), at, yaw, pitch, VIEWS[zoom]).look(picture -> {
             final Frame before = frame;
             if (picture != null && (before == null || !before.picture.equals(picture))) frame = new Frame(picture);
             busy = false;
