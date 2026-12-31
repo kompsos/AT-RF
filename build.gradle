@@ -64,6 +64,20 @@ neoForge {
             systemProperty 'atrf.testworld', 'true'
             loadedMods = [mods.atrf_selftest]
         }
+        // Two players and a server, see tools/together.sh.
+        def player = findProperty('player') ?: 'One'
+        together {
+            client()
+            gameDirectory = project.file("run-together/${player}")
+            programArguments.addAll '--username', player
+            loadedMods = [mods."${mod_id}", mods.atrf_selftest]
+        }
+        togetherServer {
+            server()
+            gameDirectory = project.file('run-together/server')
+            programArgument '--nogui'
+            systemProperty 'atrf.testworld', 'true'
+        }
         server {
             server()
             programArgument '--nogui'
@@ -74,7 +88,7 @@ neoForge {
             gameDirectory = project.file('run-selftest/server')
         }
         configureEach {
-            if (!(name in ['selfTest', 'jarTest'])) loadedMods = [mods."${mod_id}"]
+            if (!(name in ['selfTest', 'jarTest', 'together'])) loadedMods = [mods."${mod_id}"]
             logLevel = org.slf4j.event.Level.INFO
         }
     }
@@ -89,7 +103,7 @@ dependencies {
     ["li.cil.sedna:sedna:${sedna_version}", "li.cil.ceres:ceres:${ceres_version}"].each { dep ->
         implementation(dep) { transitive = false }
         jarJar(dep) { transitive = false }
-        ['client', 'testWorld', 'selfTest', 'server', 'serverCheck'].each { run ->
+        ['client', 'testWorld', 'selfTest', 'together', 'togetherServer', 'server', 'serverCheck'].each { run ->
             add("${run}AdditionalRuntimeClasspath", dep) { transitive = false }
         }
     }

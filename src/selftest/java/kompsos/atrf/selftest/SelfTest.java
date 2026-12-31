@@ -120,6 +120,10 @@ public final class SelfTest {
             LOW_SCREEN = new Vec3(8, 6.5, 5.5), HIGH_SCREEN = new Vec3(8, 10.5, 5.5), KEYBOARD = new Vec3(9, 1.4, 2), MOUSE = new Vec3(2, 1.1, 2);
 
     private static void plan() {
+        if (System.getenv("ATRF_PLAYER") != null) {
+            together("One".equals(System.getenv("ATRF_PLAYER")));
+            return;
+        }
         step("world is ready", () -> {}, () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null
                 && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT), 2400);
         step("every recipe works", () -> server(SelfTest::checkRecipes), () -> "ok".equals(recipes), 60);
@@ -326,6 +330,10 @@ public final class SelfTest {
         }
         if ("video".equals(System.getenv("ATRF_ONLY"))) {
             video();
+            return;
+        }
+        if ("tones".equals(System.getenv("ATRF_ONLY"))) {
+            tones();
             return;
         }
         if ("radiocard".equals(System.getenv("ATRF_ONLY"))) {
@@ -2421,6 +2429,100 @@ public final class SelfTest {
         }, null, 160);
         step("close-up", () -> GAME.setScreen(new ComputerScreen(computer(), computer())), null, 5);
         picture("r11-radio-screen");
+    }
+
+    /** Writes a sound of one tone, four seconds long. */
+    private static void makeTone() {
+        command("cd /root; echo 'int putchar(int); int h[11]={0x46464952,352836,0x45564157,0x20746d66,16,0x10001,44100,88200,0x100002,0x61746164,352800};' > t.c");
+        command("echo 'int main(){double a=0,b=0.1419943,c;int i,s;for(i=0;i<44;i++)putchar(h[i/4]>>i%4*8&255);for(i=0;i<176400;i++){c=1.9797349456*b-a;a=b;b=c;s=a*16000;putchar(s&255);putchar(s>>8&255);}return 0;}' >> t.c");
+        command("clear; tcc -o t t.c && ./t > tone.wav; ls -l tone.wav; cat /mnt/atrf/sound/rate");
+        step("the sound is there", () -> RESULTS.add(text().strip()), () -> text().contains("352844"), 5);
+    }
+
+    /** One tone from a computer, and then the same over the air. To record what the game plays, give OpenAL Soft its wave writer. */
+    private static void tones() {
+        view(0.5, -60, -2.2, 0, 12);
+        emptyHand();
+        step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+        prompt("prompt", () -> {}, "minestone:~#", 1600);
+        makeTone();
+        command("play tone.wav");
+        pause(60);
+        step("switch it off", () -> type("poweroff\r"), () -> !is(TestBench.COMPUTER, DeskBlock.ON), 600);
+        final BlockPos a = TestBench.RADIO_A, b = TestBench.RADIO_B;
+        step("a radio card", () -> server(level -> {
+            for (BlockPos full : new BlockPos[]{TestBench.FAX_A, TestBench.MICROPHONE, TestBench.FAX_B}) level.destroyBlock(full, false);
+            final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
+            desk.setPart(desk.cardSlot(Part.Role.SOUND), AtRf.stack(Part.QUARTZTRONICS_SKYLINK));
+            desk.plug(ComputerBlockEntity.AUDIO, a);
+        }), () -> a.equals(computer().cable(ComputerBlockEntity.AUDIO)), 60);
+        step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+        prompt("prompt", () -> {}, "minestone:~#", 1600);
+        view(3.5, -60, -7.5, 180, 14);
+        step("both radios on", () -> { act(a, "power", 0); act(b, "power", 0); }, () -> ((RadioBlockEntity) gear(a)).on() && ((RadioBlockEntity) gear(b)).on(), 40);
+        command("clear; radio; radio play tone.wav");
+        step("what it says", () -> RESULTS.add(text().strip()), null, 60);
+    }
+
+    /** Two players on one server, see tools/together.sh. */
+    private static void together(boolean one) {
+        final String here = "one", there = "two";
+        step("the game has started", () -> {}, () -> GAME.getOverlay() == null && GAME.screen instanceof TitleScreen, 2400);
+        final Runnable join = () -> net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new TitleScreen(), GAME, net.minecraft.client.multiplayer.resolver.ServerAddress.parseString("localhost:25599"),
+                new net.minecraft.client.multiplayer.ServerData("test", "localhost:25599", net.minecraft.client.multiplayer.ServerData.Type.OTHER), true, null);
+        final BooleanSupplier in = () -> GAME.level != null && GAME.screen == null && GAME.player != null && computer() != null && GAME.level.getBlockState(TestBench.LEVER_PORT).is(AtRf.SERIAL_PORT);
+        step("join", join, in, 2400);
+        step("the other player is here", () -> {}, () -> GAME.level.players().size() == 2, 4000);
+        final BlockPos a = TestBench.RADIO_A, b = TestBench.RADIO_B;
+        if (one) {
+            view(0.5, -60, -2.2, 0, 12);
+            step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> computer().lit, 40);
+            prompt("prompt", () -> {}, "minestone:~#", 2400);
+            command("clear; echo from-" + here + " > /root/" + here + "; echo written by " + here);
+            step("the other one types on it too", () -> {}, () -> text().contains("written by " + there), 1200);
+            picture("t1-both");
+            makeTone();
+        } else {
+            view(2.5, -60, -3.2, 30, 12);
+            step("the same screen here", () -> {}, () -> text().contains("written by " + here) && !text().contains("root>"), 6000);
+            command("cat /root/" + here + "; echo written by " + there);
+            step("the other one's file", () -> {}, () -> text().contains("from-" + here), 5);
+            picture("t1-both");
+        }
+        final int[] before = {0};
+        if (one) command("play tone.wav");
+        step("the sound arrives", () -> before[0] = kompsos.atrf.client.ComputerSound.heard, () -> kompsos.atrf.client.ComputerSound.heard - before[0] > (one ? 5 : 70), 3000);
+        if (one) {
+            view(-2.5, -60, -7.5, 180, 14);
+            step("both radios on", () -> { act(a, "power", 0); act(b, "power", 0); }, () -> ((RadioBlockEntity) gear(a)).on() && ((RadioBlockEntity) gear(b)).on(), 60);
+            step("say something", () -> {
+                final CompoundTag tag = new CompoundTag();
+                tag.putString("type", "HELLO FROM ONE\n");
+                PacketDistributor.sendToServer(new GearPayload(TestBench.TELETYPE_A, tag));
+            }, () -> paper(TestBench.TELETYPE_A).contains("HELLO FROM TWO"), 1600);
+            picture("t2-radio");
+            step("the other player leaves", () -> {}, () -> GAME.level.players().size() == 1, 2400);
+            step("leave", () -> {
+                GAME.level.disconnect();
+                GAME.disconnect(new TitleScreen());
+            }, () -> GAME.level == null, 60);
+            pause(40);
+            step("join again", join, in, 1200);
+            view(0.5, -60, -2.2, 0, 12);
+            step("it still runs", () -> {}, () -> computer().lit, 60);
+            command("clear; cat /root/" + here);
+            picture("t3-again");
+        } else {
+            view(3.5, -60, -7.5, 180, 14);
+            step("the other one's words", () -> {}, () -> paper(TestBench.TELETYPE_B).contains("HELLO FROM ONE"), 3000);
+            step("answer", () -> {
+                final CompoundTag tag = new CompoundTag();
+                tag.putString("type", "HELLO FROM TWO\n");
+                PacketDistributor.sendToServer(new GearPayload(TestBench.TELETYPE_B, tag));
+            }, () -> ((RadioBlockEntity) gear(b)).sending(), 60);
+            pause(200);
+            picture("t2-radio");
+        }
     }
 
     private static void reopen() {
