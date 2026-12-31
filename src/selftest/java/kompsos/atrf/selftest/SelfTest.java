@@ -328,6 +328,10 @@ public final class SelfTest {
             shared();
             return;
         }
+        if ("antennas".equals(System.getenv("ATRF_ONLY"))) {
+            antennas();
+            return;
+        }
         if ("parts".equals(System.getenv("ATRF_ONLY"))) {
             parts();
             return;
@@ -2709,6 +2713,42 @@ public final class SelfTest {
         if (exact) sneak(true);
         step("put down " + name, () -> click(TABLE.below(), new Vec3(x / 16, 1, z / 16), Direction.UP), () -> pieces() == pieces, 40);
         if (exact) sneak(false);
+    }
+
+    /** Every antenna on the floor, on a wall, and in a shared block, and all of them from far away. ATRF_HALF=0 or 1 takes every other one. */
+    private static void antennas() {
+        final List<Gear> all = java.util.Arrays.stream(Gear.values()).filter(g -> g.antenna && (System.getenv("ATRF_HALF") == null || g.ordinal() % 2 == Integer.parseInt(System.getenv("ATRF_HALF")))).toList();
+        final BlockPos first = TABLE.offset(-6, 0, 8);
+        step("a place for them", () -> server(level -> {
+            for (BlockPos pos : BlockPos.betweenClosed(first.offset(-8, -1, -16), first.offset(70, 6, 16))) level.setBlock(pos, (pos.getY() < first.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState(), 2);
+            for (int i = 0; i < all.size(); i++) {
+                final BlockState state = AtRf.GEAR.get(all.get(i)).get().defaultBlockState();
+                final BlockPos at = first.east(i * 4);
+                level.setBlockAndUpdate(at, state);
+                level.setBlockAndUpdate(at.offset(0, 1, 5), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(at.offset(0, 1, 6), state.setValue(GearBlock.WALL, true).setValue(GearBlock.FACING, Direction.SOUTH));
+            }
+        }), () -> GAME.level.getBlockState(first).is(AtRf.GEAR.get(all.getFirst()).get()), 60);
+        for (int i = 0; i < all.size(); i++) {
+            final BlockPos at = first.offset(i * 4, 0, 12);
+            final ItemStack stack = new ItemStack(AtRf.GEAR.get(all.get(i)).get());
+            view(at.getX() + 0.5, at.getY(), at.getZ() + 3, 180, 25);
+            hold(stack);
+            sneak(true);
+            step("put down " + all.get(i).id(), () -> click(at.below(), new Vec3(0.2, 1, 0.75), Direction.UP), () -> GAME.level.getBlockState(at).is(AtRf.SHARED), 40);
+            sneak(false);
+        }
+        step("through everything", () -> server(level -> level.players().getFirst().setGameMode(net.minecraft.world.level.GameType.SPECTATOR)), () -> GAME.player.isSpectator(), 40);
+        for (int i = 0; i < all.size(); i++) for (int kind = 0; kind < 3; kind++) {
+            final BlockPos at = first.offset(i * 4, kind == 1 ? 1 : 0, kind * 6);
+            final String name = all.get(i).id() + "-" + List.of("floor", "wall", "shared").get(kind);
+            close(name, at.getX() + 1.7, at.getY() + 2.1, at.getZ() + 4.2, at.getX() + 0.5, at.getY() + 0.9, at.getZ() + 0.5);
+        }
+        step("no block has a second block entity", () -> {}, () -> all.stream().map(g -> first.offset(all.indexOf(g) * 4, 0, 12)).allMatch(at -> GAME.level.getChunkAt(at).getBlockEntities().keySet().stream().filter(pos -> pos.asLong() == at.asLong()).count() == 1), 20);
+        step("far away", () -> GAME.options.renderDistance().set(12), null, 1);
+        view(first.getX() + 14.5, first.getY(), first.getZ() + 150, 180, 0);
+        pause(40);
+        picture("far-away");
     }
 
     /** Serial ports on blocks of every size, and gear that shares a block. */

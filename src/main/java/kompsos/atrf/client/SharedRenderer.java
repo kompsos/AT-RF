@@ -1,6 +1,7 @@
 package kompsos.atrf.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import kompsos.atrf.block.AntennaBlockEntity;
 import kompsos.atrf.block.SharedBlockEntity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
@@ -10,6 +11,7 @@ import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.model.data.ModelData;
 
 /** Draws every piece of gear in a shared block the way it looks on its own, where it stands. */
@@ -53,5 +55,18 @@ public final class SharedRenderer implements BlockEntityRenderer<SharedBlockEnti
     @Override
     public int getViewDistance() {
         return 128;
+    }
+
+    /** Antennas can be in it. What is in it isn't known yet when this is asked, so it is the same for all. */
+    @Override
+    public boolean shouldRenderOffScreen(SharedBlockEntity shared) {
+        return true;
+    }
+
+    @Override
+    public boolean shouldRender(SharedBlockEntity shared, Vec3 camera) {
+        int far = getViewDistance();
+        for (SharedBlockEntity.Piece piece : shared.pieces()) if (piece.entity instanceof AntennaBlockEntity) far = GearRenderer.FAR;
+        return Vec3.atCenterOf(shared.getBlockPos()).closerThan(camera, far);
     }
 }

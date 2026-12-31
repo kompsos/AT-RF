@@ -37,6 +37,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 import java.util.List;
@@ -399,5 +400,22 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
     @Override
     public int getViewDistance() {
         return 128;
+    }
+
+    /** How far away an antenna is still whole. Its mast is part of the world, and can be seen as far as that. */
+    static final int FAR = 512;
+
+    /**
+     * An antenna reaches out of its block, and is often high up. So it is drawn even when the part of the world with its block is out
+     * of sight, and mods that leave out what is hidden don't leave out its top while the mast can be seen.
+     */
+    @Override
+    public boolean shouldRenderOffScreen(GearBlockEntity gear) {
+        return gear.gear.antenna;
+    }
+
+    @Override
+    public boolean shouldRender(GearBlockEntity gear, Vec3 camera) {
+        return Vec3.atCenterOf(gear.getBlockPos()).closerThan(camera, gear.gear.antenna ? FAR : getViewDistance());
     }
 }
