@@ -27,3 +27,10 @@ config="atrf.mixins.json"
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="ponder"
+    type="required"
+    versionRange="[${ponder_version},2.0)"
+    ordering="AFTER"
+    side="CLIENT"

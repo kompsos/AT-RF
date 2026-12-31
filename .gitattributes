@@ -7,3 +7,4 @@ minestone/overlay/** text eol=lf
 *.png binary
 *.jar binary
 *.bin binary
+*.nbt binary

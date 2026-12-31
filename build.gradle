@@ -16,6 +16,13 @@ repositories {
         forRepository { maven { url = 'https://fnuecke.github.io/maven' } }
         filter { includeModule('li.cil.sedna', 'sedna-buildroot') }
     }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.createmod.net' } }
+        filter {
+            includeGroup 'net.createmod.ponder'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
 }
 
 sourceSets { selftest } // Drives the game by itself. Never part of the mod jar.
@@ -87,6 +94,21 @@ dependencies {
         }
     }
 
+    // Animated explanations of blocks, and the renderer that they need. Both are mods, shipped inside the mod jar.
+    // A newer version from another mod, such as Create, takes their place.
+    ["net.createmod.ponder:ponder-neoforge": ponder_version, "dev.engine-room.flywheel:flywheel-neoforge-1.21.1": flywheel_version].each { lib, ver ->
+        // The test of the finished jar has to find them inside that jar.
+        add(gradle.startParameter.taskNames.any { it.endsWith('runJarTest') } ? 'compileOnly' : 'implementation', "${lib}:${ver}") { transitive = false }
+        selftestCompileOnly("${lib}:${ver}") { transitive = false }
+        jarJar(lib) {
+            transitive = false
+            version {
+                strictly "[${ver},2.0)"
+                prefer ver
+            }
+        }
+    }
+
     // The stock Linux image. Only needed to build Microbloc Minestone, never shipped as is.
     testImplementation("li.cil.sedna:sedna-buildroot:${sedna_buildroot_version}") { transitive = false }
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
@@ -128,6 +150,7 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
+            ponder_version         : ponder_version,
     ]
     inputs.properties props
     expand props
