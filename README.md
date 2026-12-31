@@ -49,6 +49,9 @@ settings in `untested/run`, so it can't harm the stable ones.
   and out. Their system starts with its services running.
 - **Minestone install disc**: put it in the drive of a computer to install the system. Setup asks for the disk, the
   type (minimal, workstation or server) and a name. `system`, `package` and `service` change it later.
+- **Upgrading an older computer**: put the install disc in, switch on, press Enter to start from the disc, and choose "Upgrade, keep my files".
+  It replaces the system and keeps your files, programs, drivers and settings. System programs that you changed are saved in `/root/before-upgrade`. If the
+  power goes out halfway, start from the disc again and it goes on. A disk that was damaged before can't be repaired, so copy the world first when in doubt.
 - **Dellslate 14 monitor, keyboard and mouse**: separate pieces. Put them in blocks of their own, or
   click them onto the computer to share its block. Either way they need a **Display Cable** or a
   **Peripheral Cable** (8 blocks) to work. A monitor faces you when you place it, in 16 directions like a sign.
@@ -93,10 +96,10 @@ settings in `untested/run`, so it can't harm the stable ones.
 - **Computers by radio**: fit a Redstone Shack SkyLink card, or put a TNC-1200 adapter box between a serial port and a radio. `radio` shows
   what it does, `radio say` and `radio listen` are for text, `radio photo` for photos, `radio network on` joins the
   computers' network over the air, and `radio screen` shows it all. A Telecopier joined straight to the card scans and prints.
-  Computers from before 0.8.1 get these commands when their system is installed again from the disc.
+  Computers from before 0.8.1 get these commands when their system is upgraded from the disc.
 - **Files on computers**: `open` shows or plays a file with the program that fits it, and so does a double click in Files. `view` shows PNG, JPEG, GIF
   and BMP pictures, `zip` and `unzip` pack and unpack, `play` plays `.wav` files, and `radio play` sends one through a radio card. Computers from
-  before 0.10.0 need their system installed again from the disc.
+  before 0.10.0 need their system upgraded from the disc.
 - **Printer**: join a Xerocks LX-300 to a serial port with a **Serial Cable** and click it with paper. `print FILE` prints a text or a picture,
   `ls | print -` prints what a command says, and the editor of the desktop has a Print button. Click the printer to take the pages. Use one in the
   air to read it, or put it in an item frame.
@@ -108,7 +111,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   Drives button in Files. It can write to USB drives and floppy discs, and only read CDs. MP3, OGG, FLAC and WAV sounds become WAV files that the
   computers can play, as good as the room on the disc allows (a minute of the best takes 5.3 MB), and large pictures get smaller. Switch Convert off to keep files as they are. Then
   `towav song.mp3` makes a WAV file of it on the computer itself, which takes about twice as long as the sound. So does opening it in Files.
-  Computers from before 0.11.1 only get this when their system is installed again from the disc.
+  Computers from before 0.11.1 only get this when their system is upgraded from the disc.
 - **USB receiver**: the Redstone Shack SmartStone needs no radio. An **Antenna Cable** goes straight into it, and a **USB Cable** (8 blocks) to the USB
   socket that every computer has. It hears from 500 kHz to 1766 MHz and cannot send. `radio scan` lists what is on the air, `radio pick`
   tunes to the nearest signal, and `radio screen` shows up to 8 MHz at once. Text and photos that it hears are decoded as with a card.
@@ -123,19 +126,19 @@ settings in `untested/run`, so it can't harm the stable ones.
   television: that is the VIDEO channel, before 2 and after 69. Click the buttons at the right of the set, or sneak and click for a close look.
 - **Camcorder**: use the Stony Handycart, and what you see goes out live on channel 3 to 13, for sets that aren't far away.
 - **Television on computers**: a Stony WinTV card has an antenna and a video socket, and the SmartStone gets television too. Open Television
-  on the desktop, or type `tv` (computers from before 0.9.0 need their system installed again from the disc). The video socket of the card also gives out the computer's own screen, so a transmitter can send that.
+  on the desktop, or type `tv` (computers from before 0.9.0 need their system upgraded from the disc). The video socket of the card also gives out the computer's own screen, so a transmitter can send that.
 - **Cables** find their own way along floors and walls and never go through a block. If there is no way, or not enough cable, they say so. Use a cable in the air to lay it by hand instead: click the points it should pass,
   sneak and click to take the last one away.
 - **Working on a computer**: you lean in and your hands turn the screwdriver and move the parts. Others see you type and use the mouse. Switch View Bobbing off to stay upright.
 - **Leaving a computer**: Shift+Esc steps away. Plain Esc goes to the program on its screen.
 - **Battery**: a laptop shows its charge on the taskbar. Click it for details. Computers from before 0.6.2 get this
-  when their system is installed again from the disc.
+  when their system is upgraded from the disc.
 - **Creative tab**: sorted by brand, with a banner above each. Buttons on the left show one kind of thing, the logos on the right jump to a brand,
   and the search field also finds brands and what a thing is for.
 - **Analog Serial Port** and **Serial Cable** (16 blocks): read and power any block from one of the four com ports.
 - **Drivers** for 24 kinds of redstone things, such as lamps, doors, rails, bells, dispensers, chests, daylight sensors and sculk sensors. `driver available` lists them.
 - **Automation**: `when chest above 80 lamp on` does something each time a sensor passes a number, and `automation add` keeps such a rule running, also
-  after a restart. Printing, drivers and automation need the system of 0.14.0, so install it again from the disc on older computers.
+  after a restart. Printing, drivers and automation need the system of 0.14.0, so upgrade older computers from the disc.
 - **Add-ons**: other mods can bring discs with software (`kompsos.atrf.api.SoftwareDisc`) and give computers files (`ComputerAddon`). Put the disc in the drive and
   pick its entry in the start menu. On computers whose system is older than 0.15.1, type `sh /drives/cd/install` instead.
 
@@ -159,7 +162,7 @@ supply. A computer that is picked up keeps its parts, and its item looks the way
 | `src/main/java/kompsos/atrf/vm` | The computer itself. Knows nothing about Minecraft |
 | `src/main/java/kompsos/atrf/block`, `client`, `net` | Blocks, what players see, and network messages |
 | `src/main/java/kompsos/atrf/dev`, `src/selftest` | The test world and the automatic check |
-| `minestone` | What Microbloc Minestone adds to Linux |
+| `minestone` | What Microbloc Minestone adds to Linux. `released` lists the fingerprints of all system files so far, for the upgrade. `buildMinestone` adds the new ones, so commit it together with `disk.img.gz` |
 | `tools/make_assets.py` | Draws the textures and writes the models and recipes |
 
 Other people's work is listed in [THIRD-PARTY.md](THIRD-PARTY.md).

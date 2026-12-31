@@ -5,9 +5,12 @@ import li.cil.sedna.device.block.ByteBufferBlockDevice;
 
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.zip.Deflater;
 import java.util.zip.GZIPOutputStream;
 
@@ -16,6 +19,7 @@ import java.util.zip.GZIPOutputStream;
  * itself format a new disk and copy the system over, so no other tools are needed.
  */
 public final class MinestoneBuilder {
+    private static final Set<String> NAMES_VERSION = Set.of("os-release", "motd", "issue");
     private static final int DISK_MB = Part.SEAGRAVEL_ROCK_40.amount;
 
     public static void main(String[] args) throws Exception {
@@ -26,8 +30,14 @@ public final class MinestoneBuilder {
             sources = walk.filter(Files::isRegularFile).toList();
         }
         for (Path file : sources) {
-            files.bytes("overlay/" + overlay.relativize(file).toString().replace('\\', '/'), Files.readAllBytes(file));
+            byte[] bytes = Files.readAllBytes(file);
+            if (NAMES_VERSION.contains(file.getFileName().toString())) bytes = new String(bytes, StandardCharsets.UTF_8).replace("@VERSION@", args[2]).getBytes(StandardCharsets.UTF_8);
+            files.bytes("overlay/" + overlay.relativize(file).toString().replace('\\', '/'), bytes);
         }
+
+        final Path released = overlay.resolveSibling("released");
+        final TreeSet<String> fingerprints = new TreeSet<>(Files.readAllLines(released));
+        files.bytes("released", (String.join("\n", fingerprints) + "\n").getBytes(StandardCharsets.UTF_8));
 
         final byte[] firmware;
         try (var in = Buildroot.getSednaFirmware()) {
@@ -47,6 +57,13 @@ public final class MinestoneBuilder {
             await(board, keyboard, log, "BUILD-OK\r\nEXIT-0");
             while (board.run(1_000_000, b -> log.append((char) b), keyboard)) ;
         }
+
+        final int before = fingerprints.size();
+        final List<String> built = log.toString().lines().filter(line -> line.startsWith("FINGERPRINT ")).map(line -> line.substring(12).strip()).toList();
+        if (built.size() < 500) throw new IllegalStateException("Only " + built.size() + " fingerprints");
+        fingerprints.addAll(built);
+        Files.writeString(released, String.join("\n", fingerprints) + "\n");
+        System.out.println(fingerprints.size() - before + " new fingerprints");
 
         Files.createDirectories(output);
         Files.write(output.resolve("firmware.bin"), firmware);

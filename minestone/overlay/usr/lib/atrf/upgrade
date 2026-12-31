@@ -1,0 +1,150 @@
+#!/bin/sh
+# Replaces the system on a disk and leaves everything else there alone. Used by setup.
+#   upgrade plan NEW OLD    finds out what to do and copies the new files to OLD/.upgrade. Changes nothing else.
+#   upgrade apply OLD       puts them in place. After a power cut, plan and apply again.
+# NEW is the running system, OLD the place where the disk is mounted. NEW/usr/lib/atrf/released has the
+# fingerprint of every system file that was ever released. That tells an old file from one that the player changed.
+#
+# What a line of OLD/.upgrade/plan means:
+#   put     a system file that is new, or that nobody changed
+#   swap    a program that the player changed. Theirs goes to /root/before-upgrade.
+#   aside   settings that the player changed. They stay, and the new ones get a name with .new
+#   busy    the player's command for a driver has the name of a new program, and stays
+#   drop    an unchanged system file that is gone in the new system
+#   driver  an installed driver that nobody changed
+#   package, service    marks a new package as installed, and starts its service with the computer
+PLACES="./bin ./boot ./etc ./lib ./sbin ./usr ./lib64 ./linuxrc ./ports ./drives"
+fail() { echo "$*" >&2; exit 1; }
+
+# prints DIR: a fingerprint and the name of every system file and link
+prints() {
+	( cd "$1" || exit
+	find $PLACES -type f -print0 2>/dev/null | xargs -0 sha1sum | sed 's#  \./#  #'
+	find $PLACES -type l -print0 2>/dev/null | xargs -0 ls -ld | sed 's#^.* \./\(.*\) -> \(.*\)$#link:\2  \1#' )
+}
+
+plan() {
+	new=${1%/} old=$2 work=$2/.upgrade lists=/tmp/upgrade # The lists are not on the disk, because it may be full.
+	rm -rf $lists; mkdir -p $lists
+	released=$new/usr/lib/atrf/released
+	[ -s "$released" ] || fail "The disc has no list of the released files."
+	if [ -f "$old/usr/lib/atrf/released" ] && [ $(wc -l < "$old/usr/lib/atrf/released") -gt $(wc -l < "$released") ]; then
+		fail "The system on this disk is newer than the one on the disc."
+	fi
+	# A folder that leads somewhere else can't be upgraded safely.
+	( cd "$new/" && find $PLACES -type d ) > $lists/folders
+	while read -r d; do
+		if [ -L "$old/$d" ] || { [ -e "$old/$d" ] && [ ! -d "$old/$d" ]; }; then fail "${d#.} on this disk is not a normal folder any more."; fi
+	done < $lists/folders
+
+	# After a power cut, what was decided before still counts.
+	[ "$3" = again ] && [ -f "$work/decided" ] || rm -rf "$work"
+	rm -rf "$work/new" "$work/ready"
+	mkdir -p "$work/new" "$work/before" || return 1
+	if [ ! -f "$work/decided" ]; then
+		type=$(cat "$old/etc/minestone-type" 2>/dev/null || echo workstation)
+		for f in "$new"/usr/share/packages/*; do
+			p=${f##*/}; service=; . "$f"
+			# A package that was removed stays removed. One that is new comes along, but not to a minimal system.
+			if [ -d "$old/etc/packages" ] && [ ! -f "$old/etc/packages/$p" ] && { [ -f "$old/usr/share/packages/$p" ] || [ "$type" = minimal ]; }; then
+				echo "without $p"
+			elif [ ! -f "$old/etc/packages/$p" ]; then
+				echo "package $p"
+				[ "$type" = server ] && [ -n "$service" ] && echo "service $service"
+			fi
+		done > $lists/decided
+		n=; while [ -e "$old/root/before-upgrade$n" ]; do n=$((${n:-1} + 1)); done
+		echo "before before-upgrade$n" >> $lists/decided
+		cp $lists/decided "$work/decided.part" && mv "$work/decided.part" "$work/decided" || return 1
+	fi
+	before=$(sed -n 's/^before //p' "$work/decided")
+	for p in $(sed -n 's/^without //p' "$work/decided"); do
+		. "$new/usr/share/packages/$p"
+		for f in $files; do echo "${f#/}"; done
+	done > $lists/skip
+
+	prints "$new/" > $lists/prints.new; prints "$old" > $lists/prints.old
+	for f in $lists/prints.new $lists/prints.old; do
+		grep -q '  bin/busybox$' "$f" && grep -q '^link:.*  usr/bin/awk$' "$f" || fail "The system on this disk could not be read."
+	done
+	awk '
+	function mine(p) { return p ~ /^etc\/(hostname|minestone-type|minestone-start|passwd|shadow|group|automation|factory|(packages|drivers)\/.*)$/ }
+	FILENAME ~ /skip$/ { skip[$1] = 1; next }
+	{ i = index($0, "  "); print_ = substr($0, 1, i - 1); p = substr($0, i + 2) }
+	FILENAME ~ /released$/ { known[print_ SUBSEP p] = 1; next }
+	FILENAME ~ /prints.old$/ { old[p] = print_; next }
+	{ new[p] = print_ }
+	END {
+		for (p in new) {
+			if ((p in skip) || mine(p)) continue
+			if (!(p in old)) print "put " p
+			else if (old[p] == new[p]) continue
+			else if ((old[p] SUBSEP p) in known) print "put " p
+			else if (p ~ /^etc\// && p !~ /^etc\/init.d\//) print "aside " p
+			else print "swap " p
+		}
+		for (p in old) {
+			if (!(p in new) && !mine(p) && ((old[p] SUBSEP p) in known)) print "drop " p
+			if (p !~ /^etc\/drivers\/[^\/]*$/) continue
+			q = "usr/share/drivers/" substr(p, 13)
+			if ((q in new) && new[q] != old[p] && ((old[p] SUBSEP q) in known)) print "driver " substr(p, 13)
+		}
+	}' $lists/skip "$released" $lists/prints.old $lists/prints.new > $lists/found || return 1
+	sort $lists/found | while read -r what p; do
+		[ $what = swap ] && [ -f "$old/$p" ] && grep -q '^exec /usr/lib/atrf/run ' "$old/$p" && what=busy
+		echo "$what $p"
+	done > $lists/plan
+	grep -E '^(package|service) ' "$work/decided" >> $lists/plan
+
+	cp $lists/plan "$work/plan" || return 1
+
+	# Copy first, so that a full disk is noticed while nothing has changed yet.
+	while read -r what p; do
+		from=$p
+		case $what in
+		put|swap|aside) ;;
+		driver) from=usr/share/drivers/$p; p=etc/drivers/$p ;;
+		*) continue ;;
+		esac
+		[ ! -d "$old/$p" ] || [ -L "$old/$p" ] || fail "/$p on this disk is a folder. The new system has a file with that name."
+		case $p in */*) mkdir -p "$work/new/${p%/*}" ;; esac
+		cp -a "$new/$from" "$work/new/$p" || return 1
+		[ $what = swap ] || continue
+		[ -e "$work/before/$p" ] || [ -e "$old/root/$before/$p" ] && continue
+		mkdir -p "$work/before/${p%/*}"
+		cp -a "$old/$p" "$work/before/$p.part" && mv "$work/before/$p.part" "$work/before/$p" || return 1
+	done < $lists/plan || return 1
+	sync
+	touch "$work/ready"
+}
+
+apply() {
+	old=$1 work=$1/.upgrade
+	[ -f "$work/ready" ] || fail "There is nothing to apply."
+	# What the player changed is safe before anything of it is replaced.
+	if [ -n "$(find "$work/before" ! -type d | head -n 1)" ]; then
+		before=$old/root/$(sed -n 's/^before //p' "$work/decided")
+		mkdir -p "$before" && cp -a "$work/before/." "$before/" || return 1
+	fi
+	mkdir -p "$old/etc/packages" "$old/etc/init.d" "$old/srv/files" "$old/var/mail"
+	[ -f "$old/etc/minestone-type" ] || echo workstation > "$old/etc/minestone-type"
+	sync
+	while read -r what p; do
+		case $p in */*) [ $what = driver ] || mkdir -p "$old/${p%/*}" ;; esac
+		case $what in
+		put|swap) mv -Tf "$work/new/$p" "$old/$p" || return 1 ;;
+		aside) mv -Tf "$work/new/$p" "$old/$p.new" || return 1 ;;
+		driver) mv -Tf "$work/new/etc/drivers/$p" "$old/etc/drivers/$p" || return 1 ;;
+		drop) rm -f "$old/$p" ;;
+		package) touch "$old/etc/packages/$p" ;;
+		service) ln -sf "$p" "$old/etc/init.d/S80$p" ;;
+		esac
+	done < "$work/plan" || return 1
+	sync
+}
+
+case "$1" in
+plan) plan "$2" "$3" "$4" || fail "The new files could not be copied. The disk may be full." ;;
+apply) apply "$2" || fail "Some files could not be replaced." ;;
+*) fail "use plan or apply" ;;
+esac

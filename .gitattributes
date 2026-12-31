@@ -7,3 +7,4 @@ minestone/overlay/** text eol=lf
 *.png binary
 *.jar binary
 *.bin binary
+minestone/released text eol=lf merge=union

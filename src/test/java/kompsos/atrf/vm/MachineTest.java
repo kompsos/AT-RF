@@ -191,6 +191,172 @@ class MachineTest {
         await(() -> machine.terminal().text().contains("AmberBIOS"), "the restart");
     }
 
+    /** Writes a system of an earlier release to a disk. They are in the tags of the repository. */
+    private Path released(String tag, String name) throws Exception {
+        final Path disk = dir.resolve(name);
+        final Process git = new ProcessBuilder("git", "show", tag + ":src/main/resources/minestone/disk.img.gz").redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        try (var in = new java.util.zip.GZIPInputStream(git.getInputStream())) {
+            java.nio.file.Files.copy(in, disk);
+        } catch (java.io.IOException e) {
+            org.junit.jupiter.api.Assumptions.abort("There is no " + tag + " in this clone");
+        }
+        return disk;
+    }
+
+    private void startFromDisc() throws Exception {
+        machine.setDisc(dir.resolve(Machine.discFile()));
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("Press Enter to start from the disc"), "the question");
+        type("");
+        await(() -> machine.terminal().text().contains("Press Enter to begin"), "setup");
+        type("");
+    }
+
+    private void waitForSystem(String prompt) throws Exception {
+        machine.setDisc(null);
+        type("");
+        await(() -> machine.terminal().text().contains("BIOS"), "the restart");
+        await(() -> machine.terminal().text().contains(prompt), "the new system");
+    }
+
+    /** The disc has to start although the disk has a system too, and the files on the disk have to survive. */
+    @Test
+    void upgradesOldSystems() throws Exception {
+        for (String tag : List.of("v0.4.0", "v0.15.1")) {
+            ports.keyboard = true;
+            ports.setDevice(0, "minecraft:redstone_lamp");
+            machine = new Machine(MachineSpec.factory(released(tag, tag + ".img")), ports);
+            machine.switchOn();
+            await(() -> machine.terminal().text().contains(":~#"), "the old system");
+            run("echo diary > /root/diary; system name library; driver install lamp; driver attach lamp com1", "Use it with: lamp");
+            run("echo '# mine' >> /usr/bin/hardware; package remove jobs", "Removed jobs");
+            type("poweroff");
+            await(() -> !machine.isOn(), "poweroff");
+
+            startFromDisc();
+            await(() -> machine.terminal().text().contains("Press Enter to use this disk"), "disks");
+            type("");
+            await(() -> machine.terminal().text().contains("Upgrade, keep my files"), "the choice");
+            type("1");
+            await(() -> machine.terminal().text().contains("Type yes to upgrade"), "the check");
+            System.out.println(machine.terminal().text());
+            assertTrue(machine.terminal().text().contains("/usr/bin/hardware"));
+            type("yes");
+            await(() -> machine.terminal().text().contains("Press Enter to restart"), "the upgrade");
+            waitForSystem("library:~#");
+            run("cat /root/diary; grep -c mine /root/before-upgrade/usr/bin/hardware; ls -d /.upgrade", "diary\n1\nls:");
+            run("ls /usr/bin/automation; package list", "/usr/bin/automation");
+            assertTrue(machine.terminal().text().contains("jobs      Runs commands at set times         on the install disc"));
+            type("lamp on");
+            await(() -> ports.out(0) == 15, "lamp on");
+            machine.close().get();
+        }
+    }
+
+    /** Pulls the plug in the middle of an upgrade of the oldest system. */
+    @Test
+    void goesOnWithAnUpgrade() throws Exception {
+        ports.keyboard = true;
+        final MachineSpec factory = MachineSpec.factory(released("v0.1.0", "old.img"));
+        final MachineSpec.Disk storage = new MachineSpec.Disk(Part.WESTERN_DIGGITAL_CAVERN_80, dir.resolve("storage.img"), false);
+        machine = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), factory.cpu(), factory.ram(), List.of(storage, factory.disks().getFirst()), factory.video()), ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains(":~#"), "the old system");
+        run("echo diary > /root/diary; echo library > /etc/hostname; sync; echo saved", "saved");
+        type("poweroff");
+        await(() -> !machine.isOn(), "poweroff");
+
+        startFromDisc();
+        await(() -> machine.terminal().text().contains("Number of the disk"), "disks");
+        type("2");
+        await(() -> machine.terminal().text().contains("Upgrade, keep my files"), "the choice");
+        type("1");
+        await(() -> machine.terminal().text().contains("Type yes to upgrade"), "the check");
+        type("yes");
+        final Path image = factory.disks().getFirst().image();
+        await(() -> label(image).equals("upgrading"), "the new name of the disk");
+        machine.pullPlug();
+        await(() -> !machine.isOn(), "the power cut");
+
+        machine.setDisc(null);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains("The upgrade of disk 2 is not finished"), "a warning");
+        machine.setDisc(dir.resolve(Machine.discFile()));
+        await(() -> machine.terminal().text().contains("Press Enter to begin"), "setup");
+        type("");
+        await(() -> machine.terminal().text().contains("an unfinished upgrade"), "disks");
+        type("2");
+        await(() -> machine.terminal().text().contains("Go on with the upgrade"), "the choice");
+        type("1");
+        await(() -> machine.terminal().text().contains("Press Enter to restart"), "the upgrade");
+        waitForSystem("library:~#");
+        run("cat /root/diary; ls /usr/bin/automation; package list | grep -c installed", "diary\n/usr/bin/automation\n5");
+        machine.close().get();
+    }
+
+    /** A laptop without any room left. Nothing may change. */
+    @Test
+    void refusesToUpgradeAFullDisk() throws Exception {
+        final Path image = released("v0.11.1", "laptop.img");
+        ports.keyboard = ports.mouse = true;
+        machine = new Machine(MachineSpec.laptop(image), ports);
+        machine.switchOn();
+        await(() -> machine.graphics(), "the old desktop");
+        ticks(300);
+        machine.type("\033[21~".getBytes());
+        await(() -> !machine.graphics() && machine.terminal().text().contains(":~#"), "the command line");
+        run("echo diary > /root/diary; dd if=/dev/zero of=/root/big bs=64k 2>&1 | tail -1; df / | tail -1", "100%");
+        type("poweroff");
+        await(() -> !machine.isOn(), "poweroff");
+
+        startFromDisc();
+        await(() -> machine.terminal().text().contains("Press Enter to use this disk"), "disks");
+        type("");
+        await(() -> machine.terminal().text().contains("Upgrade, keep my files"), "the choice");
+        type("1");
+        await(() -> machine.terminal().text().contains("Nothing was changed"), "the end");
+        System.out.println(machine.terminal().text());
+        assertTrue(machine.terminal().text().contains("The disk may be full"));
+        assertEquals("minestone", label(image));
+        type("");
+        await(() -> !machine.isOn(), "poweroff");
+    }
+
+    private static String label(Path image) {
+        try (var file = java.nio.file.Files.newByteChannel(image)) {
+            final var name = java.nio.ByteBuffer.allocate(9);
+            file.position(1024 + 120).read(name);
+            return new String(name.array());
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** Installs over a system. The other disk has one too, and must stay as it is. */
+    @Test
+    void reinstallsOverASystem() throws Exception {
+        ports.keyboard = true;
+        final MachineSpec factory = MachineSpec.factory(dir.resolve("one.img"));
+        machine = new Machine(new MachineSpec(factory.model(), factory.chassis(), factory.power(), factory.cpu(), factory.ram(),
+                List.of(factory.disks().getFirst(), new MachineSpec.Disk(Part.SEAGRAVEL_ROCK_40, dir.resolve("two.img"), true)), factory.video()), ports);
+        startFromDisc();
+        await(() -> machine.terminal().text().contains("Number of the disk"), "disks");
+        type("1");
+        await(() -> machine.terminal().text().contains("Erase the disk and install"), "the choice");
+        type("2");
+        await(() -> machine.terminal().text().contains("What kind of installation"), "types");
+        type("1");
+        await(() -> machine.terminal().text().contains("Name [minestone]"), "name");
+        type("fresh");
+        await(() -> machine.terminal().text().contains("Type yes to install"), "summary");
+        type("yes");
+        await(() -> machine.terminal().text().contains("Press Enter to restart"), "the end of setup");
+        waitForSystem("fresh:~#");
+        run("system; disk list", "type  minimal");
+        assertTrue(machine.terminal().text().contains("2  Seagravel ST-Rock 40 MB  Microbloc Minestone"));
+        machine.close().get();
+    }
+
     @Test
     void serverStartsWithItsServices() throws Exception {
         ports.keyboard = true;

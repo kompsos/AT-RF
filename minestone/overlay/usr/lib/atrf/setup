@@ -18,10 +18,10 @@ progress() {
 stop() { page "Setup could not go on"; echo "  $1"; ask "Press Enter to switch off."; poweroff; sleep 60; }
 
 page "Welcome"
-echo "  This puts Microbloc Minestone on a hard disk of this computer:"
+echo "  This puts Microbloc Minestone on a hard disk of this computer, or upgrades it:"
 echo "  $(cat $HARDWARE/computer)"
 echo
-echo "  You choose what kind of installation it becomes, and give the computer a name."
+echo "  An upgrade keeps your files. A new installation starts with an empty disk."
 ask "Press Enter to begin, or type s for a command line."
 [ "$answer" = s ] && { clear; echo "Type exit to go back to setup."; exec /bin/login -f root; }
 
@@ -30,11 +30,65 @@ set -- $(hard_disks)
 while :; do
 	page "1 of 3   Which disk?"
 	for d in "$@"; do printf '  %s%s%s  %-34s %s\n' "$B" $(number_of $d) "$N" "$(name_of $d)" "$(holds $d)"; done
-	echo; echo "  Everything on the disk you choose is erased."
+	echo; echo "  Nothing changes yet."
 	[ $# = 1 ] && ask "Press Enter to use this disk." || ask "Number of the disk:"
 	[ $# = 1 ] && { disk=$1; break; }
 	disk=$(device_of "$answer")
 	[ -n "$disk" ] && echo "$*" | grep -qw "$disk" && break
+done
+
+# The computer won't start from the disk until an upgrade is complete. The disc goes on with it instead.
+upgrade() {
+	old=/tmp/to; mkdir -p $old
+	page "Upgrade"
+	echo "  Checking the system on $(name_of $disk)."
+	echo "  This takes about a minute. Nothing changes yet."; echo
+	mount -t ext2 /dev/$disk $old || stop "The disk could not be opened."
+	again=; [ "$(label_of $disk)" = upgrading ] && again=again
+	if ! why=$(/usr/lib/atrf/upgrade plan / $old $again 2>&1); then
+		[ -n "$again" ] || rm -rf $old/.upgrade
+		umount $old
+		page "Setup could not go on"
+		echo "  $(echo "$why" | tail -n 1)"
+		[ -n "$again" ] && echo "  The upgrade is still not finished." || echo "  Nothing was changed."
+		ask "Press Enter to switch off."; poweroff; sleep 60
+	fi
+	list() { grep "^$1 " $old/.upgrade/plan | head -n 3 | while read -r what p; do echo "    /$p"; done; more=$(grep -c "^$1 " $old/.upgrade/plan); [ $more -le 3 ] || echo "    and $((more - 3)) more"; }
+	has() { grep -q "^$1 " $old/.upgrade/plan; }
+	page "Ready to upgrade"
+	echo "  $(name_of $disk) gets Microbloc Minestone $(. /etc/os-release; echo $VERSION)."
+	echo "  Your files, programs, drivers and settings stay."
+	has swap && { echo; echo "  You changed these. Yours go to /root/$(sed -n 's/^before //p' $old/.upgrade/decided):"; list swap; }
+	has aside && { echo; echo "  You changed these too. They stay, and the new ones end in .new:"; list aside; }
+	has busy && { echo; echo "  Your driver commands keep these names, so the new programs are left out:"; list busy; }
+	if [ -z "$again" ]; then
+		ask "Type yes to upgrade:"
+		[ "$answer" = yes ] || { rm -rf $old/.upgrade; umount $old; exit 0; }
+	fi
+	page "Upgrading"
+	echo "  Leave the computer on."
+	umount $old; sync
+	name_disk $disk upgrading
+	mount -t ext2 /dev/$disk $old || stop "The disk could not be opened. Start from the disc again to go on."
+	why=$(/usr/lib/atrf/upgrade apply $old 2>&1) || { umount $old; stop "$(echo "$why" | tail -n 1) Start from the disc again to go on."; }
+	rm -rf $old/.upgrade
+	finish_copy $disk
+	page "Finished"
+	echo "  $(name_of $disk) has the new system, and your files are still there."
+	echo "  You can take the disc out now."
+	ask "Press Enter to restart."
+	reboot
+	sleep 60
+}
+while :; do
+	case "$(label_of $disk)" in
+	minestone) page "This disk has a system on it"; echo "  ${B}1${N}  Upgrade, keep my files" ;;
+	upgrading) page "An upgrade of this disk was not finished"; echo "  ${B}1${N}  Go on with the upgrade, keep my files" ;;
+	*) break ;;
+	esac
+	echo; echo "  ${B}2${N}  Erase the disk and install"
+	ask "Number:"
+	case "$answer" in 1) upgrade ;; 2) break ;; esac
 done
 
 while :; do

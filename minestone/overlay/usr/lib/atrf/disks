@@ -11,6 +11,7 @@ holds() {
 	case "$(label_of $1)" in
 		minestone) echo "Microbloc Minestone" ;;
 		storage) echo "storage" ;;
+		upgrading) echo "an unfinished upgrade" ;;
 		"") echo "blank" ;;
 		*) echo "something else" ;;
 	esac
@@ -40,9 +41,11 @@ copy_system() {
 	umount $from
 }
 
+# name_disk DISK NAME: only for a disk that isn't open.
+name_disk() { printf '%s\000' "$2" | dd of=/dev/$1 bs=1 seek=1144 conv=notrunc 2>/dev/null; sync; }
+
 # finish_copy DISK: makes the computer start from it. Only a complete copy gets the name that the BIOS looks for.
 finish_copy() {
 	umount /tmp/to; sync
-	printf 'minestone\000' | dd of=/dev/$1 bs=1 seek=1144 conv=notrunc 2>/dev/null
-	sync
+	name_disk $1 minestone
 }

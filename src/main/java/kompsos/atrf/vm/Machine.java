@@ -41,7 +41,7 @@ public final class Machine {
     /** Where an ext2 file system keeps its name. */
     private static final int LABEL_OFFSET = 1024 + 120;
     private static final String LINE = "\u001b[37m%-14s\u001b[1m%s\u001b[0m\r\n";
-    private static final String SYSTEM_LABEL = "minestone";
+    private static final String SYSTEM_LABEL = "minestone", UPGRADE_LABEL = "upgrading";
 
     private static final ExecutorService WORKERS = Executors.newFixedThreadPool(
             Math.max(2, Runtime.getRuntime().availableProcessors() / 2),
@@ -69,6 +69,10 @@ public final class Machine {
     private int postTick;
     private int bootDisk;
     private boolean fromDisc;
+    /** A disk with an upgrade that didn't get to its end, or -1. */
+    private int unfinished = -1;
+    /** The only disk that the firmware may see, or -1 for all of them. It would start the first system it finds. */
+    private volatile int onlyDisk = -1;
     private volatile boolean discInUse;
     private volatile Path disc;
     private final DiscDrive drive = new DiscDrive();
@@ -346,12 +350,18 @@ public final class Machine {
         }
         ports.network.tick();
         ports.modem.tick();
-        if (board != null && !board.run(spec.cpu().hz() / TICKS_PER_SECOND, terminal::write, keyboard)) {
+        if (board != null && !board.run(spec.cpu().hz() / TICKS_PER_SECOND, this::print, keyboard)) {
             final boolean again = board.wantsRestart();
             stopBoard();
             if (again) start();
             else power = Power.OFF;
         }
+    }
+
+    /** The firmware says nothing, so the first word comes from Linux, which needs all the disks. */
+    private void print(int character) {
+        onlyDisk = -1;
+        terminal.write(character);
     }
 
     private void start() {
@@ -363,11 +373,12 @@ public final class Machine {
     }
 
     private Board createBoard() throws IOException {
+        onlyDisk = fromDisc ? spec.disks().size() : bootDisk;
         final BlockDevice[] media = new BlockDevice[spec.disks().size() + 1];
-        media[spec.disks().size()] = new CountingDisk(drive);
+        media[spec.disks().size()] = new CountingDisk(drive, spec.disks().size());
         for (int i = 0; i < spec.disks().size(); i++) {
             final MachineSpec.Disk disk = spec.disks().get(i);
-            media[i] = new CountingDisk(ByteBufferBlockDevice.createFromFile(disk.image().toFile(), disk.part().amount * 1024L * 1024, false));
+            media[i] = new CountingDisk(ByteBufferBlockDevice.createFromFile(disk.image().toFile(), disk.part().amount * 1024L * 1024, false), i);
         }
         gpu = Gpu.of(spec.video());
         sound.fit(spec.card(Part.Role.SOUND));
@@ -382,7 +393,7 @@ public final class Machine {
         nics.add(ports.radio);
         try (InputStream firmware = resource("firmware.bin")) {
             return new Board(firmware.readAllBytes(), 8192, spec.cpu().hz(), spec.ramMb(), files,
-                    fromDisc ? spec.disks().size() : bootDisk, fromDisc ? " atrf.install" : spec.model().server() ? " atrf.type=server" : "", gpu, nics.toArray(Nic[]::new), media);
+                    onlyDisk, fromDisc ? " atrf.install" : spec.model().server() ? " atrf.type=server" : "", gpu, nics.toArray(Nic[]::new), media);
         }
     }
 
@@ -404,12 +415,19 @@ public final class Machine {
 
     /** Index of the first disk with a system on it, or -1. Minestone names the disks it can start from. */
     private int findBootDisk() throws IOException {
+        final int disk = find(SYSTEM_LABEL);
+        unfinished = disk < 0 ? find(UPGRADE_LABEL) : -1;
+        return disk;
+    }
+
+    /** Index of the first disk with this name, or -1. */
+    private int find(String name) throws IOException {
         for (int i = 0; i < spec.disks().size(); i++) {
-            final ByteBuffer label = ByteBuffer.allocate(SYSTEM_LABEL.length());
+            final ByteBuffer label = ByteBuffer.allocate(name.length());
             try (var file = Files.newByteChannel(spec.disks().get(i).image())) {
                 file.position(LABEL_OFFSET).read(label);
             }
-            if (new String(label.array(), StandardCharsets.US_ASCII).equals(SYSTEM_LABEL)) return i;
+            if (new String(label.array(), StandardCharsets.US_ASCII).equals(name)) return i;
         }
         return -1;
     }
@@ -498,6 +516,7 @@ public final class Machine {
                 terminal.print("\r\nPress Enter to start from the disc.\r\n\u0007");
             } else if (fromDisc) terminal.print("\r\n\u001b[1;32mStarting from the disc\u001b[0m\r\n\u0007");
             else if (bootDisk >= 0) terminal.print("\r\n\u001b[1;32mStarting Microbloc Minestone\u001b[0m\r\n\u0007");
+            else if (unfinished >= 0) terminal.print("\r\n\u001b[1;31mThe upgrade of disk " + (unfinished + 1) + " is not finished.\u001b[0m\r\nPut in the install disc to go on. The files are safe.\r\n\u0007");
             else terminal.print("\r\n\u001b[1;31m" + (spec.disks().isEmpty() ? "No disk found." : "No system found on any disk.")
                     + "\u001b[0m\r\nPut in the install disc, or switch off and fit a disk with a system on it.\r\n\u0007");
         } else if (t > 80 && drive.loaded != null) {
@@ -556,7 +575,7 @@ public final class Machine {
             try {
                 final long deadline = System.nanoTime() + SHUTDOWN_NANOS;
                 if (board != null && board.requestPowerOff()) {
-                    while (board.run(1_000_000, terminal::write, keyboard) && System.nanoTime() < deadline) ;
+                    while (board.run(1_000_000, this::print, keyboard) && System.nanoTime() < deadline) ;
                 }
             } catch (Throwable e) {
                 LOG.error("Could not shut down cleanly", e);
@@ -604,12 +623,7 @@ public final class Machine {
 
         @Override
         public InputStream getInputStream(long offset) {
-            return image != null ? overlay.getInputStream(offset) : new InputStream() { // Nothing but zeros.
-                @Override
-                public int read() {
-                    return 0;
-                }
-            };
+            return image != null ? overlay.getInputStream(offset) : nothing();
         }
 
         @Override
@@ -624,12 +638,24 @@ public final class Machine {
         public void close() {} // The disc stays in the drive when the computer goes off.
     }
 
+    /** Nothing but zeros. */
+    private static InputStream nothing() {
+        return new InputStream() {
+            @Override
+            public int read() {
+                return 0;
+            }
+        };
+    }
+
     /** Passes everything through to the real disk image and counts the accesses. */
     private final class CountingDisk implements BlockDevice {
         private final BlockDevice inner;
+        private final int number;
 
-        CountingDisk(BlockDevice inner) {
+        CountingDisk(BlockDevice inner, int number) {
             this.inner = inner;
+            this.number = number;
         }
 
         @Override
@@ -645,6 +671,7 @@ public final class Machine {
         @Override
         public InputStream getInputStream(long offset) {
             diskAccesses++;
+            if (onlyDisk >= 0 && onlyDisk != number) return nothing();
             return inner.getInputStream(offset);
         }
 

@@ -115,7 +115,7 @@ tasks.register('buildMinestone', JavaExec) {
     description = 'Rebuilds src/main/resources/minestone/disk.img.gz'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'kompsos.atrf.vm.MinestoneBuilder'
-    args file('minestone/overlay').absolutePath, file('src/main/resources/minestone').absolutePath
+    args file('minestone/overlay').absolutePath, file('src/main/resources/minestone').absolutePath, mod_version
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
 }
 
