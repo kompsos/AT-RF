@@ -192,6 +192,7 @@
 8a1219e6ce53e87553bac0059751bbb7bc2968f8  etc/issue
 8a4c76ba99e8aaabbfd4148cc00a884a9e662bb5  etc/sharing.conf
 8b1164ab23c5e62764cfd2259ede047989999e6f  usr/bin/when
+8b16da15b5f15fc7aac8eb72a8885398c03cdd67  usr/lib/atrf/upgrade
 8b173934e7d71baa5da7e3c45494e0b3c7ab1155  usr/share/songs/play.c
 8b379d47e71cd0b1955ef497922b2ae561fe7d67  usr/lib/lua/5.4/posix/stdlib.so
 8bd18a5fab4222f3a32db674b5c5418e47d24f0b  usr/bin/minestone-help
@@ -273,6 +274,7 @@ d6b1566d62b3debd175ef36cbfd09a9f5051ceb5  usr/share/desktop/radio.c
 d77f253c9fcd148f67fef54ff1f1a7d06afabe03  usr/bin/minestone-help
 d7cd2dcfc76d59008bd49fd3ede0371212204024  usr/share/keymaps/dvorak.bmap
 d824116d8731b96e36963cd4cc3356c436780780  usr/bin/view
+d8534550d3d99a965ca60580aaca431431259911  usr/lib/atrf/released
 d9aab2bce392a96daea4ae089ea6777ff5be1103  lib/libgcc_s.so.1
 da355cea73500f03e366a2ee4abc6b1eff75ff5d  usr/bin/network
 da39a3ee5e6b4b0d3255bfef95601890afd80709  etc/packages/desktop

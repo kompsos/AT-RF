@@ -159,6 +159,10 @@ public final class SoundCard {
     static final class Samples {
         private int half = -1;
 
+        void forget() {
+            half = -1;
+        }
+
         void read(byte[] bytes, java.util.function.IntConsumer to) {
             for (byte b : bytes) {
                 if (half < 0) half = b & 255;
@@ -173,7 +177,7 @@ public final class SoundCard {
     synchronized void silence() {
         for (int i = 0; i < VOICES; i++) voices[i] = new Voice();
         count = slowLast = 0;
-        samples.half = -1;
+        samples.forget();
         held = voicesBefore = 0;
         rest = "";
     }
@@ -185,6 +189,7 @@ public final class SoundCard {
         if (silent) {
             guess = index = 0;
             voicesBefore = 0;
+            samples.forget(); // The next sound starts anew, also after one that ended in the middle of a sample.
             return null;
         }
         if (recordings) return fine();

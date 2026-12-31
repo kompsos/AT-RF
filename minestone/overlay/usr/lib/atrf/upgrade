@@ -39,7 +39,7 @@ plan() {
 
 	# After a power cut, what was decided before still counts.
 	[ "$3" = again ] && [ -f "$work/decided" ] || rm -rf "$work"
-	rm -rf "$work/new" "$work/ready"
+	rm -rf "$work/new" "$work/ready" "$work/reserve"
 	mkdir -p "$work/new" "$work/before" || return 1
 	if [ ! -f "$work/decided" ]; then
 		type=$(cat "$old/etc/minestone-type" 2>/dev/null || echo workstation)
@@ -114,6 +114,7 @@ plan() {
 		mkdir -p "$work/before/${p%/*}"
 		cp -a "$old/$p" "$work/before/$p.part" && mv "$work/before/$p.part" "$work/before/$p" || return 1
 	done < $lists/plan || return 1
+	head -c 131072 /dev/zero > "$work/reserve" || return 1 # For the folders and names that apply makes.
 	sync
 	touch "$work/ready"
 }
@@ -121,10 +122,15 @@ plan() {
 apply() {
 	old=$1 work=$1/.upgrade
 	[ -f "$work/ready" ] || fail "There is nothing to apply."
+	rm -f "$work/reserve"
 	# What the player changed is safe before anything of it is replaced.
 	if [ -n "$(find "$work/before" ! -type d | head -n 1)" ]; then
 		before=$old/root/$(sed -n 's/^before //p' "$work/decided")
-		mkdir -p "$before" && cp -a "$work/before/." "$before/" || return 1
+		mkdir -p "$before" || return 1
+		# A second name for each file needs no room.
+		( cd "$work/before" && find . | while read -r f; do
+			if [ -d "$f" ] && [ ! -L "$f" ]; then mkdir -p "$before/$f"; else [ -e "$before/$f" ] || [ -L "$before/$f" ] || ln "$f" "$before/$f"; fi || exit 1
+		done ) || return 1
 	fi
 	mkdir -p "$old/etc/packages" "$old/etc/init.d" "$old/srv/files" "$old/var/mail"
 	[ -f "$old/etc/minestone-type" ] || echo workstation > "$old/etc/minestone-type"

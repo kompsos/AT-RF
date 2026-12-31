@@ -86,6 +86,19 @@ class SoundCardTest {
         }
     }
 
+    /** A sound with half a sample at its end must not turn the next one into noise. */
+    @Test
+    void halfASampleHarmsNothing() {
+        final SoundCard card = new SoundCard();
+        fitted = Part.CREEPTIVE_NOTEBLASTER;
+        card.fit(fitted);
+        card.record(new byte[2001]);
+        for (int i = 0; i < 3000 && card.tick() != null; i++) ;
+        assertNull(card.tick());
+        final short[] all = play(card, 1000, false, 1102);
+        assertTrue(clean(all, 1000, all.length - 1000, 1000, 44_100) > 34);
+    }
+
     @Test
     void theOldestCardPlaysNoRecordings() {
         fitted = Part.ADLITH_MUSIC;

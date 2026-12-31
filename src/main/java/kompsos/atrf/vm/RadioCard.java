@@ -175,6 +175,7 @@ public final class RadioCard extends Nic {
     private synchronized void quiet() {
         soundCount = slowLast = 0;
         soundRuns = false;
+        samples.forget();
     }
 
     /** The next tick of recorded sound, or null. It starts once enough is there, so that it doesn't stutter. */
@@ -183,7 +184,10 @@ public final class RadioCard extends Nic {
         soundBefore = soundCount;
         if (soundCount == 0) soundRuns = false;
         else if (soundCount >= Tone.TICK * 2 * 8 || all) soundRuns = true;
-        if (!soundRuns) return null;
+        if (!soundRuns) {
+            if (soundCount == 0) samples.forget(); // The next sound starts anew.
+            return null;
+        }
         final short[] out = new short[Tone.TICK * 2];
         for (int i = 0; i < out.length && soundCount > 0; i++, soundCount--) {
             out[i] = (short) (sound[soundFirst] * 25 / 32);

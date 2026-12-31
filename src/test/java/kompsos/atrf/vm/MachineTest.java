@@ -294,6 +294,36 @@ class MachineTest {
         machine.close().get();
     }
 
+    /** What the player changed is as large as the room that is left. It must not need that room twice. */
+    @Test
+    void upgradesWithLittleRoom() throws Exception {
+        ports.keyboard = true;
+        final MachineSpec spec = MachineSpec.factory(released("v0.15.1", "little.img"));
+        machine = new Machine(spec, ports);
+        machine.switchOn();
+        await(() -> machine.terminal().text().contains(":~#"), "the old system");
+        run("yes '# what the player wrote into this program, line by line' | head -c 4000000 >> /usr/bin/hardware; echo mine >> /usr/bin/hardware; echo $((1+1))ok", "2ok");
+        // Room for the new files and one copy of the changed one, but not for two.
+        run("n=$(df -k / | tail -1 | awk '{print $4}'); echo free $n; dd if=/dev/zero of=/root/big bs=1k count=$((n - 4500)) 2>/dev/null; df -k / | tail -1; echo $((1+2))ok", "3ok");
+        System.out.println(machine.terminal().text());
+        type("poweroff");
+        await(() -> !machine.isOn(), "poweroff");
+
+        startFromDisc();
+        await(() -> machine.terminal().text().contains("Press Enter to use this disk"), "disks");
+        type("");
+        await(() -> machine.terminal().text().contains("Upgrade, keep my files"), "the choice");
+        type("1");
+        await(() -> machine.terminal().text().contains("Type yes to upgrade"), "the check", 6000);
+        type("yes");
+        await(() -> machine.terminal().text().contains("Press Enter to"), "the end", 6000);
+        System.out.println(machine.terminal().text());
+        assertTrue(machine.terminal().text().contains("Press Enter to restart"));
+        waitForSystem("minestone:~#");
+        run("tail -c 5 /root/before-upgrade/usr/bin/hardware; ls -d /.upgrade", "mine\nls:");
+        machine.close().get();
+    }
+
     /** A laptop without any room left. Nothing may change. */
     @Test
     void refusesToUpgradeAFullDisk() throws Exception {
@@ -996,7 +1026,11 @@ class MachineTest {
     }
 
     private void await(BooleanSupplier condition, String what) throws Exception {
-        for (int i = 0; i < 1600; i++) {
+        await(condition, what, 1600);
+    }
+
+    private void await(BooleanSupplier condition, String what, int ticks) throws Exception {
+        for (int i = 0; i < ticks; i++) {
             if (condition.getAsBoolean()) return;
             if (i > 20 && machine.power() == Machine.Power.OFF) break;
             machine.tick();
