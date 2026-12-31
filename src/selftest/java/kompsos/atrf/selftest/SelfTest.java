@@ -898,7 +898,7 @@ public final class SelfTest {
         pause(5);
     }
 
-    private static final BlockPos AIMED = new BlockPos(3, -60, -6), AIMED_CASE = new BlockPos(-3, -60, -6);
+    private static final BlockPos AIMED = new BlockPos(3, -60, -6), AIMED_CASE = new BlockPos(-3, -60, -9);
 
     /** Monitors look at the player who places them, in sixteen directions. */
     private static void aimedMonitors() {
@@ -914,9 +914,9 @@ public final class SelfTest {
                 return back.distanceTo(new Vec3(4, 6, 6)) < 1.0E-6;
             }, 2);
         }
-        view(-1.35, -60, -4.6, 112.5F, 25);
+        view(-1.35, -60, -7.6, 112.5F, 25);
         place("a computer", new ItemStack(AtRf.COMPUTER_ITEM.get()), AIMED_CASE);
-        view(-1.6, -60, -4.1, 140, 25);
+        view(-1.6, -60, -7.1, 140, 25);
         step("aim a monitor on top of it", () -> {
             take(new ItemStack(AtRf.MONITOR_ITEM.get()));
             use(AIMED_CASE, CASE_TOP);
@@ -927,12 +927,12 @@ public final class SelfTest {
         step("and in the computer", () -> use(AIMED_CASE, CASE_FRONT), () -> AIMED_CASE.equals(computer().cable(ComputerBlockEntity.DISPLAY)), 40);
         emptyHand();
         step("start it", () -> use(AIMED_CASE, BUTTON), () -> computer().lit && text().contains("Memory"), 200);
-        view(-1.4, -59.6, -4.2, 135, 20);
+        view(-1.4, -59.6, -7.2, 135, 20);
         pause(20);
         picture("40-aimed-monitors");
-        view(-4.6, -58.6, -4.6, -60, 25);
+        view(-4.6, -58.6, -7.6, -60, 25);
         picture("40b-aimed-from-behind");
-        view(-1.4, -59.6, -4.2, 135, 20);
+        view(-1.4, -59.6, -7.2, 135, 20);
         step("click the aimed picture", () -> use(AIMED_CASE, turned(new Vec3(9, 10.5, 5.5))), () -> GAME.screen instanceof DeskScreen, 40);
         pause(14);
         picture("41-aimed-in-use");
