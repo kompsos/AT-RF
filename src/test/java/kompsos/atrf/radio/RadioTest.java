@@ -166,4 +166,27 @@ class RadioTest {
         air.send(3, new Air.Emission(HERE, 145_000, Air.Mode.FM, 10, new Air.Burst(new Tone().tick(700)), null));
         assertNull(air.listen(4, away(100), 145_000, Air.Mode.FM, OPEN, new Random(1), Quality.CLEAR).fine());
     }
+
+    /** The glass of a television is softer than the picture, but as bright and with the same things at the same places. */
+    @Test
+    void glassIsSoft() {
+        final Picture picture = new Picture();
+        for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) picture.set(x, y, x < 80 ? 0xE0E0E0 : y < 60 ? 0xC02020 : 0x101010);
+        final int[] glass = new int[Tv.GLASS_WIDTH * Tv.GLASS_HEIGHT];
+        final long start = System.nanoTime();
+        for (int i = 0; i < 100; i++) Tv.glass(picture, 0.5, new Random(i), glass);
+        System.out.println("glass takes " + (System.nanoTime() - start) / 100_000 / 1000.0 + " ms");
+        assertEquals(200, green(glass, 20, 70, 20, 90), 25);
+        assertEquals(24, green(glass, 100, 150, 70, 100), 12);
+        final int edge = glass[180 * Tv.GLASS_WIDTH + 161] >> 8 & 255;
+        assertTrue(edge > 40 && edge < 200, "the edge is " + edge);
+        final int red = glass[60 * Tv.GLASS_WIDTH + 240];
+        assertTrue((red >> 16) > 2 * (red >> 8 & 255), "not red: " + Integer.toHexString(red));
+    }
+
+    private static double green(int[] glass, int x0, int x1, int y0, int y1) {
+        double sum = 0;
+        for (int y = y0 * 2; y < y1 * 2; y++) for (int x = x0 * 2; x < x1 * 2; x++) sum += glass[y * Tv.GLASS_WIDTH + x] >> 8 & 255;
+        return sum / ((y1 - y0) * (x1 - x0) * 4);
+    }
 }

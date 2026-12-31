@@ -11,11 +11,14 @@ import kompsos.atrf.radio.Eye;
 import kompsos.atrf.radio.Frame;
 import kompsos.atrf.radio.Picture;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.RenderShape;
@@ -32,6 +35,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -115,6 +120,35 @@ final class Filming {
     }
 
     // ---------------------------------------------------------------- blocks for the studio cameras
+
+    private static final Map<UUID, ResourceLocation> WORN = new ConcurrentHashMap<>();
+
+    static void forget() {
+        WORN.clear();
+        Eye.SKINS.clear();
+    }
+
+    /** Gives {@link Eye} the skin of a player, again when it changed. */
+    static void wantedSkin(UUID player) {
+        GAME.execute(() -> {
+            if (GAME.level == null || !(GAME.level.getPlayerByUUID(player) instanceof AbstractClientPlayer seen)) return;
+            final PlayerSkin skin = seen.getSkin();
+            if (skin.texture().equals(WORN.get(player))) return;
+            GAME.getTextureManager().getTexture(skin.texture()).bind();
+            final int wide = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH), high = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
+            if (wide < 64 || wide != high || wide > 1024) return;
+            WORN.put(player, skin.texture());
+            final int[] dots = new int[64 * 64];
+            try (NativeImage image = new NativeImage(wide, high, false)) {
+                image.downloadTexture(0, false);
+                for (int i = 0; i < dots.length; i++) {
+                    final int c = image.getPixelRGBA(i % 64 * wide / 64, i / 64 * high / 64);
+                    dots[i] = c & 0xFF00FF00 | (c & 255) << 16 | c >> 16 & 255;
+                }
+            }
+            Eye.SKINS.put(player, new Eye.Skin(dots, skin.model() == PlayerSkin.Model.SLIM));
+        });
+    }
 
     /** Gives {@link Eye} the real look of a block, from its model. */
     static void wanted(BlockState state) {

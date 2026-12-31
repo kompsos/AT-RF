@@ -105,6 +105,7 @@ public final class AtRfClient {
             else if (gear instanceof TelevisionBlockEntity tv) GAME.setScreen(new TelevisionScreen(tv));
         };
         Eye.wanted = Filming::wanted;
+        Eye.wantedSkin = Filming::wantedSkin;
         bus.addListener((ModelEvent.BakingCompleted event) -> Eye.LOOKS.clear());
         NeoForge.EVENT_BUS.addListener(PhotoPictures::onRender);
         NeoForge.EVENT_BUS.addListener(Filming::onRender);
@@ -112,6 +113,7 @@ public final class AtRfClient {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
             PhotoPictures.forget();
             TvPictures.forget();
+            Filming.forget();
             MicrophoneSounds.forget();
         });
 

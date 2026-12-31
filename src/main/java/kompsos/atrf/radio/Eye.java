@@ -24,6 +24,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -56,8 +57,40 @@ public final class Eye {
     /** Asks the client for one of them. Null on a server, which has no pictures of blocks. */
     public static Consumer<BlockState> wanted;
 
-    /** A box of a creature, with the middle of the creature's feet at zero and its front to the south. */
-    private record Box(double x0, double y0, double z0, double x1, double y1, double z1, int color) {}
+    /** What a player wears, 64 by 64 dots. */
+    public record Skin(int[] dots, boolean slim) {}
+
+    /** The skins of players. The client puts them here, too. */
+    public static final Map<UUID, Skin> SKINS = new ConcurrentHashMap<>();
+    /** Asks the client for one of them. Null on a server. */
+    public static Consumer<UUID> wantedSkin;
+
+    /**
+     * A box of a creature, with the middle of the creature's feet at zero and its front to the south.
+     *
+     * @param skin null for a plain color. Otherwise the box has its picture at u and v, for a box of the size w, h and d
+     */
+    private record Box(double x0, double y0, double z0, double x1, double y1, double z1, int color, int[] skin, int u, int v, int w, int h, int d) {
+        Box(double x0, double y0, double z0, double x1, double y1, double z1, int color) {
+            this(x0, y0, z0, x1, y1, z1, color, null, 0, 0, 0, 0, 0);
+        }
+
+        /** The dot where something meets this box. The side is 0 for the sides, 1 for the top or bottom, and 2 for the front or back. */
+        int dot(int side, boolean first, double x, double y, double z) {
+            if (skin == null) return 0xFF000000 | color;
+            final double a = (x - x0) / (x1 - x0), b = (y1 - y) / (y1 - y0), c = (z - z0) / (z1 - z0);
+            final int du = switch (side) {
+                case 0 -> first ? part(c, d) : d + w + part(1 - c, d);
+                case 1 -> (first ? d + w : d) + part(a, w);
+                default -> first ? d * 2 + w + part(1 - a, w) : d + part(a, w);
+            };
+            return skin[(v + (side == 1 ? part(c, d) : d + part(b, h))) * 64 + u + du];
+        }
+
+        private static int part(double at, int size) {
+            return Math.clamp((int) (at * size), 0, size - 1);
+        }
+    }
 
     private record Body(double x, double y, double z, double sin, double cos, double wide, double tall, double light, List<Box> boxes) {}
 
@@ -124,7 +157,21 @@ public final class Eye {
         final SpawnEggItem egg = SpawnEggItem.byId(entity.getType());
         final int skin = egg == null ? 0x9A8C7C : egg.getColor(0) & 0xFFFFFF, spots = egg == null ? 0x5A5048 : egg.getColor(1) & 0xFFFFFF;
         final List<Box> boxes = new ArrayList<>();
-        if (entity instanceof Player || tall > wide * 2.4) {
+        final Skin worn = entity instanceof Player ? SKINS.get(entity.getUUID()) : null;
+        if (entity instanceof Player && wantedSkin != null) wantedSkin.accept(entity.getUUID());
+        if (worn != null) {
+            final double u = tall / 32, o = 0.3 * u, arm = worn.slim ? 3 : 4;
+            for (int layer = 0; layer < 2; layer++) {
+                final double m = o * layer;
+                boxes.add(new Box(-4 * u - m, 24 * u - m, -4 * u - m, 4 * u + m, 32 * u + m, 4 * u + m, 0, worn.dots, layer * 32, 0, 8, 8, 8));
+                boxes.add(new Box(-4 * u - m, 12 * u - m, -2 * u - m, 4 * u + m, 24 * u + m, 2 * u + m, 0, worn.dots, 16, 16 + layer * 16, 8, 12, 4));
+                for (int side = -1; side <= 1; side += 2) {
+                    final double x = side < 0 ? -(4 + arm) * u : 4 * u, swing = step * side;
+                    boxes.add(new Box(x - m, 12 * u - m, -2 * u - swing - m, x + arm * u + m, 24 * u + m, 2 * u - swing + m, 0, worn.dots, side < 0 ? 40 : 32 + layer * 16, side < 0 ? 16 + layer * 16 : 48, (int) arm, 12, 4));
+                    boxes.add(new Box((side * 2 - 2) * u - m, -m, -2 * u + swing - m, (side * 2 + 2) * u + m, 12 * u + m, 2 * u + swing + m, 0, worn.dots, side < 0 ? 0 : 16 - layer * 16, side < 0 ? 16 + layer * 16 : 48, 4, 12, 4));
+                }
+            }
+        } else if (entity instanceof Player || tall > wide * 2.4) {
             final boolean player = entity instanceof Player, arms = entity.getType() != EntityType.CREEPER;
             final double u = tall / 32, legs = arms ? 12 * u : 6 * u;
             final int face = player ? 0xC09070 : skin, shirt = player ? 0x00A8A8 : mix(skin, spots, 0.3), pants = player ? 0x3A3A9A : mix(skin, 0, 0.3), arm = player ? 0xB48464 : skin;
@@ -208,6 +255,22 @@ public final class Eye {
         return Math.clamp(0.05 + ambient + 0.95 * l / (4 - 3 * l), 0, 1);
     }
 
+    /** The light at a point of a side, from the four places around it. Corners get darker, because blocks have no light in them. */
+    private double smooth(BlockPos.MutableBlockPos beside, double x, double y, double z, int axis) {
+        final int bx = beside.getX(), by = beside.getY(), bz = beside.getZ();
+        final double middle = light(beside), p = (axis == 0 ? y - by : x - bx) - 0.5, q = (axis == 2 ? y - by : z - bz) - 0.5;
+        final int sp = p < 0 ? -1 : 1, sq = q < 0 ? -1 : 1;
+        final double a = Math.min(0.5, Math.abs(p)), b = Math.min(0.5, Math.abs(q));
+        double sum = middle * (1 - a) * (1 - b);
+        for (int i = 1; i < 4; i++) {
+            final int ap = (i & 1) * sp, aq = (i >> 1) * sq;
+            beside.set(bx + (axis == 0 ? 0 : ap), by + (axis == 0 ? ap : axis == 2 ? aq : 0), bz + (axis == 2 ? 0 : aq));
+            final BlockState there = state(beside.getX(), beside.getY(), beside.getZ());
+            sum += (there != null && there.canOcclude() ? middle * 0.45 : light(beside)) * ((i & 1) == 1 ? a : 1 - a) * (i > 1 ? b : 1 - b);
+        }
+        return sum;
+    }
+
     // ---------------------------------------------------------------- the picture
 
     private Picture draw() {
@@ -278,7 +341,7 @@ public final class Eye {
                     final boolean full = state.canOcclude();
                     beside.set(x + (full ? Math.round(o.x) : 0), y + (full ? Math.round(o.y) : 0), z + (full ? Math.round(o.z) : 0));
                     final double shade = Math.abs(o.y) > 0.7 ? o.y > 0 ? 1 : 0.5 : Math.abs(o.z) > Math.abs(o.x) ? 0.8 : 0.6;
-                    seen = mix(0, color, Math.max(light(beside), state.getLightEmission() / 15.0) * shade);
+                    seen = mix(0, color, Math.max(full ? smooth(beside, at.x + dx * near, at.y + dy * near, at.z + dz * near, Math.abs(o.x) > 0.7 ? 0 : Math.abs(o.y) > 0.7 ? 1 : 2) : light(beside), state.getLightEmission() / 15.0) * shade);
                     end = near;
                     break;
                 }
@@ -321,8 +384,10 @@ public final class Eye {
             final double x0 = (box.x0 - px) / qx, x1 = (box.x1 - px) / qx, y0 = (box.y0 - py) / dy, y1 = (box.y1 - py) / dy, z0 = (box.z0 - pz) / qz, z1 = (box.z1 - pz) / qz;
             final double nx = Math.min(x0, x1), ny = Math.min(y0, y1), nz = Math.min(z0, z1), in = Math.max(nx, Math.max(ny, nz));
             if (in < 0 || in >= end || in > Math.min(Math.max(x0, x1), Math.min(Math.max(y0, y1), Math.max(z0, z1)))) continue;
+            final int dot = box.dot(in == nx ? 0 : in == ny ? 1 : 2, in == ny ? dy > 0 : in == nx ? qx > 0 : qz > 0, px + qx * in, py + dy * in, pz + qz * in);
+            if (dot >>> 24 < 100) continue;
             end = in;
-            bodyColor = mix(0, box.color, body.light * (in == ny ? dy < 0 ? 1 : 0.5 : in == nz ? 0.85 : 0.68));
+            bodyColor = mix(0, dot & 0xFFFFFF, body.light * (in == ny ? dy < 0 ? 1 : 0.5 : in == nz ? 0.85 : 0.68));
         }
         return end;
     }

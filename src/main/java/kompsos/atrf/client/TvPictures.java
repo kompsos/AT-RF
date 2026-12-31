@@ -20,7 +20,7 @@ import java.util.Random;
 
 /** What the televisions nearby show. The noise is made here, because it wouldn't fit through the network. */
 final class TvPictures {
-    /** Milliseconds between two pictures of noise, and how long a set that nobody looks at is kept. */
+    /** Milliseconds between two pictures on the glass, and how long a set that nobody looks at is kept. */
     private static final int PACE = 66, KEPT = 5000;
     private static final Map<TelevisionBlockEntity, Set> SETS = new IdentityHashMap<>();
     private static final Random RANDOM = new Random();
@@ -30,10 +30,10 @@ final class TvPictures {
 
     private static final class Set {
         final ResourceLocation id = AtRf.id("tv/" + next++);
-        final NativeImage image = new NativeImage(Picture.WIDTH, Picture.HEIGHT, false);
+        final NativeImage image = new NativeImage(Tv.GLASS_WIDTH, Tv.GLASS_HEIGHT, false);
         final DynamicTexture texture = new DynamicTexture(image);
         final Picture picture = new Picture();
-        Air.Show shown;
+        final int[] glass = new int[Tv.GLASS_WIDTH * Tv.GLASS_HEIGHT];
         long drawn, looked;
     }
 
@@ -51,16 +51,15 @@ final class TvPictures {
         }
         set.looked = now;
         final Air.Show show = tv.seen;
-        final boolean clean = show.frame() != null && show.strength() >= Tv.CLEAN && show.clash() >= 26;
-        if (clean ? set.shown != show : now - set.drawn >= PACE) {
-            set.shown = show;
+        if (now - set.drawn >= PACE) {
             set.drawn = now;
             // Without anything plugged in, the video channel is only blue.
-            final boolean blue = tv.channel() == 0 && show.frame() == null;
-            if (!blue) Tv.show(show.frame(), show.strength(), show.clash(), RANDOM, set.picture);
-            for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) {
-                final int c = blue ? 0x1420A0 : set.picture.get(x, y);
-                set.image.setPixelRGBA(x, y, 0xFF000000 | (c & 255) << 16 | c & 0xFF00 | c >> 16 & 255);
+            if (tv.channel() == 0 && show.frame() == null) for (int y = 0; y < Picture.HEIGHT; y++) for (int x = 0; x < Picture.WIDTH; x++) set.picture.set(x, y, 0x1420A0);
+            else Tv.show(show.frame(), show.strength(), show.clash(), RANDOM, set.picture);
+            Tv.glass(set.picture, now % 5200 / 5200.0, RANDOM, set.glass);
+            for (int i = 0; i < set.glass.length; i++) {
+                final int c = set.glass[i];
+                set.image.setPixelRGBA(i % Tv.GLASS_WIDTH, i / Tv.GLASS_WIDTH, 0xFF000000 | (c & 255) << 16 | c & 0xFF00 | c >> 16 & 255);
             }
             set.texture.upload();
         }

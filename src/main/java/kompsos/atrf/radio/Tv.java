@@ -74,6 +74,64 @@ public final class Tv {
         }
     }
 
+    /** The dots of the glass of a television, twice as many as those of a picture in each direction. */
+    public static final int GLASS_WIDTH = Picture.WIDTH * 2, GLASS_HEIGHT = Picture.HEIGHT * 2;
+
+    /**
+     * What a picture looks like on the glass of an old television. The signal is too narrow for sharp edges and more so for colors,
+     * which run to the right, and it always has some grain. The glass shows it in lines, darker at its corners.
+     *
+     * @param phase where the band of the mains hum is, from 0 to 1
+     * @param to red, green and blue for each dot of the glass
+     */
+    public static void glass(Picture picture, double phase, Random random, int[] to) {
+        final int wide = Picture.WIDTH;
+        final float[] light = new float[wide], red = new float[wide], blue = new float[wide], soft = new float[wide];
+        for (int y = 0; y < Picture.HEIGHT; y++) {
+            for (int x = 0; x < wide; x++) {
+                final int c = picture.get(x, y), r = c >> 16, g = c >> 8 & 255, b = c & 255;
+                light[x] = (r * 77 + g * 150 + b * 29) / 256F;
+                red[x] = r - light[x];
+                blue[x] = b - light[x];
+            }
+            for (int x = 0; x < wide; x++) {
+                final float before = light[Math.max(0, x - 1)], after = light[Math.min(wide - 1, x + 1)];
+                soft[x] = light[x] * 0.34F + before * 0.3F + after * 0.22F + light[Math.max(0, x - 2)] * 0.14F;
+            }
+            // A weak echo of the picture, as from a hill or a bad cable, and the edge that a set makes to look sharper.
+            for (int x = wide - 1; x >= 0; x--) {
+                final float far = soft[Math.max(0, x - 3)], echo = soft[Math.max(0, x - 7)];
+                light[x] = soft[x] + (soft[x] - far) * 0.22F + (echo - soft[x]) * 0.07F;
+            }
+            float r = red[0], b = blue[0];
+            // The colors of a whole line are a little off, and never the same.
+            final float reds = (float) random.nextGaussian() * 3.5F, blues = (float) random.nextGaussian() * 4.5F;
+            for (int x = 0; x < wide; x++) {
+                red[x] = r += (red[x] - r) * 0.22F;
+                blue[x] = b += (blue[x] - b) * 0.17F;
+            }
+            final double band = (y / (double) Picture.HEIGHT - phase + 1) % 1, hum = band < 0.22 ? Math.sin(band / 0.22 * Math.PI) * 9 : 0;
+            final float jitter = (float) random.nextGaussian() * 0.24F;
+            for (int line = 0; line < 2; line++) {
+                final float dy = (y * 2 + line + 0.5F) / GLASS_HEIGHT * 2 - 1, bright = line == 0 ? 1.1F : 0.74F;
+                int seed = random.nextInt();
+                for (int x = 0; x < GLASS_WIDTH; x++) {
+                    final float dx = (x + 0.5F) / GLASS_WIDTH * 2 - 1, at = Math.clamp(x / 2F - 0.25F + jitter, 0, wide - 1.001F);
+                    final int i = (int) at;
+                    final float part = at - i, l = light[i] + (light[i + 1] - light[i]) * part, rr = red[i] + (red[i + 1] - red[i]) * part + reds, bb = blue[i] + (blue[i + 1] - blue[i]) * part + blues;
+                    // Bright things glow, so the lines close there.
+                    final float glow = line == 0 ? 0 : Math.max(0, l - 150) * 0.12F;
+                    seed = seed * 1664525 + 1013904223;
+                    final float grain = ((seed >>> 16 & 255) - 128) * 0.15F, corner = dx * dx * dx * dx + dy * dy * dy * dy;
+                    // Black is never black on such a tube, and white isn't far from it.
+                    final float base = 13 + l * 0.9F + glow + (float) hum + grain, dim = bright * (1 - 0.34F * corner);
+                    to[y * 2 * GLASS_WIDTH + line * GLASS_WIDTH + x] = clamp((int) ((base + rr * 0.86F) * dim)) << 16
+                            | clamp((int) ((base - (rr * 77 + bb * 29) / 150 * 0.86F) * dim)) << 8 | clamp((int) ((base + 5 + bb * 0.86F) * dim));
+                }
+            }
+        }
+    }
+
     private static int clamp(int c) {
         return Math.clamp(c, 0, 255);
     }
