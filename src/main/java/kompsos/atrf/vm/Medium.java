@@ -40,6 +40,8 @@ public final class Medium implements Closeable {
     /** Every file and folder takes this much, so that a disc can't hold endless empty ones. */
     private static final int ENTRY = 512;
     private static final String LIST = "list";
+    /** A list that could not be read. While it is there, no file of the disc is thrown away, so that somebody can still save them. */
+    private static final String DAMAGED = "list.damaged";
 
     /** Keeps count of all discs together. */
     public interface Budget {
@@ -72,7 +74,7 @@ public final class Medium implements Closeable {
     private final Node root = new Node(true, -1, 0);
     private int next = 1, entries;
     private long used;
-    private boolean changed;
+    private boolean changed, damaged;
 
     /** Opens what is in a folder, or starts empty when there is nothing yet. */
     public Medium(Path folder, long capacity, Budget budget) {
@@ -86,7 +88,22 @@ public final class Medium implements Closeable {
             next = in.readInt();
             read(in, root, 0);
         } catch (IOException | RuntimeException e) {
-            LOG.error("Could not read all of the disc in {}", folder, e);
+            LOG.error("Could not read all of the disc in {}. Its files are kept there.", folder, e);
+            keepAll();
+        }
+    }
+
+    /** Puts a damaged list aside, and counts on after the last file so that a new one never takes the place of an old one. */
+    private void keepAll() {
+        damaged = true;
+        try (var files = Files.list(folder)) {
+            Files.copy(folder.resolve(LIST), folder.resolve(DAMAGED), StandardCopyOption.REPLACE_EXISTING);
+            for (Path file : files.toList()) {
+                final String name = file.getFileName().toString();
+                if (name.matches("\\d{1,9}")) next = Math.max(next, Integer.parseInt(name) + 1);
+            }
+        } catch (IOException e) {
+            LOG.error("Could not put the damaged list in {} aside", folder, e);
         }
     }
 
@@ -436,7 +453,7 @@ public final class Medium implements Closeable {
     public synchronized void sweep() {
         final Set<String> known = new HashSet<>(Set.of(LIST));
         collect(root, known);
-        if (!Files.isDirectory(folder)) return;
+        if (damaged || !Files.isDirectory(folder) || Files.exists(folder.resolve(DAMAGED))) return;
         try (var files = Files.list(folder)) {
             for (Path file : files.toList()) {
                 final String name = file.getFileName().toString();

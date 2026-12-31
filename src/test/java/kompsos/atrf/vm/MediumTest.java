@@ -87,4 +87,28 @@ class MediumTest {
         assertEquals("file", Medium.cleanName("..."));
         assertEquals("hidden", Medium.cleanName("/etc/.hidden"));
     }
+
+    /** A list that was cut off, as after a power cut, must not cost the files. */
+    @Test
+    void damagedListKeepsTheFiles() throws IOException {
+        final Path folder = dir.resolve("damaged");
+        final Medium disc = new Medium(folder, 10_000, n -> true);
+        for (String name : new String[]{"a", "b"}) try (Medium.Open file = disc.create(name)) {
+            file.write(0, bytes("old " + name));
+        }
+        disc.close();
+        Files.write(folder.resolve("list"), new byte[6]);
+
+        for (int i = 0; i < 2; i++) { // The second time, the new list is fine.
+            final Medium again = new Medium(folder, 10_000, n -> true);
+            again.sweep();
+            try (Medium.Open file = again.create("new" + i)) {
+                file.write(0, bytes("new"));
+            }
+            assertEquals("new", read(again, "new" + i));
+            again.close();
+        }
+        assertEquals("old a", Files.readString(folder.resolve("1")));
+        assertEquals("old b", Files.readString(folder.resolve("2")));
+    }
 }
