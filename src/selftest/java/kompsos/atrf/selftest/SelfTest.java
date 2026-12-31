@@ -1682,7 +1682,7 @@ public final class SelfTest {
             return items.size() % 9 == 0 && IntStream.range(0, items.size()).allMatch(i -> BrandShelf.starts(items.get(i)) == null || i % 9 == 0);
         }, 5);
         picture("ea-creative-tab");
-        step("a brand", () -> shelfClick(b -> b.getMessage().getString().equals("Brands"), 0.5, 0.9), () -> shelf(0) != Brand.DELLSLATE, 10);
+        step("a brand", () -> shelfClick(b -> b.getMessage().getString().equals("Brands"), 0.5, 0.7), () -> shelf(0) != Brand.DELLSLATE, 10);
         picture("eb-creative-brand");
         for (String kind : new String[]{"Computers", "Computer parts", "Disks", "Network", "Radio", "Cameras", "Cables"}) {
             step("only " + kind, () -> shelfClick(b -> b.getMessage().getString().startsWith(kind), 0.5, 0.5), () -> shelf(0) != null, 10);
