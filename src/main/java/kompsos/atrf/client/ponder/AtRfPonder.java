@@ -107,6 +107,14 @@ public final class AtRfPonder implements PonderPlugin {
         add(helper, gear(gear -> gear.antenna), RadioScenes::antennas, RADIO);
         add(helper, Stream.of(gear(gear -> gear == Cast.TELETYPE || gear == Cast.FAX || gear == Cast.RADIO), ids(AtRf.AUDIO_CABLE, AtRf.CAMERA, AtRf.PHOTO_ITEM)).flatMap(s -> s), RadioScenes::messages, RADIO);
         add(helper, gear(gear -> gear == Cast.MICROPHONE), RadioScenes::microphone, RADIO);
+        add(helper, gear(gear -> gear == Cast.AMPLIFIER), StationScenes::amplifier, RADIO);
+        add(helper, gear(gear -> gear == Cast.TUNER), StationScenes::tuner, RADIO);
+        add(helper, gear(gear -> gear == Cast.SWITCH), StationScenes::antennaSwitch, RADIO);
+        add(helper, gear(gear -> gear == Cast.PADDLE), StationScenes::paddle, RADIO);
+        add(helper, gear(gear -> gear == Cast.SPEAKER), StationScenes::speaker, RADIO);
+        add(helper, Stream.concat(gear(gear -> gear == Cast.USB_RECEIVER), ids(AtRf.USB_CABLE)), StationScenes::receiver, RADIO);
+        add(helper, Stream.concat(gear(gear -> gear == Cast.PACKET_MODEM), parts(part -> part.role == Part.Role.RADIO)), StationScenes::modem, RADIO);
+        add(helper, gear(gear -> gear == Cast.ANALYZER), StationScenes::analyzer, RADIO);
         add(helper, Stream.concat(gear(gear -> gear == Cast.TELEVISION || gear == Cast.TRANSMITTER || gear == Cast.CAMERA), ids(AtRf.VIDEO_CABLE, AtRf.CAMCORDER)), RadioScenes::television, TELEVISION);
 
         // Every cable is laid the same way.
@@ -124,7 +132,7 @@ public final class AtRfPonder implements PonderPlugin {
         tag(helper, CONNECTIONS, "Cables and connections", "What a computer can be joined to", AtRf.NETWORK_CABLE,
                 Stream.concat(ids(AtRf.SERIAL_PORT_ITEM, AtRf.SERIAL_CABLE, AtRf.HUB_ITEM, AtRf.NETWORK_CABLE, AtRf.JACK_ITEM, AtRf.PHONE_CABLE, AtRf.USB_CABLE), gear(gear -> gear == Cast.PRINTER || gear == Cast.FLOPPY_DRIVE)));
         tag(helper, RADIO, "Radio", "Sound, text and photos through the air", AtRf.GEAR_ITEMS.get(Cast.RADIO),
-                Stream.concat(gear(gear -> gear.antenna || Cast.RADIOS.contains(gear) || gear == Cast.TELETYPE || gear == Cast.FAX || gear == Cast.MICROPHONE), ids(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.CAMERA)));
+                Stream.concat(gear(gear -> gear.antenna || Cast.RADIOS.contains(gear) || gear == Cast.TELETYPE || gear == Cast.FAX || gear == Cast.MICROPHONE || Cast.STATION.contains(gear)), ids(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.CAMERA)));
         tag(helper, TELEVISION, "Television", "A station of your own, and sets that show it", AtRf.GEAR_ITEMS.get(Cast.TELEVISION),
                 Stream.concat(gear(gear -> gear == Cast.TELEVISION || gear == Cast.TRANSMITTER || gear == Cast.CAMERA), ids(AtRf.VIDEO_CABLE, AtRf.CAMCORDER)));
     }

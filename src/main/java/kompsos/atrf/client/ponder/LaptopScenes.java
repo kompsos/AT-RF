@@ -71,7 +71,7 @@ final class LaptopScenes {
         stage.state(pos, state -> state.setValue(LaptopBlock.FLIPPED, true));
         scene.idle(20);
         stage.say("Switch it off, shut it, and click it with a Screwdriver to turn it over", cover);
-        scene.overlay().showText(110).text("Loosen both screws, then click the cover").pointAt(cover).placeNearTarget().attachKeyFrame();
+        scene.overlay().showText(110).text("Loosen both screws, then click the cover").pointAt(Stage.point(pos, 3, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(10);
         cover(stage, pos, true);
         scene.idle(30);

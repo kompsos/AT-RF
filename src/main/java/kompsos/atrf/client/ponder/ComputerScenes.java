@@ -111,7 +111,7 @@ final class ComputerScenes {
         scene.idle(15);
 
         stage.say("Switch a computer off before you open it, and take a monitor on top of it away", Stage.point(pos, 8, 4, 9));
-        final int time = stage.start("Loosen both screws with a Screwdriver, then click the lid", Stage.point(pos, 8, 4, 9));
+        final int time = stage.start("Loosen both screws with a Screwdriver, then click the lid", Stage.point(pos, 3, 1, 3));
         lid(stage, pos, kind, true);
         scene.idle(Math.max(0, time - 120));
         name(stage, pos, kind, "The processor decides how fast the computer is", Slot.CPU);

@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 
 /** Scenes about everything that goes through the air. */
 final class RadioScenes {
-    private static final int KHZ = 14_100;
+    static final int KHZ = 14_100;
     /** What the teletypes printed earlier, so that some paper stands out of them. */
     private static final String BEFORE = """
             GOOD MORNING STEVE
@@ -43,15 +43,15 @@ final class RadioScenes {
         return Stage.point(radio, 13.5, 5, 3);
     }
 
-    private static Vec3 knob(BlockPos radio) {
+    static Vec3 knob(BlockPos radio) {
         return Stage.point(radio, 8, 2.5, 3);
     }
 
-    private static Vec3 back(BlockPos gear) {
+    static Vec3 back(BlockPos gear) {
         return Stage.point(gear, 8, 7, 12);
     }
 
-    private static Consumer<CompoundTag> radio(boolean on, int khz, boolean sending, int strength) {
+    static Consumer<CompoundTag> radio(boolean on, int khz, boolean sending, int strength) {
         return tag -> {
             tag.putBoolean("on", on);
             tag.putInt("khz", khz);
@@ -62,13 +62,13 @@ final class RadioScenes {
     }
 
     /** An antenna on a pole. Returns where it is. */
-    private static BlockPos mast(Stage stage, BlockPos base, int high, Gear antenna) {
+    static BlockPos mast(Stage stage, BlockPos base, int high, Gear antenna) {
         for (BlockPos pos : Stage.column(base, high)) stage.put(pos, Blocks.COBBLESTONE_WALL.defaultBlockState());
         stage.put(base.above(high), antenna);
         return base.above(high);
     }
 
-    private static void raise(Stage stage, BlockPos antenna, int high) {
+    static void raise(Stage stage, BlockPos antenna, int high) {
         for (int i = high; i >= 0; i--) {
             stage.scene.world().showSection(stage.at(antenna.below(i)), Direction.DOWN);
             stage.scene.idle(3);
@@ -77,7 +77,7 @@ final class RadioScenes {
     }
 
     /** Something goes from one antenna to the other. */
-    private static void waves(Stage stage, BlockPos from, BlockPos to, int ticks) {
+    static void waves(Stage stage, BlockPos from, BlockPos to, int ticks) {
         stage.scene.overlay().showBigLine(PonderPalette.OUTPUT, Vec3.atCenterOf(from).add(0, 0.4, 0), Vec3.atCenterOf(to).add(0, 0.4, 0), ticks);
     }
 
