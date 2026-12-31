@@ -2220,8 +2220,10 @@ public final class SelfTest {
         step("both radios on", () -> { act(a, "power", 0); act(b, "power", 0); }, () -> ((RadioBlockEntity) gear(a)).on() && ((RadioBlockEntity) gear(b)).on(), 40);
         final BlockPos box = TestBench.LAPTOP.west();
         step("fit a card and plug everything in", () -> server(level -> {
+            for (BlockPos full : new BlockPos[]{TestBench.FAX_A, TestBench.MICROPHONE, TestBench.FAX_B}) level.destroyBlock(full, false); // The radios need a free socket.
             final DeskBlockEntity desk = (DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER);
-            desk.setPart(desk.cardSlot(Part.Role.SOUND), AtRf.stack(Part.QUARTZTRONICS_SKYLINK));
+            final Slot old = desk.cardSlot(Part.Role.SOUND);
+            desk.setPart(old != null ? old : java.util.Arrays.stream(Slot.values()).filter(slot -> slot.kind == Part.Kind.CARD && desk.part(slot).isEmpty()).findFirst().orElseThrow(), AtRf.stack(Part.QUARTZTRONICS_SKYLINK));
             desk.plug(ComputerBlockEntity.AUDIO, a);
             level.setBlock(box, AtRf.GEAR.get(Gear.QUARTZTRONICS_TNC).get().defaultBlockState().setValue(GearBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
             level.removeBlock(TestBench.SDR, false);

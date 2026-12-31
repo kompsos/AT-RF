@@ -1,4 +1,4 @@
-# faces of two boxes in one plane that differ in colour where nobody covers them: those flicker in the game
+# python tools/check_models.py: finds models the game can't load, and faces of two boxes in one plane that differ in colour where nobody covers them: those flicker in the game
 import json,math,sys
 from pathlib import Path
 from PIL import Image
@@ -27,6 +27,7 @@ for base in sys.argv[1:] or ('src/main/resources/assets/atrf',):
     for p in sorted(Path(base,'models').rglob('*.json')):
         m=json.loads(p.read_text('utf-8'));E=m.get('elements') or []
         if not E: continue
+        if any(not -16<=v<=32 for e in E for v in e['from']+e['to']): n+=1;print(p.stem,'is larger than the game allows')
         im={}
         for k,v in m.get('textures',{}).items():
             if ':' in v:
@@ -52,4 +53,4 @@ for base in sys.argv[1:] or ('src/main/resources/assets/atrf',):
                             if not any(inside(w,e) for e in E): bad+=1
                     if bad: out.append((d,j,i,[round(hi[q]-lo[q],2) for q in (0,1)],bad,[round(c,2) for c in a['from']]))
         if out: n+=1;print(p.parent.name+'/'+p.stem,len(out),out[:4])
-print(n,'models with faces that flicker'); sys.exit(n>0)
+print(n,'models that flicker or are too large'); sys.exit(n>0)

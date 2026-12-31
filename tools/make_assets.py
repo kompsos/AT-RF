@@ -191,7 +191,7 @@ def apart(elements):
             if side not in e["faces"]: continue
             near = {o[end][k] for o in elements[:i] if side in o["faces"] and o.get("rotation") == e.get("rotation")
                     and all(min(o["to"][q], e["to"][q]) - max(o["from"][q], e["from"][q]) > 0.02 for q in range(3) if q != k)}
-            while any(abs(e[end][k] - v) < 0.01 for v in near): e[end][k] = round(e[end][k] + (0.02 if end == "to" else -0.02), 3)
+            while any(abs(e[end][k] - v) < 0.01 for v in near): e[end][k] = round(e[end][k] + (0.02 if (end == "to") == (-15.9 < e[end][k] < 31.9) else -0.02), 3)
     return elements
 
 
