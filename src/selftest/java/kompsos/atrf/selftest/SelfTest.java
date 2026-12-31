@@ -237,6 +237,10 @@ public final class SelfTest {
             laptop();
             return;
         }
+        if ("tips".equals(System.getenv("ATRF_ONLY"))) {
+            tips();
+            return;
+        }
         if ("trays".equals(System.getenv("ATRF_ONLY"))) {
             trays();
             return;
@@ -615,6 +619,30 @@ public final class SelfTest {
         step("tighten", () -> use(laptop, LaptopBlock.SCREWS[1]), null, 30);
         step("turn it back", () -> use(laptop, SHUT_TOP), () -> !laptopIs(LaptopBlock.FLIPPED), 40);
         folding();
+    }
+
+    /** Every text that shows up at the mouse, in pictures of a few at a time. */
+    private static void tips() {
+        final List<ItemStack> all = new ArrayList<>();
+        BuiltInRegistries.ITEM.entrySet().stream().filter(e -> e.getKey().location().getNamespace().equals(AtRf.ID)).forEach(e -> all.add(new ItemStack(e.getValue())));
+        final List<Integer> widest = new ArrayList<>();
+        for (int page = 0; page * 12 < all.size(); page++) {
+            final List<ItemStack> some = all.subList(page * 12, Math.min(all.size(), page * 12 + 12));
+            step("tooltips " + page, () -> GAME.setScreen(new net.minecraft.client.gui.screens.Screen(net.minecraft.network.chat.Component.empty()) {
+                @Override
+                public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+                    graphics.fill(0, 0, width, height, 0xFF8B8B8B);
+                    for (int i = 0; i < some.size(); i++) {
+                        final var lines = net.neoforged.neoforge.client.ClientHooks.gatherTooltipComponents(some.get(i), getTooltipFromItem(minecraft, some.get(i)), java.util.Optional.empty(), 0, width, height, font);
+                        widest.add(lines.stream().mapToInt(line -> line.getWidth(font)).max().orElse(0));
+                        graphics.renderTooltip(font, getTooltipFromItem(minecraft, some.get(i)), java.util.Optional.empty(), some.get(i), i % 2 * width / 2 - 8, i / 2 * height / 6 + 14);
+                    }
+                }
+            }), null, 3);
+            picture("tips-%02d".formatted(page));
+        }
+        step("none is wider than half of a small window", () -> RESULTS.add("widest " + widest.stream().max(Integer::compare).orElse(0)), () -> widest.stream().allMatch(w -> w <= 210), 2);
+        step("close it", () -> GAME.setScreen(null), null, 2);
     }
 
     /** What slides into a drive, a socket or a bay from the front, and out again. */

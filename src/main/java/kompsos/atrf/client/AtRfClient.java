@@ -1,6 +1,8 @@
 package kompsos.atrf.client;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.api.SoftwareDisc;
+import kompsos.atrf.api.UsbDevice;
 import kompsos.atrf.block.AnalyzerBlockEntity;
 import kompsos.atrf.block.CameraItem;
 import kompsos.atrf.block.ComputerBlockEntity;
@@ -19,6 +21,7 @@ import kompsos.atrf.dev.TestWorldClient;
 import kompsos.atrf.net.Net;
 import kompsos.atrf.radio.Eye;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -31,6 +34,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
@@ -47,6 +51,7 @@ import java.util.stream.Stream;
 
 @Mod(value = AtRf.ID, dist = Dist.CLIENT)
 public final class AtRfClient {
+    private static final int TOOLTIP = 200;
     private static final Minecraft GAME = Minecraft.getInstance();
 
     public AtRfClient(IEventBus bus) {
@@ -122,6 +127,11 @@ public final class AtRfClient {
         });
         NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event) -> {
             if ((GAME.screen instanceof DeskScreen || GAME.screen instanceof HeldScreen) && !event.getName().equals(VanillaGuiLayers.CHAT)) event.setCanceled(true);
+        });
+        NeoForge.EVENT_BUS.addListener((RenderTooltipEvent.GatherComponents event) -> { // What a thing is for takes a sentence, which would be a very long line.
+            final Item item = event.getItemStack().getItem();
+            final String mod = BuiltInRegistries.ITEM.getKey(item).getNamespace();
+            if (mod.equals(AtRf.ID) || mod.startsWith(AtRf.ID + "_") || item instanceof SoftwareDisc || item instanceof UsbDevice) event.setMaxWidth(event.getMaxWidth() < 0 ? TOOLTIP : Math.min(event.getMaxWidth(), TOOLTIP));
         });
         HeldView.register(NeoForge.EVENT_BUS);
         Hands.register(NeoForge.EVENT_BUS);
