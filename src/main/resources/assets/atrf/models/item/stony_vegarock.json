@@ -1,0 +1,124 @@
+{
+  "parent": "atrf:block/stony_vegarock",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        -0.81,
+        1.5,
+        0
+      ],
+      "scale": [
+        0.759,
+        0.759,
+        0.759
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.03,
+        2.04,
+        -0.07
+      ],
+      "scale": [
+        0.508,
+        0.508,
+        0.508
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.03,
+        2.04,
+        -0.07
+      ],
+      "scale": [
+        0.508,
+        0.508,
+        0.508
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.05,
+        2.53,
+        0.3
+      ],
+      "scale": [
+        0.432,
+        0.432,
+        0.432
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        0.05,
+        2.53,
+        0.3
+      ],
+      "scale": [
+        0.432,
+        0.432,
+        0.432
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        4.52,
+        0.05
+      ],
+      "scale": [
+        0.315,
+        0.315,
+        0.315
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0.0,
+        0.54,
+        0.12
+      ],
+      "scale": [
+        0.769,
+        0.769,
+        0.769
+      ]
+    }
+  }
+}

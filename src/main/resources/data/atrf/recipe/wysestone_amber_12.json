@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "PGP",
+    "GZG",
+    "PRP"
+  ],
+  "key": {
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "Z": {
+      "item": "minecraft:redstone_torch"
+    }
+  },
+  "result": {
+    "id": "atrf:wysestone_amber_12",
+    "count": 1
+  }
+}

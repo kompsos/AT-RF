@@ -84,7 +84,7 @@ public final class AtRfPonder implements PonderPlugin {
     @Override
     public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
         final var cases = AtRf.CASES.values();
-        add(helper, Stream.concat(ids(cases), ids(AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM, AtRf.DISPLAY_CABLE, AtRf.PERIPHERAL_CABLE)), ComputerScenes::setup, COMPUTERS);
+        add(helper, Stream.concat(ids(cases), Stream.concat(ids(AtRf.MONITORS.values()), ids(AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM, AtRf.DISPLAY_CABLE, AtRf.PERIPHERAL_CABLE))), ComputerScenes::setup, COMPUTERS);
         final Stream<ResourceLocation> inside = parts(part -> part.fit != Part.Fit.LAPTOP && switch (part.kind) {
             case CPU, RAM, DISK, CARD, POWER, BOARD -> true;
             default -> false;
@@ -129,7 +129,7 @@ public final class AtRfPonder implements PonderPlugin {
     @Override
     public void registerTags(PonderTagRegistrationHelper<ResourceLocation> helper) {
         tag(helper, COMPUTERS, "Computers and laptops", "How to set them up, open them and swap their parts", AtRf.COMPUTER_ITEM,
-                Stream.of(ids(AtRf.CASES.values()), ids(AtRf.LAPTOP_ITEMS.values()), ids(AtRf.MONITOR_ITEM, AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM, AtRf.SCREWDRIVER)).flatMap(s -> s));
+                Stream.of(ids(AtRf.CASES.values()), ids(AtRf.LAPTOP_ITEMS.values()), ids(AtRf.MONITORS.values()), ids(AtRf.KEYBOARD_ITEM, AtRf.MOUSE_ITEM, AtRf.SCREWDRIVER)).flatMap(s -> s));
         tag(helper, CONNECTIONS, "Cables and connections", "What a computer can be joined to", AtRf.NETWORK_CABLE,
                 Stream.concat(ids(AtRf.SERIAL_PORT_ITEM, AtRf.SERIAL_CABLE, AtRf.HUB_ITEM, AtRf.NETWORK_CABLE, AtRf.JACK_ITEM, AtRf.PHONE_CABLE, AtRf.USB_CABLE), gear(gear -> gear == Cast.PRINTER || gear == Cast.FLOPPY_DRIVE)));
         tag(helper, RADIO, "Radio", "Sound, text and photos through the air", AtRf.GEAR_ITEMS.get(Cast.RADIO),

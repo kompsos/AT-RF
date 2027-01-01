@@ -60,7 +60,7 @@ final class CaseHints {
         if (Piece.CASE.in(state) && state.getValue(DeskBlock.OPEN) && kind.lid().inflate(0.1).contains(point)) return new Aim(state, kind.lid(), Component.translatable("hint.atrf.close"));
         final Piece piece = Piece.at(desk, point);
         if (piece == null) return null;
-        final AABB box = piece.box(state);
+        final AABB box = piece.box(state, desk.monitor());
         if (piece == Piece.MONITOR && desk.turn() != 0) return new Aim(state, box, null, desk);
         if (piece == Piece.CASE && kind.usb.inflate(0.3).contains(point)) return usb(desk, state, kind.usb);
         if (piece == Piece.CASE && kind.disc.inflate(0.3).contains(point)) return drive(desk, state, kind.disc);

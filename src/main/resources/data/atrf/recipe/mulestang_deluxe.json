@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "1HI",
+    "GQ2",
+    "BIB"
+  ],
+  "key": {
+    "1": {
+      "item": "minecraft:lightning_rod"
+    },
+    "2": {
+      "item": "minecraft:note_block"
+    },
+    "B": {
+      "item": "minecraft:stone_button"
+    },
+    "G": {
+      "tag": "c:glass_blocks"
+    },
+    "H": {
+      "tag": "c:rods/wooden"
+    },
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "Q": {
+      "tag": "c:gems/quartz"
+    }
+  },
+  "result": {
+    "id": "atrf:mulestang_deluxe",
+    "count": 1
+  }
+}

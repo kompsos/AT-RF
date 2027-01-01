@@ -78,14 +78,42 @@ public final class Tv {
     public static final int GLASS_WIDTH = Picture.WIDTH * 2, GLASS_HEIGHT = Picture.HEIGHT * 2;
 
     /**
+     * What a set makes of its picture. More money buys a sharper one with less noise.
+     *
+     * @param soft from 0, as sharp as the picture is, to 1
+     * @param grain noise that is always there
+     * @param black the brightness of black, and what it takes to get from there to white
+     * @param color how strong colors are. Zero for a set that has none
+     * @param hum the dark band from the mains
+     * @param line how bright every second line is, where the others have 1.1 or less
+     * @param corner how much darker the corners are
+     * @param red what a gray looks like, together with green and blue
+     */
+    public record Tube(float soft, float grain, float black, float white, float color, float hum, float bright, float line, float corner, float red, float green, float blue) {
+        public static final Tube TRINIBRICK = new Tube(1, 0.15F, 13, 0.9F, 0.86F, 9, 1.1F, 0.74F, 0.34F, 1, 1, 1);
+        /** The usual tube of a better set. */
+        public static final Tube GOOD = new Tube(0.7F, 0.09F, 9, 0.93F, 0.95F, 4, 1.07F, 0.82F, 0.24F, 1, 1, 1);
+        /** A flat tube with everything that was new then. */
+        public static final Tube FLAT = new Tube(0.22F, 0.025F, 3, 1, 1.08F, 0, 1.03F, 0.94F, 0.06F, 1, 1, 1);
+        /** The little tube of a portable set: no colors, and a bluish white. */
+        public static final Tube SMALL = new Tube(1.15F, 0.24F, 20, 0.84F, 0, 7, 1.06F, 0.82F, 0.5F, 0.86F, 0.97F, 1.12F);
+
+        public boolean mono() {
+            return color == 0;
+        }
+    }
+
+    /**
      * What a picture looks like on the glass of an old television. The signal is too narrow for sharp edges and more so for colors,
      * which run to the right, and it always has some grain. The glass shows it in lines, darker at its corners.
      *
+     * @param tube the set
      * @param phase where the band of the mains hum is, from 0 to 1
      * @param to red, green and blue for each dot of the glass
      */
-    public static void glass(Picture picture, double phase, Random random, int[] to) {
+    public static void glass(Tube tube, Picture picture, double phase, Random random, int[] to) {
         final int wide = Picture.WIDTH;
+        final float s = tube.soft, most = 0.55F * (1 - Math.min(1, s)), colors = tube.color;
         final float[] light = new float[wide], red = new float[wide], blue = new float[wide], soft = new float[wide];
         for (int y = 0; y < Picture.HEIGHT; y++) {
             for (int x = 0; x < wide; x++) {
@@ -96,24 +124,24 @@ public final class Tv {
             }
             for (int x = 0; x < wide; x++) {
                 final float before = light[Math.max(0, x - 1)], after = light[Math.min(wide - 1, x + 1)];
-                soft[x] = light[x] * 0.34F + before * 0.3F + after * 0.22F + light[Math.max(0, x - 2)] * 0.14F;
+                soft[x] = light[x] * (1 - 0.66F * s) + before * 0.3F * s + after * 0.22F * s + light[Math.max(0, x - 2)] * 0.14F * s;
             }
             // A weak echo of the picture, as from a hill or a bad cable, and the edge that a set makes to look sharper.
             for (int x = wide - 1; x >= 0; x--) {
                 final float far = soft[Math.max(0, x - 3)], echo = soft[Math.max(0, x - 7)];
-                light[x] = soft[x] + (soft[x] - far) * 0.22F + (echo - soft[x]) * 0.07F;
+                light[x] = soft[x] + (soft[x] - far) * 0.22F + (echo - soft[x]) * 0.07F * s;
             }
             float r = red[0], b = blue[0];
             // The colors of a whole line are a little off, and never the same.
-            final float reds = (float) random.nextGaussian() * 3.5F, blues = (float) random.nextGaussian() * 4.5F;
+            final float reds = (float) random.nextGaussian() * 3.5F * s, blues = (float) random.nextGaussian() * 4.5F * s;
             for (int x = 0; x < wide; x++) {
-                red[x] = r += (red[x] - r) * 0.22F;
-                blue[x] = b += (blue[x] - b) * 0.17F;
+                red[x] = r += (red[x] - r) * (0.22F + most);
+                blue[x] = b += (blue[x] - b) * (0.17F + most);
             }
-            final double band = (y / (double) Picture.HEIGHT - phase + 1) % 1, hum = band < 0.22 ? Math.sin(band / 0.22 * Math.PI) * 9 : 0;
-            final float jitter = (float) random.nextGaussian() * 0.24F;
+            final double band = (y / (double) Picture.HEIGHT - phase + 1) % 1, hum = band < 0.22 ? Math.sin(band / 0.22 * Math.PI) * tube.hum : 0;
+            final float jitter = (float) random.nextGaussian() * 0.24F * s;
             for (int line = 0; line < 2; line++) {
-                final float dy = (y * 2 + line + 0.5F) / GLASS_HEIGHT * 2 - 1, bright = line == 0 ? 1.1F : 0.74F;
+                final float dy = (y * 2 + line + 0.5F) / GLASS_HEIGHT * 2 - 1, bright = line == 0 ? tube.bright : tube.line;
                 int seed = random.nextInt();
                 for (int x = 0; x < GLASS_WIDTH; x++) {
                     final float dx = (x + 0.5F) / GLASS_WIDTH * 2 - 1, at = Math.clamp(x / 2F - 0.25F + jitter, 0, wide - 1.001F);
@@ -122,11 +150,11 @@ public final class Tv {
                     // Bright things glow, so the lines close there.
                     final float glow = line == 0 ? 0 : Math.max(0, l - 150) * 0.12F;
                     seed = seed * 1664525 + 1013904223;
-                    final float grain = ((seed >>> 16 & 255) - 128) * 0.15F, corner = dx * dx * dx * dx + dy * dy * dy * dy;
+                    final float grain = ((seed >>> 16 & 255) - 128) * tube.grain, corner = dx * dx * dx * dx + dy * dy * dy * dy;
                     // Black is never black on such a tube, and white isn't far from it.
-                    final float base = 13 + l * 0.9F + glow + (float) hum + grain, dim = bright * (1 - 0.34F * corner);
-                    to[y * 2 * GLASS_WIDTH + line * GLASS_WIDTH + x] = clamp((int) ((base + rr * 0.86F) * dim)) << 16
-                            | clamp((int) ((base - (rr * 77 + bb * 29) / 150 * 0.86F) * dim)) << 8 | clamp((int) ((base + 5 + bb * 0.86F) * dim));
+                    final float base = tube.black + l * tube.white + glow + (float) hum + grain, dim = bright * (1 - tube.corner * corner);
+                    to[y * 2 * GLASS_WIDTH + line * GLASS_WIDTH + x] = clamp((int) ((base + rr * colors) * dim * tube.red)) << 16
+                            | clamp((int) ((base - (rr * 77 + bb * 29) / 150 * colors) * dim * tube.green)) << 8 | clamp((int) ((base + tube.black * 0.4F + bb * colors) * dim * tube.blue));
                 }
             }
         }

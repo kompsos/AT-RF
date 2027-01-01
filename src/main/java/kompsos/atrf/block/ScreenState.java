@@ -13,7 +13,7 @@ public final class ScreenState {
     public final char[] chars = new char[Terminal.COLS * Terminal.ROWS];
     public final byte[] attrs = new byte[Terminal.COLS * Terminal.ROWS];
     public int cursor = -1;
-    public boolean appCursorKeys, diskBusy, mono;
+    public boolean appCursorKeys, diskBusy, mono, amber;
     /** Rows that changed since they were last drawn. */
     public int dirtyRows = (1 << Terminal.ROWS) - 1;
     /** The picture that a program draws, one color number per dot, or null while the screen shows text. */
@@ -38,6 +38,14 @@ public final class ScreenState {
     void setMono(boolean mono) {
         if (this.mono != mono) dirtyRows = (1 << Terminal.ROWS) - 1;
         this.mono = mono;
+    }
+
+    /** Whether the monitor knows only one color. */
+    public void setAmber(boolean amber) {
+        if (this.amber == amber) return;
+        this.amber = amber;
+        dirtyRows = (1 << Terminal.ROWS) - 1;
+        if (dots != null) dirtyDots = new int[]{0, 0, width, height};
     }
 
     public void apply(ScreenPayload update) {

@@ -3,7 +3,9 @@ package kompsos.atrf.client;
 import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.net.PowerPayload;
 import kompsos.atrf.block.DeskBlock;
+import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.LaptopBlockEntity;
+import kompsos.atrf.block.Monitor;
 import kompsos.atrf.vm.Terminal;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -15,8 +17,9 @@ public final class ComputerScreen extends KeyboardScreen {
     /** Frame around the picture, and the strip with the power button below it, in screen pixels. */
     private static final int FRAME = 28, INSET = 8, STRIP = 34, BUTTON = 22;
 
-    /** A cream monitor, or the dark frame of a laptop. */
+    /** A monitor, or the dark frame of a laptop. */
     private final boolean laptop;
+    private final Monitor kind;
     private final int body, bright, shade;
     private double scale; // Window pixels per computer pixel.
     private double left, top; // Of the picture, in window pixels.
@@ -24,9 +27,10 @@ public final class ComputerScreen extends KeyboardScreen {
     public ComputerScreen(ComputerBlockEntity computer, ComputerBlockEntity seat) {
         super(computer, seat);
         laptop = computer.shownOn() instanceof LaptopBlockEntity;
-        body = laptop ? 0xFF55585F : 0xFFC9C6B6;
-        bright = laptop ? 0xFF6E727A : 0xFFDEDBCD;
-        shade = laptop ? 0xFF3B3D43 : 0xFF9D9A8C;
+        kind = computer.shownOn() instanceof DeskBlockEntity desk ? desk.monitor() : Monitor.VIEWSCULK_14;
+        body = laptop ? 0xFF55585F : 0xFF000000 | kind.body;
+        bright = laptop ? 0xFF6E727A : 0xFF000000 | kind.bright;
+        shade = laptop ? 0xFF3B3D43 : 0xFF000000 | kind.shade;
     }
 
     @Override
@@ -61,7 +65,7 @@ public final class ComputerScreen extends KeyboardScreen {
         g.pose().pushPose();
         g.pose().translate(4, middle - 7, 0);
         g.pose().scale(2, 2, 1);
-        g.drawString(font, computer.shownOn() instanceof LaptopBlockEntity portable ? portable.kind().model.brand().toUpperCase(java.util.Locale.ROOT) : "DELLSLATE", 0, 0, laptop ? 0xFFC9CCD2 : 0xFF2F5FA8, false);
+        g.drawString(font, computer.shownOn() instanceof LaptopBlockEntity portable ? portable.kind().model.brand().toUpperCase(java.util.Locale.ROOT) : kind.badge, 0, 0, laptop ? 0xFFC9CCD2 : 0xFF000000 | kind.ink, false);
         g.pose().popPose();
         final boolean on = computer.getBlockState().getValue(DeskBlock.ON);
         final ComputerBlockEntity monitor = computer.shownOn();
@@ -85,7 +89,8 @@ public final class ComputerScreen extends KeyboardScreen {
     }
 
     private void picture(GuiGraphics g, ComputerBlockEntity monitor, float partial) {
-        final float t = monitor.tubeTicks + partial, open = laptop ? 1 : Math.clamp((t - 3) / 5, 0.01F, 1), bright = Math.clamp((t - 3) / 22, 0, 1);
+        final float t = monitor.tubeTicks + partial, open = laptop || kind.flat() ? 1 : Math.clamp((t - 3) / 5, 0.01F, 1), bright = Math.clamp((t - 3) / 22, 0, 1);
+        if (!laptop) computer.screen.setAmber(kind.amber());
         final ScreenPicture picture = ScreenPicture.of(computer.screen);
         picture.setFilter(scale % 1 != 0, false);
         g.pose().pushPose();
@@ -96,7 +101,7 @@ public final class ComputerScreen extends KeyboardScreen {
         final int cursor = computer.screen.graphics() ? -1 : computer.screen.cursor;
         if (cursor >= 0 && open == 1 && DeskRenderer.cursorVisible()) {
             final int x = cursor % Terminal.COLS * 8, y = cursor / Terminal.COLS * 16;
-            g.fill(x, y + 13, x + 8, y + 15, 0xFF000000 | ScreenPicture.rgb(7, computer.screen.mono));
+            g.fill(x, y + 13, x + 8, y + 15, 0xFF000000 | ScreenPicture.rgb(7, computer.screen));
         }
         g.pose().popPose();
     }

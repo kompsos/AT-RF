@@ -1,0 +1,124 @@
+{
+  "parent": "atrf:block/memorock_portavision",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "translation": [
+        0.06,
+        2.9,
+        0
+      ],
+      "scale": [
+        1.095,
+        1.095,
+        1.095
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.53,
+        4.57,
+        0.18
+      ],
+      "scale": [
+        0.524,
+        0.524,
+        0.524
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        160,
+        0
+      ],
+      "translation": [
+        0.53,
+        4.57,
+        0.18
+      ],
+      "scale": [
+        0.524,
+        0.524,
+        0.524
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        -0.33,
+        2.24,
+        0.33
+      ],
+      "scale": [
+        0.445,
+        0.445,
+        0.445
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        45,
+        0
+      ],
+      "translation": [
+        -0.33,
+        2.24,
+        0.33
+      ],
+      "scale": [
+        0.445,
+        0.445,
+        0.445
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.35,
+        4.6,
+        0.0
+      ],
+      "scale": [
+        0.325,
+        0.325,
+        0.325
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.86,
+        0.45,
+        0.01
+      ],
+      "scale": [
+        0.806,
+        0.806,
+        0.806
+      ]
+    }
+  }
+}

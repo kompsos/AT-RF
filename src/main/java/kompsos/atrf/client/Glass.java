@@ -4,6 +4,7 @@ import kompsos.atrf.block.ComputerBlockEntity;
 import kompsos.atrf.block.DeskBlock;
 import kompsos.atrf.block.DeskBlockEntity;
 import kompsos.atrf.block.LaptopBlock;
+import kompsos.atrf.block.Monitor;
 import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.Spot;
 import net.minecraft.core.Direction;
@@ -17,11 +18,12 @@ record Glass(Vec3 middle, Vec3 way, double width, double height) {
         final Vec3 middle, front;
         final double width, height;
         if (shown instanceof DeskBlockEntity desk) {
-            final double y = Piece.MONITOR.box(state).minY + 6.5;
-            middle = Piece.fromMonitor(state, desk.turn(), new Vec3(8, y, 6));
-            front = Piece.fromMonitor(state, desk.turn(), new Vec3(8, y, 5));
-            width = 10;
-            height = 7;
+            final Monitor monitor = desk.monitor();
+            final double y = Piece.MONITOR.box(state, monitor).minY + monitor.top - monitor.high / 2;
+            middle = Piece.fromMonitor(state, desk.turn(), new Vec3(8, y, monitor.glass));
+            front = Piece.fromMonitor(state, desk.turn(), new Vec3(8, y, monitor.glass - 1));
+            width = monitor.wide;
+            height = monitor.high;
         } else {
             final double up = (LaptopRenderer.TOP + LaptopRenderer.BOTTOM) / 2;
             middle = LaptopBlock.onScreen(8, up, 0);

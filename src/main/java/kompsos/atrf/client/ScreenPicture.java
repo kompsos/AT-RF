@@ -79,7 +79,7 @@ public final class ScreenPicture extends AbstractTexture {
                 for (int x = 0; x < POINTER[y].length(); x++) {
                     final char c = POINTER[y].charAt(x);
                     final int px = (pointer & 0xFFFF) + x, py = (pointer >> 16) + y;
-                    if (c != ' ' && px < screen.width && py < screen.height) image.setPixelRGBA(px, py, c == '#' ? 0xFF101010 : abgr(15, screen.mono));
+                    if (c != ' ' && px < screen.width && py < screen.height) image.setPixelRGBA(px, py, c == '#' ? 0xFF101010 : abgr(15, screen));
                 }
             }
         }
@@ -92,7 +92,7 @@ public final class ScreenPicture extends AbstractTexture {
         for (int y = y0; y < Math.min(y1, screen.height); y++) {
             for (int x = x0; x < Math.min(x1, screen.width); x++) {
                 final int color = screen.dots[y * screen.width + x] & 255;
-                image.setPixelRGBA(x, y, screen.mono ? abgr(color == 0 ? 0 : 7, true) : glass(Gpu.PALETTE[color]));
+                image.setPixelRGBA(x, y, screen.mono ? abgr(color == 0 ? 0 : 7, screen) : screen.amber ? glass(amber(light(Gpu.PALETTE[color]))) : glass(Gpu.PALETTE[color]));
             }
         }
     }
@@ -107,7 +107,7 @@ public final class ScreenPicture extends AbstractTexture {
             if ((screen.dirtyRows >> row & 1) == 0) continue;
             for (int col = 0; col < Terminal.COLS; col++) {
                 final int i = row * Terminal.COLS + col, attr = screen.attrs[i];
-                drawChar(col * 8, row * 16, screen.chars[i], abgr(attr & 15, screen.mono), abgr(attr >> 4 & 15, screen.mono));
+                drawChar(col * 8, row * 16, screen.chars[i], abgr(attr & 15, screen), abgr(attr >> 4 & 15, screen));
             }
         }
         screen.dirtyRows = 0;
@@ -127,16 +127,26 @@ public final class ScreenPicture extends AbstractTexture {
         }
     }
 
-    /** Text color as red, green and blue. A one-color card shows it in shades of green. */
-    public static int rgb(int color, boolean mono) {
+    /** How bright a color is, from 0 to 1. */
+    private static double light(int rgb) {
+        return (0.3 * (rgb >> 16 & 255) + 0.59 * (rgb >> 8 & 255) + 0.11 * (rgb & 255)) / 255;
+    }
+
+    private static int amber(double bright) {
+        return (int) (0xFF * bright) << 16 | (int) (0xA8 * bright) << 8 | (int) (0x1C * bright);
+    }
+
+    /** Text color as red, green and blue. A one-color card shows it in shades of green, and an amber monitor in its own. */
+    public static int rgb(int color, ScreenState screen) {
         final int rgb = PALETTE[color];
-        if (!mono) return rgb;
-        final double bright = color == 0 ? 0 : 0.35 + 0.65 * (0.3 * (rgb >> 16) + 0.59 * (rgb >> 8 & 255) + 0.11 * (rgb & 255)) / 255;
+        if (!screen.mono && !screen.amber) return rgb;
+        final double bright = color == 0 ? 0 : 0.35 + 0.65 * light(rgb);
+        if (screen.amber) return amber(bright);
         return (int) (0x40 * bright) << 16 | (int) (0xFF * bright) << 8 | (int) (0x70 * bright);
     }
 
-    private static int abgr(int color, boolean mono) {
-        return glass(rgb(color, mono));
+    private static int abgr(int color, ScreenState screen) {
+        return glass(rgb(color, screen));
     }
 
     private static int glass(int rgb) {

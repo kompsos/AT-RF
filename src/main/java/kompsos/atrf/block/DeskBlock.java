@@ -68,7 +68,7 @@ public final class DeskBlock extends BaseEntityBlock implements Spot.Shareable {
 
     public static Use onUse = (seat, piece, closeUp) -> {};
 
-    private record Form(BlockState state, int turn) {}
+    private record Form(BlockState state, int turn, Monitor monitor) {}
 
     private static final Map<Form, VoxelShape> OUTLINES = new ConcurrentHashMap<>(), COLLISIONS = new ConcurrentHashMap<>();
 
@@ -116,11 +116,11 @@ public final class DeskBlock extends BaseEntityBlock implements Spot.Shareable {
         for (Piece piece : Piece.values()) {
             if (!piece.in(state)) continue;
             if (piece == Piece.MONITOR) {
-                boxes.addAll(Piece.monitorBoxes(state, form.turn));
+                boxes.addAll(Piece.monitorBoxes(state, form.monitor, form.turn));
                 continue;
             }
             if (piece != Piece.CASE || !state.getValue(OPEN) || !detailed) {
-                boxes.add(piece.box(state));
+                boxes.add(piece.box(state, form.monitor));
                 continue;
             }
             // An open case is hollow, so that players can reach the parts.
@@ -143,7 +143,12 @@ public final class DeskBlock extends BaseEntityBlock implements Spot.Shareable {
     }
 
     private static Form form(BlockState state, BlockGetter level, BlockPos pos) {
-        return new Form(state, Piece.MONITOR.in(state) && Spot.at(level, pos) instanceof DeskBlockEntity desk ? desk.turn() : 0);
+        return Piece.MONITOR.in(state) && Spot.at(level, pos) instanceof DeskBlockEntity desk ? new Form(state, desk.turn(), desk.monitor()) : new Form(state, 0, Monitor.VIEWSCULK_14);
+    }
+
+    /** The outline of pieces that aren't there yet. */
+    static VoxelShape outline(BlockState state, Monitor monitor) {
+        return OUTLINES.computeIfAbsent(new Form(state, 0, Piece.MONITOR.in(state) ? monitor : Monitor.VIEWSCULK_14), s -> shape(s, true));
     }
 
     @Override
@@ -218,7 +223,8 @@ public final class DeskBlock extends BaseEntityBlock implements Spot.Shareable {
             if (item.piece.in(state) || player.isSecondaryUseActive()) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION; // Next to it instead.
             if (level.isClientSide) return done;
             if (item.piece == Piece.MONITOR && state.getValue(OPEN)) return say(player, "close_first");
-            if (!Piece.together(item.piece, item.chassis, state)) return say(player, "tower");
+            if (item.piece == Piece.MONITOR) desk.expect(item.monitor);
+            if (!Piece.together(item.piece, item.chassis, state, desk.monitor())) return say(player, desk.monitor().stacks() ? "tower" : "too_large");
             final SharedBlockEntity home = Spot.home(desk);
             if (home != null && !home.canGrow(Spot.slot(pos), (item.piece == Piece.CASE ? state.setValue(CHASSIS, item.chassis) : state).setValue(item.piece.property, true))) return say(player, "no_space");
             desk.put(item.piece, stack, player);
@@ -363,7 +369,7 @@ public final class DeskBlock extends BaseEntityBlock implements Spot.Shareable {
         double nearest = Double.MAX_VALUE;
         for (Piece piece : Piece.values()) {
             if (!piece.in(state)) continue;
-            final AABB box = piece.box(state);
+            final AABB box = piece.box(state, desk.monitor());
             Vec3 from = toModel(state, pos, Spot.in(desk, eye)), to = toModel(state, pos, Spot.in(desk, end));
             if (piece == Piece.MONITOR) {
                 from = Piece.toMonitor(state, desk.turn(), from);
@@ -428,7 +434,9 @@ public final class DeskBlock extends BaseEntityBlock implements Spot.Shareable {
 
     @Override
     public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-        final Piece piece = Spot.at(level, pos) instanceof DeskBlockEntity desk ? Piece.at(desk, toModel(state, pos, target.getLocation())) : null;
+        final DeskBlockEntity there = Spot.at(level, pos) instanceof DeskBlockEntity desk ? desk : null;
+        final Piece piece = there == null ? null : Piece.at(there, toModel(state, pos, target.getLocation()));
+        if (piece == Piece.MONITOR) return there.stackOf(piece);
         return new ItemStack(piece == null || piece == Piece.CASE ? AtRf.CASES.get(state.getValue(CHASSIS)).get() : piece.item());
     }
 }

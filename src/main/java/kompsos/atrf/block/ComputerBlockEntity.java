@@ -699,10 +699,11 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         }
         if (!(other.getBlock() instanceof DeskBlock) || !piece.in(other)) return null;
         final Direction facing = other.getValue(DeskBlock.FACING);
-        final AABB box = piece.box(other);
+        final Monitor monitor = Spot.at(level, at) instanceof DeskBlockEntity desk ? desk.monitor() : Monitor.VIEWSCULK_14;
+        final AABB box = piece.box(other, monitor);
         if (piece != Piece.MONITOR) return new CableRoute.Plug(corner.add(DeskBlock.toWorld(facing, box.getCenter().x, 0.5, box.maxZ)), Vec3.atLowerCornerOf(facing.getOpposite().getNormal()));
         final int turn = Spot.at(level, at) instanceof DeskBlockEntity desk ? desk.turn() : 0;
-        final Vec3 plug = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ)), behind = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, box.maxZ + 16));
+        final Vec3 plug = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, monitor.plug)), behind = Piece.fromMonitor(other, turn, new Vec3(8, box.minY + 3, monitor.plug + 16));
         final Vec3 socket = DeskBlock.toWorld(facing, plug.x, plug.y, plug.z);
         return new CableRoute.Plug(corner.add(socket), DeskBlock.toWorld(facing, behind.x, behind.y, behind.z).subtract(socket));
     }
