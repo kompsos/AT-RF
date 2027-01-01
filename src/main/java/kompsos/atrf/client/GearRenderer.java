@@ -399,8 +399,13 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
 
     @Override
     public int getViewDistance() {
-        return 128;
+        return DETAILS;
     }
+
+    /** How far away lamps, needles and cables show. */
+    static final int DETAILS = 128;
+    /** How far away something shows that would be gone without its renderer. It is part of the world for whoever looks at it. */
+    static final int WHOLE = 256;
 
     /** How far away an antenna is still whole. Its mast is part of the world, and can be seen as far as that. */
     static final int FAR = 512;

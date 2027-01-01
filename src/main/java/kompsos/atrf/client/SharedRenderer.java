@@ -2,7 +2,10 @@ package kompsos.atrf.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import kompsos.atrf.block.AntennaBlockEntity;
+import kompsos.atrf.block.DeskBlockEntity;
+import kompsos.atrf.block.Piece;
 import kompsos.atrf.block.SharedBlockEntity;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -26,11 +29,12 @@ public final class SharedRenderer implements BlockEntityRenderer<SharedBlockEnti
 
     @Override
     public void render(SharedBlockEntity shared, float partial, PoseStack stack, MultiBufferSource buffers, int light, int overlay) {
+        final boolean near = shared.getLevel() != Minecraft.getInstance().level || Vec3.atCenterOf(shared.getBlockPos()).closerThan(all.camera.getPosition(), GearRenderer.DETAILS);
         for (SharedBlockEntity.Piece piece : shared.pieces()) {
             stack.pushPose();
             piece.placement().apply(stack);
             if (piece.state().getRenderShape() == RenderShape.MODEL) blocks.renderSingleBlock(piece.state(), stack, buffers, light, overlay, ModelData.EMPTY, null);
-            draw(piece.entity, partial, stack, buffers, light, overlay);
+            if (near || piece.state().getRenderShape() != RenderShape.MODEL || piece.entity instanceof AntennaBlockEntity || piece.entity instanceof DeskBlockEntity && Piece.MONITOR.in(piece.state())) draw(piece.entity, partial, stack, buffers, light, overlay);
             stack.popPose();
         }
     }
@@ -54,7 +58,7 @@ public final class SharedRenderer implements BlockEntityRenderer<SharedBlockEnti
 
     @Override
     public int getViewDistance() {
-        return 128;
+        return GearRenderer.WHOLE;
     }
 
     /** Antennas can be in it. What is in it isn't known yet when this is asked, so it is the same for all. */

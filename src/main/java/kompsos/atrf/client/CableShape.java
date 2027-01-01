@@ -281,7 +281,7 @@ final class CableShape {
     }
 
     static AABB bounds(CabledBlockEntity from) {
-        AABB box = new AABB(from.getBlockPos());
+        AABB box = new AABB(from.getBlockPos()).inflate(0.6); // Lids, screens and hands reach out of the block.
         for (int i = 0; i < from.sockets(); i++) {
             if (from.cable(i) == null) continue;
             box = box.minmax(new AABB(from.cable(i)).inflate(1));

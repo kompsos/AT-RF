@@ -31,4 +31,9 @@ public final class HubRenderer implements BlockEntityRenderer<HubBlockEntity> {
     public AABB getRenderBoundingBox(HubBlockEntity hub) {
         return CableShape.bounds(hub);
     }
+
+    @Override
+    public int getViewDistance() {
+        return GearRenderer.DETAILS;
+    }
 }

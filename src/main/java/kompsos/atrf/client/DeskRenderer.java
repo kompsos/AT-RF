@@ -396,4 +396,9 @@ public final class DeskRenderer implements BlockEntityRenderer<DeskBlockEntity> 
     public AABB getRenderBoundingBox(DeskBlockEntity computer) {
         return CableShape.bounds(computer);
     }
+
+    @Override
+    public int getViewDistance() {
+        return GearRenderer.WHOLE;
+    }
 }

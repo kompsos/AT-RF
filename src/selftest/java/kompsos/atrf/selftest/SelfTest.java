@@ -328,6 +328,14 @@ public final class SelfTest {
             shared();
             return;
         }
+        if ("boxes".equals(System.getenv("ATRF_ONLY"))) {
+            alone();
+            return;
+        }
+        if ("seen".equals(System.getenv("ATRF_ONLY"))) {
+            seen();
+            return;
+        }
         if ("mixed".equals(System.getenv("ATRF_ONLY"))) {
             mixed();
             return;
@@ -2811,6 +2819,244 @@ public final class SelfTest {
             return now == all[0];
         }, 100);
         picture("opened-again");
+    }
+
+    // ---------------------------------------------------------------- is everything drawn that can be seen?
+
+    private static final java.util.Map<net.minecraft.world.level.block.entity.BlockEntity, Long> DRAWN = new java.util.WeakHashMap<>();
+
+    /** Every renderer notes what it draws, so that something that another mod or the game leaves out is noticed. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void watch() {
+        try {
+            final var field = net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher.class.getDeclaredField("renderers");
+            field.setAccessible(true);
+            final var all = new java.util.HashMap<>((java.util.Map<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.client.renderer.blockentity.BlockEntityRenderer<?>>) field.get(GAME.getBlockEntityRenderDispatcher()));
+            all.replaceAll((type, renderer) -> renderer instanceof Watched ? renderer : new Watched(renderer));
+            field.set(GAME.getBlockEntityRenderDispatcher(), all);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private record Watched<T extends net.minecraft.world.level.block.entity.BlockEntity>(net.minecraft.client.renderer.blockentity.BlockEntityRenderer<T> real) implements net.minecraft.client.renderer.blockentity.BlockEntityRenderer<T> {
+        @Override
+        public void render(T entity, float partial, com.mojang.blaze3d.vertex.PoseStack stack, net.minecraft.client.renderer.MultiBufferSource buffers, int light, int overlay) {
+            DRAWN.put(entity, System.nanoTime());
+            real.render(entity, partial, stack, buffers, light, overlay);
+        }
+        @Override public boolean shouldRenderOffScreen(T entity) { return real.shouldRenderOffScreen(entity); }
+        @Override public int getViewDistance() { return real.getViewDistance(); }
+        @Override public boolean shouldRender(T entity, Vec3 camera) { return real.shouldRender(entity, camera); }
+        @Override public AABB getRenderBoundingBox(T entity) { return real.getRenderBoundingBox(entity); }
+    }
+
+    /** Whatever a renderer draws outside of the box it gives the game vanishes when only that part of it is on the screen. */
+    private static void boxes(String when) {
+        final BlockPos here = GAME.player.blockPosition();
+        final java.util.Map<String, Double> worst = new java.util.TreeMap<>();
+        int looked = 0;
+        for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (var entity : List.copyOf(GAME.level.getChunk((here.getX() >> 4) + x, (here.getZ() >> 4) + z).getBlockEntities().values())) {
+            if (!entity.getClass().getName().startsWith("kompsos")) continue;
+            looked++;
+            final double[] box = {1e9, 1e9, 1e9, -1e9, -1e9, -1e9};
+            final com.mojang.blaze3d.vertex.VertexConsumer out = new com.mojang.blaze3d.vertex.VertexConsumer() {
+                @Override
+                public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
+                    final double[] to = {x, y, z};
+                    for (int i = 0; i < 3; i++) {
+                        box[i] = Math.min(box[i], to[i]);
+                        box[i + 3] = Math.max(box[i + 3], to[i]);
+                    }
+                    return this;
+                }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { return this; }
+                @Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) { return this; }
+            };
+            draw(entity, new com.mojang.blaze3d.vertex.PoseStack(), type -> out);
+            if (box[0] > 1e8) continue;
+            final AABB given = given(entity).move(Vec3.atLowerCornerOf(entity.getBlockPos()).scale(-1));
+            final double most = java.util.stream.DoubleStream.of(given.minX - box[0], given.minY - box[1], given.minZ - box[2], box[3] - given.maxX, box[4] - given.maxY, box[5] - given.maxZ).max().orElse(0);
+            final String name = entity instanceof SharedBlockEntity shared ? "shared " + shared.pieces().stream().map(piece -> piece.state().getBlock().asItem().toString()).toList() : entity.getBlockState().toString();
+            if (most > 0.001) worst.merge(name, most, Math::max);
+        }
+        RESULTS.add("Boxes " + when + ": looked at " + looked);
+        worst.forEach((name, most) -> RESULTS.add("OUTSIDE by " + String.format(java.util.Locale.ROOT, "%.2f", most) + " " + name));
+    }
+
+    private static <T extends net.minecraft.world.level.block.entity.BlockEntity> AABB given(T entity) {
+        final var renderer = GAME.getBlockEntityRenderDispatcher().getRenderer(entity);
+        return renderer == null ? new AABB(entity.getBlockPos()) : renderer.getRenderBoundingBox(entity);
+    }
+
+    /** Every state of every piece of gear alone in its block, against the box its renderer gives. */
+    private static void alone() {
+        final BlockPos first = TABLE.offset(-20, 0, 6);
+        final List<BlockState> states = new ArrayList<>();
+        for (var block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) if (Spot.isGear(block.defaultBlockState()) && block != AtRf.SHARED.get()) {
+            final List<BlockState> all = block.getStateDefinition().getPossibleStates();
+            for (int i = 0, most = Math.min(all.size(), 60); i < most; i++) states.add(all.get(i * all.size() / most));
+        }
+        step("put down " + states.size() + " states", () -> server(level -> {
+            for (int i = 0; i < states.size(); i++) level.setBlock(first.offset(i % 40 * 2, 2 + i / 1600 * 4, i / 40 % 40 * 2), states.get(i), 2 | 16);
+        }), null, 60);
+        step("boxes", () -> boxes("alone"), null, 2);
+        step("nothing sticks out", () -> {}, () -> RESULTS.stream().noneMatch(line -> line.startsWith("OUTSIDE")), 2);
+    }
+
+    /** All gear in these blocks that a player sees from here has to have been drawn just now. */
+    private static void look(String where, List<BlockPos> blocks, int[] count) {
+        final Vec3 eye = GAME.gameRenderer.getMainCamera().getPosition();
+        final var frustum = GAME.levelRenderer.getFrustum();
+        final long now = System.nanoTime();
+        for (BlockPos at : blocks) {
+            if (GAME.level.getBlockEntity(at) instanceof SharedBlockEntity shared) {
+                for (SharedBlockEntity.Piece piece : shared.pieces())
+                    look(where, at, GAME.getBlockEntityRenderDispatcher().getRenderer(piece.entity) == null || eye.distanceTo(Vec3.atCenterOf(at)) > 127 ? shared : piece.entity, piece.placement().out(piece.state().getShape(GAME.level, piece.entity.getBlockPos())).bounds(), eye, frustum, now, count);
+            } else if (eye.distanceTo(Vec3.atCenterOf(at)) > 127 && GAME.level.getBlockState(at).getRenderShape() == net.minecraft.world.level.block.RenderShape.MODEL) { // It is part of the world, and only its lamps are not drawn.
+            } else if (GAME.level.getBlockEntity(at) != null && GAME.getBlockEntityRenderDispatcher().getRenderer(GAME.level.getBlockEntity(at)) != null) look(where, at, GAME.level.getBlockEntity(at), GAME.level.getBlockState(at).getShape(GAME.level, at).bounds(), eye, frustum, now, count);
+        }
+    }
+
+    private static void look(String where, BlockPos at, net.minecraft.world.level.block.entity.BlockEntity entity, AABB box, Vec3 eye, net.minecraft.client.renderer.culling.Frustum frustum, long now, int[] count) {
+        for (int i = 0; i < 27; i++) {
+            final Vec3 point = new Vec3(Mth.lerp(0.1 + i % 3 * 0.4, box.minX, box.maxX), Mth.lerp(0.1 + i / 3 % 3 * 0.4, box.minY, box.maxY), Mth.lerp(0.1 + i / 9 * 0.4, box.minZ, box.maxZ)).add(Vec3.atLowerCornerOf(at));
+            if (!frustum.isVisible(new AABB(point, point).inflate(0.01))) continue;
+            final BlockHitResult hit = GAME.level.clip(new net.minecraft.world.level.ClipContext(eye, point, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, GAME.player));
+            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS && !hit.getBlockPos().equals(at)) continue;
+            count[0]++;
+            if (now - DRAWN.getOrDefault(entity, 0L) < 200_000_000L) return;
+            count[1]++;
+            RESULTS.add("HIDDEN " + where + ": " + entity.getBlockState() + " at " + at + " from " + eye + ", distance " + (int) eye.distanceTo(point));
+            return;
+        }
+    }
+
+    /**
+     * Mixed gear from every side and through everything that happens to it. An even ATRF_HALF looks at it, uses it and breaks it, an odd
+     * one leaves it behind and loads it again. Every number has other gear in other places.
+     */
+    private static void seen() {
+        final int half = System.getenv("ATRF_HALF") == null ? 0 : Integer.parseInt(System.getenv("ATRF_HALF"));
+        final java.util.Random random = new java.util.Random(70 + half);
+        final List<Item> items = new ArrayList<>(net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(item -> item instanceof kompsos.atrf.block.Placing.Item).toList());
+        java.util.Collections.shuffle(items, random);
+        final BlockPos first = TABLE.offset(-6, 0, 2);
+        final int wide = 6;
+        final List<BlockPos> blocks = IntStream.range(0, 24).mapToObj(i -> first.offset(i % wide * 3, 0, i / wide * 4)).toList();
+        final int[] count = new int[2], sum = new int[2];
+        final java.util.function.ToIntFunction<net.minecraft.world.level.Level> total = level -> blocks.stream().mapToInt(at -> inBlock(level, at)).sum();
+        step("a floor with walls", () -> server(level -> {
+            for (BlockPos pos : BlockPos.betweenClosed(first.offset(-8, -1, -8), first.offset(30, 6, 24))) level.setBlock(pos, (pos.getY() < first.getY() ? Blocks.SMOOTH_STONE : Blocks.AIR).defaultBlockState(), 2);
+            for (BlockPos at : blocks) level.setBlockAndUpdate(at.north(), Blocks.STONE.defaultBlockState());
+        }), () -> GAME.level.getBlockState(blocks.getLast().north()).is(Blocks.STONE), 60);
+        step("shaders, when there are some", () -> {
+            try {
+                Class.forName("net.irisshaders.iris.Iris").getMethod("reload").invoke(null); // Another mod can stop them from loading when the game starts.
+            } catch (ReflectiveOperationException e) {
+                RESULTS.add("No shaders: " + e);
+            }
+        }, null, 5);
+        step("watch", SelfTest::watch, null, 1);
+        for (int n = 0; n < 96; n++) {
+            final Item item = items.get(n % items.size());
+            final BlockPos at = blocks.get(n % blocks.size());
+            final boolean wall = random.nextInt(4) == 0, sneaks = random.nextInt(4) > 0;
+            final Vec3 point = wall ? new Vec3(random.nextDouble(), random.nextDouble(), 1) : new Vec3(random.nextDouble(), 1, random.nextDouble());
+            final float yaw = random.nextInt(360) - 180;
+            step("stand there", () -> {
+                GAME.player.getAbilities().flying = true;
+                GAME.player.moveTo(at.getX() + 0.5, at.getY() + 0.4, at.getZ() + 2.2, yaw, 40);
+                take(new ItemStack(item));
+                GAME.options.keyShift.setDown(sneaks);
+            }, null, 3);
+            step("put down " + item, () -> click(wall ? at.north() : at.below(), point, wall ? Direction.SOUTH : Direction.UP), null, 2);
+        }
+        sneak(false);
+        emptyHand();
+        step("stand up", () -> {
+            sum[0] = total.applyAsInt(GAME.level);
+            server(level -> level.players().getFirst().setGameMode(net.minecraft.world.level.GameType.SPECTATOR));
+        }, () -> GAME.player.isSpectator(), 40);
+        step("boxes", () -> boxes("mixed"), null, 1);
+        if (half % 2 == 0) for (int n = 0; n < 45; n++) looks("side " + n, blocks, random, n % 3 == 0 ? 1.5 : n % 3 == 1 ? 7 : 25, count);
+        pictures("a", first);
+
+        // Someone uses and breaks one piece in each block, and puts another in.
+        step("back to building", () -> server(level -> level.players().getFirst().setGameMode(net.minecraft.world.level.GameType.CREATIVE)), () -> GAME.player.isCreative(), 40);
+        if (half % 2 == 0) for (BlockPos at : blocks) for (int act = 0; act < 3; act++) {
+            final int what = act;
+            final int[] before = new int[1];
+            final double turn = random.nextDouble() * 0.8 - 0.4;
+            step("look at a piece", () -> {
+                before[0] = inBlock(GAME.level, at);
+                GAME.player.getAbilities().flying = true;
+                GAME.player.moveTo(at.getX() + 0.5 + turn, at.getY() + 0.2, at.getZ() + 2.4, 180, 30);
+                if (!(GAME.level.getBlockEntity(at) instanceof SharedBlockEntity shared)) return;
+                final var piece = List.copyOf(shared.pieces()).getFirst();
+                final Vec3 way = piece.placement().out(piece.state().getShape(GAME.level, piece.entity.getBlockPos())).bounds().getCenter().add(Vec3.atLowerCornerOf(at)).subtract(GAME.player.getEyePosition());
+                GAME.player.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+                GAME.player.setXRot((float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z))));
+            }, null, 3);
+            step(what == 1 ? "break it" : "use it", () -> {
+                if (what == 1) GAME.gameMode.startDestroyBlock(at, Direction.UP);
+                else if (GAME.hitResult instanceof BlockHitResult hit && hit.getBlockPos().equals(at)) GAME.gameMode.useItemOn(GAME.player, InteractionHand.MAIN_HAND, hit);
+            }, null, 4);
+            step("the rest is still there", () -> {
+                if (GAME.screen != null) GAME.setScreen(null);
+                final int now = inBlock(GAME.level, at);
+                if (now < before[0] - (what == 1 ? 1 : 0) || now > before[0]) RESULTS.add("LOST by " + (what == 1 ? "breaking" : "using") + " at " + at + ": " + before[0] + " to " + now);
+                drawn(at, "act " + what);
+                look("after act " + what, List.of(at), count);
+            }, null, 1);
+        }
+        step("both sides have the same", () -> {
+            sum[1] = total.applyAsInt(GAME.level);
+            RESULTS.add("Pieces: " + sum[0] + ", after breaking some " + sum[1]);
+            server(level -> { for (BlockPos at : blocks) if (inBlock(level, at) != inBlock(GAME.level, at)) RESULTS.add("DIFFERENT at " + at + ": " + inBlock(level, at) + " and " + inBlock(GAME.level, at)); });
+            server(level -> level.players().getFirst().setGameMode(net.minecraft.world.level.GameType.SPECTATOR));
+        }, () -> GAME.player.isSpectator(), 40);
+
+        if (half % 2 != 0) {
+            step("far away", () -> server(level -> level.players().getFirst().teleportTo(3000, 0, 3000)), () -> GAME.level.getBlockEntity(first) == null && GAME.player.getX() > 2000, 200);
+            pause(20);
+            step("and back", () -> server(level -> level.players().getFirst().teleportTo(first.getX(), first.getY() + 3, first.getZ() + 6)), () -> total.applyAsInt(GAME.level) == sum[1], 200);
+            pause(40);
+            for (int n = 0; n < 6; n++) looks("back " + n, blocks, random, 5, count);
+            step("draw the world again", () -> GAME.levelRenderer.allChanged(), null, 40);
+            for (int n = 0; n < 6; n++) looks("drawn again " + n, blocks, random, 5, count);
+            final java.util.concurrent.CompletableFuture<?>[] load = new java.util.concurrent.CompletableFuture<?>[1];
+            step("load the resources again", () -> load[0] = GAME.reloadResourcePacks(), () -> load[0].isDone() && GAME.getOverlay() == null, 1200);
+            step("watch", SelfTest::watch, null, 20);
+            for (int n = 0; n < 6; n++) looks("resources again " + n, blocks, random, 5, count);
+            pictures("b", first);
+            for (int far : new int[]{60, 100, 180}) {
+                step("away " + far, () -> {
+                    GAME.player.moveTo(first.getX() + 7, first.getY() + 14, first.getZ() + far, 180, 8);
+                }, null, 14);
+                step("look from " + far, () -> look("far " + far, blocks, count), null, 1);
+            }
+        }
+        picture("far");
+        step("nothing was hidden", () -> RESULTS.add("Looked at " + count[0] + ", hidden " + count[1]), () -> count[0] > 200 && RESULTS.stream().noneMatch(line -> line.matches("(HIDDEN|LOST|DOUBLE|DIFFERENT|NOTHING DRAWN|ELSEWHERE|OUTSIDE) .*")), 2);
+    }
+
+    private static void pictures(String name, BlockPos first) {
+        for (int i = 0; i < 4; i++) close(name + i, first.getX() + 7.5 + (i % 2 == 0 ? -4 : 4), first.getY() + 4, first.getZ() + (i < 2 ? 7 : 16), first.getX() + 7.5 + (i % 2 == 0 ? -4 : 4), first.getY(), first.getZ() + (i < 2 ? 2 : 9));
+    }
+
+    private static void looks(String name, List<BlockPos> blocks, java.util.Random random, double far, int[] count) {
+        final BlockPos at = blocks.get(random.nextInt(blocks.size()));
+        final double around = random.nextDouble() * 7, up = 0.3 + random.nextDouble() * far * 0.6;
+        final Vec3 eye = new Vec3(at.getX() + 0.5 + Math.sin(around) * far, at.getY() + up, at.getZ() + 0.5 + Math.cos(around) * far);
+        final Vec3 way = Vec3.atCenterOf(at).subtract(eye);
+        // Mostly not in the middle of the screen: what is at its edge is easier to lose.
+        final float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z)) + random.nextInt(80) - 40, pitch = (float) -Math.toDegrees(Math.atan2(way.y, Math.hypot(way.x, way.z))) + random.nextInt(40) - 20;
+        step("go to " + name, () -> GAME.player.moveTo(eye.x, eye.y - 1.62, eye.z, yaw, Math.clamp(pitch, -90, 90)), null, 7);
+        step("look from " + name, () -> look(name, blocks, count), null, 1);
     }
 
     private static int inBlock(net.minecraft.world.level.Level level, BlockPos at) {

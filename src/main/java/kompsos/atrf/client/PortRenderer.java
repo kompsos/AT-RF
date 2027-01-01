@@ -66,6 +66,6 @@ public final class PortRenderer implements BlockEntityRenderer<SerialPortBlockEn
 
     @Override
     public int getViewDistance() {
-        return 128;
+        return GearRenderer.WHOLE;
     }
 }

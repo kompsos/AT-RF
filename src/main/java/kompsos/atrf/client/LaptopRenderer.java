@@ -175,4 +175,9 @@ public final class LaptopRenderer implements BlockEntityRenderer<LaptopBlockEnti
     public AABB getRenderBoundingBox(LaptopBlockEntity laptop) {
         return CableShape.bounds(laptop);
     }
+
+    @Override
+    public int getViewDistance() {
+        return GearRenderer.WHOLE;
+    }
 }
