@@ -172,9 +172,9 @@ public final class AtRf {
     public static final DeferredItem<BlockItem> HUB_ITEM = placed(HUB);
     public static final DeferredItem<BlockItem> JACK_ITEM = placed(JACK);
     public static final DeferredItem<Item> SCREWDRIVER = ITEMS.registerSimpleItem("screwdriver", new Item.Properties().stacksTo(1));
-    /** Only stands in the creative tab, see {@link BrandShelf}. */
     /** Only the picture on the creative tab. */
     public static final DeferredItem<Item> LOGO = ITEMS.registerSimpleItem("logo", new Item.Properties());
+    /** Only stands in the creative tab, see {@link BrandShelf}. */
     public static final DeferredItem<Item> BRAND_BANNER = ITEMS.registerSimpleItem("brand_banner", BrandShelf.properties());
     public static final Map<Part, DeferredItem<PartItem>> PARTS = new EnumMap<>(Part.class);
 

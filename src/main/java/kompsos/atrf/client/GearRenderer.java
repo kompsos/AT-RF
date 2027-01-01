@@ -295,7 +295,7 @@ public final class GearRenderer implements BlockEntityRenderer<GearBlockEntity> 
             case TRINIBRICK -> lamp(stack, buffers, 2.0F, 10.85F, 2, 0.5F, true, tv.on() ? 0x6CE86C : 0x801C14, light);
             case VEGAROCK -> lamp(stack, buffers, 7.75F, 1.1F, 1.5F, 0.5F, true, tv.on() ? 0x6CE86C : 0x801C14, light);
             case DAEWOOD -> {
-                lamp(stack, buffers, 12.0F, 1.2F, 2, 0.5F, tv.on(), 0x6CE86C, light);
+                lamp(stack, buffers, 12.0F, 1.2F, 2, 0.5F, true, tv.on() ? 0x6CE86C : 0x801C14, light);
                 lamp(stack, buffers, 4.4F, 3.2F, 2, 0.5F, tv.deck().mode() == Deck.Mode.REC, 0xFF3828, light);
                 lamp(stack, buffers, 3.5F, 3.2F, 2, 0.5F, !tv.deck().tape().isEmpty(), 0xFFB840, light);
             }

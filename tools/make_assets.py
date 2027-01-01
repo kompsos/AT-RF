@@ -870,15 +870,6 @@ def monitor():
     a = Atlas("viewsculk_14", 256, 4)
     back, shadow = (190, 187, 171), (118, 115, 104)
 
-    def glass(g):  # Dark, with the light of a window in one corner
-        g.rect(2, 4, g.w - 2, g.h - 4, (34, 40, 40))
-        for y in range(5, g.h - 5):
-            for x in range(3, g.w - 3):
-                d = (x - 3) + (y - 5)
-                if d < 5 and d != 3: g.dot(x, y, (58, 67, 67) if d < 3 else (48, 56, 56))
-        for x in (2, g.w - 3):
-            for y in (4, g.h - 5): g.dot(x, y, (64, 62, 58))
-
     def chin(g):  # The eye of the maker, two wheels for brightness and contrast, and the switch beside its lamp
         g.rect(1, 1, 3, 3, (47, 55, 68)); g.dot(1, 1, (134, 150, 176)); g.rect(4, 2, 8, 3, tint(CASE, -60))
         for x in (11, 14): g.rect(x, 1, x + 2, 3, tint(CASE, -84)); g.dot(x, 1, tint(CASE, -30))
@@ -888,11 +879,11 @@ def monitor():
 
     def behind(g):
         for x in range(3, g.w - 3, 2): g.rect(x, 1, x + 1, 4, tint(back, -78))
-        g.rect(2, 7, 9, 12, (224, 222, 212)); g.rect(2, 7, 9, 8, (40, 128, 136)); g.rect(3, 9, 8, 10, (150, 150, 146)); g.rect(3, 11, 6, 12, (150, 150, 146))
+        g.rect(2, 7, 9, 12, (224, 222, 212)); g.rect(2, 7, 9, 8, (47, 95, 168)); g.rect(3, 9, 8, 10, (150, 150, 146)); g.rect(3, 11, 6, 12, (150, 150, 146))
         g.rect(g.w - 7, g.h - 6, g.w - 3, g.h - 3, INK); g.dot(g.w - 6, g.h - 5, STEEL); g.dot(g.w - 5, g.h - 5, STEEL)
     a.box([3.5, 0, 7], [12.5, 0.5, 14], tint(CASE, -16), skip=("down",))
     a.box([5.5, 0.5, 8.4], [10.5, 1.3, 13], SHADE, skip=("up", "down"))
-    a.box([2.3, 1.3, 6], [13.7, 11.7, 10.4], tint(back, 4), paint={"north": px(glass)})
+    a.box([2.3, 1.3, 6], [13.7, 11.7, 10.4], tint(back, 4), paint={"north": px(lambda g: pane(g, 2, 4, g.w - 2, g.h - 4))})
     a.box([2, 10.2, 5.4], [14, 12, 7], skip=())
     a.box([2, 1, 5.4], [14, 2.8, 7], paint={"north": px(chin)})
     for x in (2, 13.2): a.box([x, 2.8, 5.4], [x + 0.8, 10.2, 7], skip=("up", "down"))
@@ -909,6 +900,15 @@ def monitor():
         "firstperson_righthand": {"rotation": [0, 225, 0], "scale": [0.4] * 3}})
 
 
+def pane(g, x0, y0, x1, y1):
+    """The glass of a dark picture tube, with the light of a window in one corner. All monitors and televisions have the same."""
+    g.rect(x0, y0, x1, y1, (30, 34, 36))
+    for y in range(y0 + 1, y1 - 1):
+        for x in range(x0 + 1, x1 - 1):
+            d = (x - x0 - 1) + (y - y0 - 1)
+            if d < 6 and d != 4: g.dot(x, y, (54, 62, 64) if d < 4 else (44, 51, 53))
+
+
 def tube(name, x0, x1, high, z0, z1, glass, color, chin, behind=None, size=512, roof=1.4, inset=1.0, stand=(0.2, 0.42)):
     """
     A monitor with a picture tube, built like the first one: a frame that falls away towards the glass, and a back that gets narrower around the tube.
@@ -921,18 +921,11 @@ def tube(name, x0, x1, high, z0, z1, glass, color, chin, behind=None, size=512, 
     back, slot, middle = tint(color, -8), tint(color, -78), (z0 + z1) / 2 - 0.3
     wide = x1 - x0
 
-    def pane(g):
-        g.rect(1, 1, g.w - 1, g.h - 1, (30, 34, 36))
-        for y in range(2, g.h - 2):
-            for x in range(2, g.w - 2):
-                d = (x - 2) + (y - 2)
-                if d < 6 and d != 4: g.dot(x, y, (54, 62, 64) if d < 4 else (44, 51, 53))
-
     def grooves(g): [g.rect(x, 3, x + 1, max(4, g.h - 7), slot) for x in range(2, g.w - 2, 2)]
     c = (x0 + x1) / 2
     a.box([c - wide * stand[1], 0, z0 + 1.4], [c + wide * stand[1], 0.45, z1 - 1.4], tint(color, -16), skip=("down",))
     a.box([c - wide * stand[0], 0.45, z0 + 2.6], [c + wide * stand[0], 1.1, z1 - 2.6], tint(color, -30), skip=("up", "down"))
-    a.box([gx0 - 0.3, gy0 - 0.3, gz], [gx1 + 0.3, gy1 + 0.3, gz + 0.6], (30, 34, 36), paint={"north": px(pane)}, skip=("south", "east", "west", "up", "down"), mat="flat")
+    a.box([gx0 - 0.3, gy0 - 0.3, gz], [gx1 + 0.3, gy1 + 0.3, gz + 0.6], (30, 34, 36), paint={"north": px(lambda g: pane(g, 1, 1, g.w - 1, g.h - 1))}, skip=("south", "east", "west", "up", "down"), mat="flat")
     a.box([x0 + 0.3, 1.2, z0 + 1.7], [x1 - 0.3, high - 0.3, middle], back, skip=("north",))
     a.box([x0, gy1 + 0.2, z0], [x1, high, z0 + 1.7], color)
     a.box([x0, 1, z0], [x1, gy0 - 0.2, z0 + 1.7], color, paint={"north": px(chin)})
@@ -957,13 +950,13 @@ def monitors():
             g.rect(g.w - 7, g.h - 6, g.w - 3, g.h - 3, INK); g.dot(g.w - 6, g.h - 5, STEEL); g.dot(g.w - 5, g.h - 5, STEEL)
         return draw
 
-    # Wysestone: an amber one of the eighties, warm beige, with a brown badge and two wheels
+    # An amber one of the eighties, warm beige, with a blue badge and two wheels
     old = (216, 210, 190)
 
     def chin(g):
-        g.rect(1, 1, 7, 2, (122, 90, 48)); g.dot(1, 1, (232, 160, 40))
+        g.rect(1, 1, 7, 2, (47, 95, 168)); g.dot(1, 1, (134, 150, 176))
         for x in (10, 13): g.rect(x, 0, x + 2, 2, tint(old, -84)); g.dot(x, 0, tint(old, -30))
-    tube("wysestone_amber_12", 2.7, 13.3, 10.6, 5.6, 14.8, (3.7, 3, 12.3, 9, 6.17), old, chin, plate((122, 90, 48)), 256, 1.3, 0.8, (0.16, 0.36))
+    tube("wysestone_amber_12", 2.7, 13.3, 10.6, 5.6, 14.8, (3.7, 3, 12.3, 9, 6.17), old, chin, plate((47, 95, 168)), 256, 1.3, 0.8, (0.16, 0.36))
 
     # Stony Multiscan: cool gray, a thin frame and a row of small buttons
     gray = (191, 192, 194)
@@ -974,16 +967,16 @@ def monitors():
         g.rect(22, 0, 24, 2, tint(gray, -30)); g.rect(22, 0, 24, 1, tint(gray, 22))
     tube("stony_multiscan_17", 1.2, 14.8, 12, 4.8, 15.6, (2.1, 2.85, 13.9, 11.1, 5.37), gray, chin, plate((43, 58, 87)))
 
-    # Necrite MultiSync: dark and heavy, with a flap for the settings, for people who draw all day
+    # The large one: dark and heavy, with a flap for the settings, for people who draw all day
     dark = (74, 76, 84)
 
     def chin(g):
-        g.rect(2, 2, 8, 3, (216, 218, 224)); g.rect(2, 2, 3, 3, (196, 66, 50))
+        g.rect(2, 2, 8, 3, (216, 218, 224)); g.rect(2, 2, 3, 3, (110, 160, 232))
         g.rect(11, 1, 21, 4, tint(dark, -30)); g.rect(11, 1, 21, 2, tint(dark, 22))
         for x in (23, 25): g.dot(x, 2, (150, 153, 162))
-    tube("necrite_multisync_21", 0, 16, 14.6, 4.4, 16, (1, 3.8, 15, 13.6, 4.97), dark, chin, plate((196, 66, 50)), roof=1.6, inset=1.2, stand=(0.18, 0.4))
+    tube("necrite_multisync_21", 0, 16, 14.6, 4.4, 16, (1, 3.8, 15, 13.6, 4.97), dark, chin, plate((47, 95, 168)), roof=1.6, inset=1.2, stand=(0.18, 0.4))
 
-    # Viewsculk flat panel: thin, on one arm
+    # The flat panel: thin, on one arm
     a = Atlas("viewsculk_flat_15", 256, 4)
     dark, silver = (60, 62, 69), (176, 180, 188)
     a.box([4, 0, 8.1], [12, 0.5, 12.3], dark, paint={"up": px(lambda g: g.rect(1, 1, g.w - 1, 2, tint(dark, 18)), True)}, skip=("down",))
@@ -2080,7 +2073,7 @@ def gear():
         for x in (edge, g.w - 1 - edge):
             for y in (edge, g.h - 1 - edge): g.dot(x, y, c)
 
-    # Hollowcrafters S-38: a tube receiver from the forties. The hand of the dial is drawn by GearRenderer.
+    # Kenwoodland S-38: a tube receiver from the forties. The hand of the dial is drawn by GearRenderer.
     a = Atlas("hollowcrafters_s38", 256, 4)
     body, gold, brown = (62, 62, 66), (222, 190, 120), (96, 60, 36)
 
@@ -2410,8 +2403,7 @@ def gear():
     body = (52, 53, 60)
 
     def front(g):  # 28 by 24: the tube, slits of the speaker below it, and a column of controls
-        g.rect(2, 2, 24, 20, (18, 19, 23)); g.rect(3, 3, 23, 18, (34, 40, 42))
-        for i in range(5): g.rect(4 + i, 4 + i, 8 - i // 2, 5 + i, (58, 68, 70)) if i < 3 else None
+        g.rect(2, 2, 24, 20, (18, 19, 23)); pane(g, 3, 3, 23, 18)
         for y in (20, 22): g.rect(3, y, 15, y + 1, (24, 25, 29))
         g.rect(17, 21, 23, 22, (190, 192, 198))
         for y in (13, 16): g.rect(25, y, 27, y + 1, (120, 122, 130)); g.rect(25, y + 1, 27, y + 2, (34, 35, 40))
@@ -2433,7 +2425,7 @@ def gear():
     body, silver = (58, 60, 68), (172, 176, 184)
 
     def front(g):  # 31 by 29
-        g.rect(2, 1, g.w - 2, 21, (18, 19, 23))
+        g.rect(2, 1, g.w - 2, 21, (18, 19, 23)); pane(g, 3, 2, 28, 21)
         g.rect(12, 22, 20, 23, (52, 54, 62))
         for x in range(2, 14, 2): g.rect(x, 24, x + 1, 28, (92, 95, 104))
     a.box([0.2, 0.3, 1.5], [15.8, 14.6, 4], silver, paint={"north": px(front)}, mat="metal")
@@ -2455,7 +2447,7 @@ def gear():
     body = (42, 43, 49)
 
     def front(g):  # 28 by 27
-        g.rect(2, 1, 26, 19, (16, 17, 21))
+        g.rect(2, 1, 26, 19, (16, 17, 21)); pane(g, 3, 2, 25, 18)
         for y in range(19, 23, 2):
             for x in range(24, 27, 2): g.dot(x, y, (20, 21, 25))
         g.rect(11, 18, 17, 19, (190, 192, 198))
@@ -2487,7 +2479,7 @@ def gear():
 
     def front(g):  # 18 by 15. The white line of the real one goes around everything
         g.rect(0, 0, g.w, 1, pale); g.rect(0, g.h - 1, g.w, g.h, pale); g.rect(0, 0, 1, g.h, pale); g.rect(g.w - 1, 0, g.w, g.h, pale)
-        g.rect(1, 1, 13, 10, black)
+        g.rect(1, 1, 13, 10, black); pane(g, 1, 1, 13, 10)
         g.rect(14, 6, 17, 7, pale); g.rect(14, 8, 16, 9, (128, 131, 140))
         g.rect(1, 10, 17, 11, (92, 95, 104))
         g.rect(5, 11, 12, 14, black)
@@ -2513,7 +2505,7 @@ def gear():
     body, silver = (40, 41, 47), (196, 200, 208)
 
     def front(g):  # 24 by 14
-        g.rect(1, 1, 14, 12, (18, 19, 23))
+        g.rect(1, 1, 14, 12, (18, 19, 23)); pane(g, 1, 1, 14, 11)
         g.rect(15, 1, 23, 5, (228, 222, 200)); g.rect(15, 1, 23, 2, (190, 184, 160))
         for x in (16, 18, 20, 22): g.dot(x, 2, (92, 88, 80))
         g.rect(16, 3, 22, 4, (170, 60, 44))

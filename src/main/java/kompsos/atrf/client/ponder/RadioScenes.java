@@ -1,8 +1,10 @@
 package kompsos.atrf.client.ponder;
 
 import kompsos.atrf.AtRf;
+import kompsos.atrf.block.Deck;
 import kompsos.atrf.block.Gear;
 import kompsos.atrf.block.GearBlock;
+import kompsos.atrf.block.TapeItem;
 import kompsos.atrf.block.TelevisionBlockEntity;
 import kompsos.atrf.radio.Air;
 import kompsos.atrf.radio.Tv;
@@ -336,7 +338,7 @@ final class RadioScenes {
         scene.idle(14);
         stage.click(Stage.point(set, 9, 11, 2), 24);
         stage.data(set, channel(true, 2, false));
-        stage.say("A television needs an antenna too, unless the station is very near. Click its screen to switch it on", Stage.point(set, 9, 8, 2));
+        stage.say("A television needs an antenna too, unless it is a portable one or the station is very near. Click its screen to switch it on", Stage.point(set, 9, 8, 2));
         for (int i = 3; i <= 5; i++) {
             final int to = i;
             stage.click(Stage.point(set, 2, 9, 2), 10);
@@ -345,8 +347,65 @@ final class RadioScenes {
         }
         waves(stage, mast, aerial, 100);
         scene.world().modifyBlockEntity(set, TelevisionBlockEntity.class, tv -> tv.seen = new Air.Show(Tv.CARD, 60, 60));
-        stage.say("The buttons on the right change the channel and the volume. A weak signal makes the picture snowy", Stage.point(set, 2, 8, 2));
+        stage.say("The buttons on its front change the channel and the volume. A weak signal makes the picture snowy", Stage.point(set, 2, 8, 2));
         stage.say("A camera can also be joined straight to a television, without any transmitter", Stage.point(camera, 8, 13, 6));
         scene.markAsFinished();
+    }
+
+    static void recorder(SceneBuilder scene, SceneBuildingUtil util) {
+        final Stage stage = new Stage(scene, util, "recorder", "Recording television", 3, 1.8F);
+        final BlockPos set = Stage.at(1, 1, 0);
+        stage.put(set, Cast.RECORDER);
+        final BlockPos aerial = mast(stage, Stage.at(1, 1, 2), 1, Cast.WHIP);
+        stage.prepare(set, channel(true, 5, false)).ready();
+        final Vec3 slot = Stage.point(set, 5.6, 3.5, 1.8), screen = Stage.point(set, 8, 9, 2);
+
+        stage.show(set);
+        raise(stage, aerial, 1);
+        stage.plug(set, 0, aerial);
+        scene.world().modifyBlockEntity(set, TelevisionBlockEntity.class, tv -> tv.seen = new Air.Show(Tv.CARD, 60, 60));
+        scene.idle(14);
+        stage.click(slot, AtRf.TAPE_ITEM.toStack());
+        deck(stage, set, Deck.Mode.STOP, 0);
+        stage.say("Some televisions have a video recorder. Click one with a cassette to put it in", slot);
+        stage.click(Stage.point(set, 5.9, 1.4, 1.7), 24);
+        for (int i = 0; i <= 3; i++) {
+            deck(stage, set, Deck.Mode.REC, i);
+            scene.idle(10);
+        }
+        stage.say("The red button records the channel it shows, with the sound. Press it again to stop", Stage.point(set, 5.9, 1.4, 1.7));
+        stage.click(Stage.point(set, 9.9, 1.4, 1.7), 24);
+        for (int i = 3; i >= 0; i--) {
+            deck(stage, set, Deck.Mode.REW, i);
+            scene.idle(4);
+        }
+        deck(stage, set, Deck.Mode.STOP, 0);
+        stage.say("Wind the cassette back to the start", Stage.point(set, 9.9, 1.4, 1.7));
+        stage.click(Stage.point(set, 8.5, 1.4, 1.7), 24);
+        for (int i = 0; i <= 3; i++) {
+            deck(stage, set, Deck.Mode.PLAY, i);
+            scene.idle(10);
+        }
+        stage.say("Then play it. Other televisions that are joined with a Video Cable show it too", screen);
+        stage.click(Stage.point(set, 13.6, 1.4, 1.7), 24);
+        stage.data(set, tag -> {
+            tag.remove("tape");
+            tag.putInt("mode", 0);
+        });
+        stage.say("The button on the left gives the cassette back. The recording stays on it, and plays in every other recorder", Stage.point(set, 13.6, 1.4, 1.7));
+        scene.markAsFinished();
+    }
+
+    /** What the recorder does, and the second that it writes on the picture. */
+    private static void deck(Stage stage, BlockPos set, Deck.Mode mode, int second) {
+        stage.data(set, tag -> {
+            tag.put("tape", AtRf.TAPE_ITEM.toStack().save(stage.scene.world().getHolderLookupProvider()));
+            tag.putInt("mode", mode.ordinal());
+            tag.putInt("wound", second * 20);
+        });
+        stage.scene.world().modifyBlockEntity(set, TelevisionBlockEntity.class, tv -> {
+            tv.deckLabel = mode + "  " + TapeItem.time(second);
+            tv.deckAt = tv.ticks;
+        });
     }
 }

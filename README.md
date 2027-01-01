@@ -36,7 +36,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   pointer in it, and a battery that lasts 40 minutes. A redstone signal at the laptop charges it. It keeps
   running when it is shut. Turn it over with a screwdriver to swap its memory, disk and battery.
 - **Blockway 2000 P5-75**: a pre-built tower with an Inblock Pentablock at 75 MHz.
-- **Animated explanations**: point at an item in an inventory and hold W to watch how it is used, in 24 short scenes. They
+- **Animated explanations**: point at an item in an inventory and hold W to watch how it is used, in 26 short scenes. They
   are shown by Ponder, the library from Create, which is inside the mod file.
 - **Laptops in your hands**: right-click in the air with a laptop to open it where you stand, and right-click a surface to
   put it down. Click its power button, type, and press Shift+Esc or click the top edge of the screen to close it. Shift-click
@@ -61,8 +61,8 @@ settings in `untested/run`, so it can't harm the stable ones.
   you look. An outline shows where. Several pieces share one block as long as they fit, also on top of each other: with one there, just click
   the floor beside it. Each piece keeps its own cables, clicks and drops, and breaking takes only the one you look at.
 - **Serial ports** are as large as the side of the block they are on: the whole side of a full block, half of a slab, the thin post of a fence.
-- **Other monitors**: a Wysestone 12 that shows everything in amber, a Stony Multiscan 17, a Necrite MultiSync 21 that is too large to stand on a computer, and
-  the Viewsculk 15 flat panel.
+- **Other monitors**: a Dellslate 12 that shows everything in amber, a Stony Multiscan 17, a Dellslate MultiSync 21 that is too large to stand on a computer, and
+  the Dellslate 15 flat panel.
 - **Using it**: click the monitor or keyboard to use the computer in the world. Sneak and click for the full
   screen.
 - **Parts**: loosen the two screws with a screwdriver, lift the lid, and swap the processor, memory, disks,
@@ -90,7 +90,7 @@ settings in `untested/run`, so it can't harm the stable ones.
   disturbs sets right next to it. The close-up of a radio that sends shows how well the antenna fits as SWR: near 1 is good, and above 2 it sends with less power.
 - **Radio stations**: a Stony FM-98 transmitter with an antenna sends the sound of its **Audio Cable**, from a microphone or a computer, on 88.1 to 107.9 MHz for as long as it is on.
   The Stony Boomblock plays it without any cable and is heard 32 blocks away. The scanner and the USB receivers get these stations too.
-- **Antennas**: the Cactuscraft Ringo whip hears all around, the Cactuscraft beam reaches farther where it points, from 50 to 230 MHz. Height and
+- **Antennas**: the Cactuscraft Spine whip hears all around, the Cactuscraft beam reaches farther where it points, from 50 to 230 MHz. Height and
   power help. Hills and distance add noise, and two stations on one frequency disturb each other.
   Fourteen more kinds have frequencies they are made for: dipoles, an inverted V, a loop, a ground plane, a J-pole, a discone, a turnstile, a
   log periodic, a quad, a helix, a dish, and a telescope and rabbit ears that a click pulls out and a sneak click pushes in, which changes what they are

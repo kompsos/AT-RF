@@ -103,7 +103,8 @@ public final class AnalyzerBlockEntity extends GearBlockEntity {
             changed();
             say(player, !on ? "analyzer.off" : hasAntenna() ? "analyzer.on" : "analyzer.no_antenna");
         }
-        sound(SoundEvents.LEVER_CLICK, 0.3F, 1.7F);
+        if (y > 2.6) sound(SoundEvents.LEVER_CLICK, 0.3F, 1.7F);
+        else sound(SoundEvents.LEVER_CLICK, 0.4F, on ? 1.4F : 1.1F);
         return true;
     }
 

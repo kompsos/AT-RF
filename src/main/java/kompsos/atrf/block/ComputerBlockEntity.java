@@ -818,7 +818,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         final Part card = machine.spec().card(Part.Role.TV);
         final SdrBlockEntity sdr = card == null ? usb(SdrBlockEntity.class) : null;
         final boolean pocket = card == null && sdr == null && hasStick(Part.Role.TV);
-        tv.kind = card != null ? card.label() : sdr != null ? "Redstone Shack SmartStone USB receiver" : pocket ? Part.HOPPERAUGE_POCKETTV.label() : "";
+        tv.kind = card != null ? card.label() : sdr != null ? "Redstone Shack SmartStone USB Receiver" : pocket ? Part.HOPPERAUGE_POCKETTV.label() : "";
         final Feed feed = sdr == null && card != null ? Feed.from(level, worldPosition, cables[ANTENNA]) : null;
         final Air.Antenna antenna = pocket ? stub() : sdr != null ? sdr.ears() : feed != null ? feed.antenna() : card != null ? GearBlockEntity.bare(level, place().getCenter()) : null;
         final boolean in = card != null && cables[VIDEO] != null;
@@ -840,7 +840,7 @@ public abstract class ComputerBlockEntity extends CabledBlockEntity implements C
         final Part card = machine.spec().card(Part.Role.RADIO);
         final SdrBlockEntity sdr = card == null || cables[AUDIO] == null ? usb(SdrBlockEntity.class) : null;
         if (sdr != null) {
-            radio.kind = "Redstone Shack SmartStone USB receiver";
+            radio.kind = "Redstone Shack SmartStone USB Receiver";
             radio.fitted = true;
             radio.cable = true;
             radio.tick(now, sdr.tuner.receive(now, worldPosition, worldPosition, hasCard(Part.Role.SOUND)), sdr.tuner);

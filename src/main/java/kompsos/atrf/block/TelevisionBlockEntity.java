@@ -274,7 +274,7 @@ public final class TelevisionBlockEntity extends GearBlockEntity {
             }
         }
         if (set.portable()) tell(player, what); // Others write it on the picture.
-        sound(SoundEvents.LEVER_CLICK, 0.3F, on ? 1.5F : 1.2F);
+        sound(SoundEvents.LEVER_CLICK, 0.4F, on ? 1.4F : 1.1F);
         refresh();
     }
 

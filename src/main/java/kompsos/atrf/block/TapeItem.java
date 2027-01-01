@@ -37,7 +37,7 @@ public final class TapeItem extends Item {
     }
 
     /** Minutes and seconds. */
-    static String time(int seconds) {
+    public static String time(int seconds) {
         return "%d:%02d".formatted(seconds / 60, seconds % 60);
     }
 

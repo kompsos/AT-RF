@@ -56,7 +56,7 @@ final class ShelfScreen {
                 || cable(stack, CableItem.Kind.NETWORK, CableItem.Kind.PHONE, CableItem.Kind.SERIAL)),
         RADIO(() -> AtRf.GEAR_ITEMS.get(Gear.HOLLOWCRAFTERS_S38).get(), stack -> card(stack, Part.Role.RADIO) || cable(stack, CableItem.Kind.ANTENNA, CableItem.Kind.AUDIO, CableItem.Kind.USB)
                 || antenna(stack) || gear(stack, Gear.HOLLOWCRAFTERS_S38, Gear.KENWOODLAND_TS440, Gear.MIDLANTERN_CB, Gear.ICOAL_MOBILE, Gear.REDSTONE_SHACK_SCANNER, Gear.AMETHYTRON_AMPLIFIER, Gear.AMETHYTRON_TUNER, Gear.AMETHYTRON_SWITCH,
-                        Gear.VIBROBLOCK_PADDLE, Gear.REDSTONE_SHACK_SPEAKER, Gear.TELLYSTONE_33, Gear.XEROCKS_TELECOPIER, Gear.QUARTZTRONICS_TNC, Gear.NETHERELEC_SDR, Gear.PICKAXE_8591, Gear.SHURESTONE_55, Gear.STONY_FM98, Gear.STONY_BOOMBOX)),
+                        Gear.VIBROBLOCK_PADDLE, Gear.REDSTONE_SHACK_SPEAKER, Gear.TELLYSTONE_33, Gear.XEROCKS_TELECOPIER, Gear.QUARTZTRONICS_TNC, Gear.NETHERELEC_SDR, Gear.PICKAXE_8591, Gear.SHURESTONE_55, Gear.STONY_FM98, Gear.STONY_BOOMBOX, Gear.MULESTANG_DELUXE)),
         PICTURES(() -> AtRf.GEAR_ITEMS.get(Gear.STONY_TRINIBRICK).get(), stack -> stack.is(AtRf.CAMERA) || stack.is(AtRf.CAMCORDER) || stack.is(AtRf.TAPE_ITEM) || card(stack, Part.Role.TV) || cable(stack, CableItem.Kind.VIDEO, CableItem.Kind.ANTENNA)
                 || antenna(stack) || gear(stack, Gear.STONY_STUDIOCAM, Gear.STONY_TRINIBRICK, Gear.STONY_VEGAROCK, Gear.DAEWOOD_COMBO, Gear.MEMOROCK_PORTAVISION, Gear.MULESTANG_DELUXE, Gear.HARRISITE_TRANSMITTER, Gear.XEROCKS_TELECOPIER)),
         CABLES(AtRf.NETWORK_CABLE::get, stack -> stack.getItem() instanceof CableItem || stack.is(AtRf.SCREWDRIVER));

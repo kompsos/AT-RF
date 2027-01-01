@@ -8,12 +8,12 @@ import java.util.Locale;
 public enum Monitor {
     VIEWSCULK_14(new AABB(2, 0, 5.4, 14, 12, 15), 13, 10, 10, 7, 5.97, 3, 1.6, 5.2, 15, 0xC9C6B6, 0xDEDBCD, 0x9D9A8C, "DELLSLATE", 0x2F5FA8),
     /** An older one that knows only one color. */
-    WYSESTONE_AMBER_12(new AABB(2.7, 0, 5.6, 13.3, 10.6, 14.8), 12.3, 9, 8.6, 6, 6.17, 3.9, 1.5, 5.4, 14.8, 0xD8D2BE, 0xEAE5D4, 0xA8A28E, "WYSESTONE", 0x7A5A30),
+    WYSESTONE_AMBER_12(new AABB(2.7, 0, 5.6, 13.3, 10.6, 14.8), 12.3, 9, 8.6, 6, 6.17, 3.9, 1.5, 5.4, 14.8, 0xD8D2BE, 0xEAE5D4, 0xA8A28E, "DELLSLATE", 0x2F5FA8),
     STONY_MULTISCAN_17(new AABB(1.2, 0, 4.8, 14.8, 12, 15.6), 13.9, 11.1, 11.8, 8.25, 5.37, 2.4, 1.5, 4.6, 15.6, 0xBFC0C2, 0xD6D7D9, 0x909296, "STONY", 0x2B3A57),
     /** As large as fits. It stands beside a computer and never on one. */
-    NECRITE_MULTISYNC_21(new AABB(0, 0, 4.4, 16, 14.6, 16), 15, 13.6, 14, 9.8, 4.97, 1.6, 1.9, 4.2, 16, 0x4A4C54, 0x5E6069, 0x303239, "NECRITE", 0xD8DAE0),
+    NECRITE_MULTISYNC_21(new AABB(0, 0, 4.4, 16, 14.6, 16), 15, 13.6, 14, 9.8, 4.97, 1.6, 1.9, 4.2, 16, 0x4A4C54, 0x5E6069, 0x303239, "DELLSLATE", 0xD8DAE0),
     /** Without a tube, and very expensive. */
-    VIEWSCULK_FLAT_15(new AABB(1.6, 0, 8.1, 14.4, 12, 12.3), 13.7, 11.3, 11.4, 7.98, 8.27, 2.6, 2.4, 7.9, 10.2, 0x3C3E45, 0x52545C, 0x25262B, "VIEWSCULK", 0xC9CCD2);
+    VIEWSCULK_FLAT_15(new AABB(1.6, 0, 8.1, 14.4, 12, 12.3), 13.7, 11.3, 11.4, 7.98, 8.27, 2.6, 2.4, 7.9, 10.2, 0x3C3E45, 0x52545C, 0x25262B, "DELLSLATE", 0xC9CCD2);
 
     public final AABB box;
     /** The picture: its top left corner as somebody in front of it sees it, its size, and how far back it is. */

@@ -58,7 +58,7 @@ final class RadioScreen extends Screen {
 
     /** Short wave bands go by their length, and everything else by its number. */
     private String band(int khz) {
-        if (radio.rig.small()) return khz % 1000 == 0 ? khz / 1000 + "M" : "ch " + Rig.channel(khz);
+        if (radio.rig.small()) return radio.rig == Rig.MIDLANTERN ? "ch " + Rig.channel(khz) : khz % 1000 == 0 ? khz / 1000 + "M" : String.format(Locale.ROOT, "%.1fM", khz / 1000.0);
         return khz < RadioBlockEntity.SHORT_WAVE ? Math.round(300_000F / khz / 5) * 5 + " m" : "2 m";
     }
 
@@ -258,7 +258,7 @@ final class RadioScreen extends Screen {
             final String name = khz < 1000 ? "" + khz : khz % 1000 == 0 ? khz / 1000 + "M" : String.format(Locale.ROOT, "%.1fM", khz / 1000.0);
             g.drawString(font, name, x - font.width(name) / 2, y0 + 20, ink, false);
         }
-        g.drawString(font, "HOLLOWCRAFTERS", x0 + 10, y1 - 14, 0xFF96321F, false);
+        g.drawString(font, "KENWOODLAND", x0 + 10, y1 - 14, 0xFF96321F, false);
         final int hand = x0 + 10 + (int) (radio.dial * (x1 - x0 - 20));
         g.fill(hand, y0 + 14, hand + 2, y1 - 20, 0xFFD8341E);
         g.drawCenteredString(font, Component.literal(radio.khz() + (radio.mode().fine() ? String.format(Locale.ROOT, ".%02d kHz  ", radio.hz() / 10) : " kHz  ") + radio.mode().name()), width / 2, top + 108, radio.on() ? 0xF6DCA0 : 0x8A7C60);

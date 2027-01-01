@@ -116,7 +116,8 @@ public final class AtRfPonder implements PonderPlugin {
         add(helper, Stream.concat(gear(gear -> gear == Cast.USB_RECEIVER), ids(AtRf.USB_CABLE)), StationScenes::receiver, RADIO);
         add(helper, Stream.concat(gear(gear -> gear == Cast.PACKET_MODEM), parts(part -> part.role == Part.Role.RADIO)), StationScenes::modem, RADIO);
         add(helper, gear(gear -> gear == Cast.ANALYZER), StationScenes::analyzer, RADIO);
-        add(helper, Stream.concat(gear(gear -> gear == Cast.TELEVISION || gear == Cast.TRANSMITTER || gear == Cast.CAMERA), ids(AtRf.VIDEO_CABLE, AtRf.CAMCORDER)), RadioScenes::television, TELEVISION);
+        add(helper, Stream.concat(gear(gear -> Cast.TELEVISIONS.contains(gear) || gear == Cast.TRANSMITTER || gear == Cast.CAMERA), ids(AtRf.VIDEO_CABLE, AtRf.CAMCORDER)), RadioScenes::television, TELEVISION);
+        add(helper, Stream.concat(gear(gear -> gear == Cast.RECORDER), ids(AtRf.TAPE_ITEM)), RadioScenes::recorder, TELEVISION);
 
         // Every cable is laid the same way.
         add(helper, ids(AtRf.DISPLAY_CABLE, AtRf.PERIPHERAL_CABLE, AtRf.SERIAL_CABLE, AtRf.NETWORK_CABLE, AtRf.PHONE_CABLE, AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.USB_CABLE, AtRf.VIDEO_CABLE), ConnectionScenes::cables, CONNECTIONS);
@@ -135,7 +136,7 @@ public final class AtRfPonder implements PonderPlugin {
         tag(helper, RADIO, "Radio", "Sound, text and photos through the air", AtRf.GEAR_ITEMS.get(Cast.RADIO),
                 Stream.concat(gear(gear -> gear.antenna || Cast.RADIOS.contains(gear) || gear == Cast.TELETYPE || gear == Cast.FAX || gear == Cast.MICROPHONE || Cast.STATION.contains(gear)), ids(AtRf.ANTENNA_CABLE, AtRf.AUDIO_CABLE, AtRf.CAMERA)));
         tag(helper, TELEVISION, "Television", "A station of your own, and sets that show it", AtRf.GEAR_ITEMS.get(Cast.TELEVISION),
-                Stream.concat(gear(gear -> gear == Cast.TELEVISION || gear == Cast.TRANSMITTER || gear == Cast.CAMERA), ids(AtRf.VIDEO_CABLE, AtRf.CAMCORDER)));
+                Stream.concat(gear(gear -> Cast.TELEVISIONS.contains(gear) || gear == Cast.TRANSMITTER || gear == Cast.CAMERA), ids(AtRf.VIDEO_CABLE, AtRf.CAMCORDER, AtRf.TAPE_ITEM)));
     }
 
     private static void tag(PonderTagRegistrationHelper<ResourceLocation> helper, ResourceLocation id, String title, String description, ItemLike icon, Stream<ResourceLocation> items) {
