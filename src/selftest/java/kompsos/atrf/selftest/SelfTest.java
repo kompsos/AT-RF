@@ -328,6 +328,14 @@ public final class SelfTest {
             shared();
             return;
         }
+        if ("sets".equals(System.getenv("ATRF_ONLY"))) {
+            sets();
+            return;
+        }
+        if ("displays".equals(System.getenv("ATRF_ONLY"))) {
+            displays();
+            return;
+        }
         if ("mixed".equals(System.getenv("ATRF_ONLY"))) {
             mixed();
             return;
@@ -2717,6 +2725,156 @@ public final class SelfTest {
         if (exact) sneak(true);
         step("put down " + name, () -> click(TABLE.below(), new Vec3(x / 16, 1, z / 16), Direction.UP), () -> pieces() == pieces, 40);
         if (exact) sneak(false);
+    }
+
+    /** The other televisions: what every one receives, and a cassette that is recorded, taken out and played again. */
+    private static void sets() {
+        final kompsos.atrf.block.TvSet[] kinds = kompsos.atrf.block.TvSet.values();
+        final BlockPos first = TABLE.offset(-6, 0, 2);
+        final java.util.function.IntFunction<BlockPos> at = i -> first.east(i * 2);
+        final java.util.function.Function<BlockPos, TelevisionBlockEntity> tv = pos -> (TelevisionBlockEntity) gear(pos);
+        step("a table", () -> server(level -> {
+            for (BlockPos pos : BlockPos.betweenClosed(first.offset(-6, -1, -8), first.offset(14, 6, 6))) level.setBlock(pos, (pos.getY() < first.getY() && pos.getZ() == first.getZ() ? Blocks.SPRUCE_PLANKS : Blocks.AIR).defaultBlockState(), 2);
+        }), () -> GAME.level.getBlockState(first.below()).is(Blocks.SPRUCE_PLANKS), 60);
+        for (int i = 0; i < kinds.length; i++) {
+            final BlockPos pos = at.apply(i);
+            final var item = AtRf.GEAR_ITEMS.get(kinds[i].gear);
+            view(pos.getX() + 0.5, first.getY(), first.getZ() - 1.5, 0, 45);
+            hold(item.toStack());
+            step("put down " + kinds[i], () -> click(pos.below(), new Vec3(0.5, 1, 0.5), Direction.UP), () -> GAME.level.getBlockEntity(pos) instanceof TelevisionBlockEntity, 40);
+        }
+        emptyHand();
+        look(first, "s1-off", 4.5, 4.6);
+        for (int i = 0; i < kinds.length; i++) {
+            final BlockPos pos = at.apply(i);
+            view(pos.getX() + 0.5, first.getY(), first.getZ() - 1.8, 0, 35);
+            step("switch on " + kinds[i], () -> use(pos, new Vec3(8, 5, 2)), () -> tv.apply(pos).on(), 40);
+        }
+        step("noise", () -> {}, null, 30);
+        look(first, "s2-noise", 4.5, 4.6);
+        view(10.5, -60, -7.5, 180, 20);
+        step("transmitter on", () -> use(TestBench.TV_SENDER, new Vec3(13, 5, 3)), () -> ((TransmitterBlockEntity) gear(TestBench.TV_SENDER)).sending(), 60);
+        step("an antenna for those without one", () -> server(level -> {
+for (int i = 0; i < kinds.length; i++) if (!kinds[i].portable()) {
+                final BlockPos whip = at.apply(i).offset(0, 0, 3);
+                level.setBlockAndUpdate(whip.below(), Blocks.SPRUCE_PLANKS.defaultBlockState());
+                level.setBlockAndUpdate(whip, AtRf.GEAR.get(Gear.CACTUSCRAFT_WHIP).get().defaultBlockState());
+                ((GearBlockEntity) level.getBlockEntity(at.apply(i))).plug(0, whip);
+            }
+        }), null, 5);
+        view(8.5, -57, -9, 90, 20);
+        step("the camera is seen", () -> {}, null, 40);
+        view(first.getX() + 4.5, first.getY(), first.getZ() - 4, 0, 20);
+        for (int i = 0; i < kinds.length; i++) {
+            final BlockPos pos = at.apply(i);
+            step("a picture on " + kinds[i], () -> {}, () -> tv.apply(pos).seen.frame() != null, 200);
+            step("strength", () -> RESULTS.add("strength " + tv.apply(pos).set + " " + tv.apply(pos).seen.strength()), null, 1);
+        }
+        look(first, "s3-picture", 4.5, 4.6);
+        for (int i = 0; i < kinds.length; i++) {
+            final BlockPos pos = at.apply(i);
+            look(pos, "s4-" + kinds[i], 0.5, 1.15);
+            close("s5-" + kinds[i] + "-side", pos.getX() + 1.5, first.getY() + 1.3, first.getZ() - 0.7, pos.getX() + 0.5, first.getY() + 0.4, first.getZ() + 0.5);
+            close("s6-" + kinds[i] + "-back", pos.getX() - 0.5, first.getY() + 1.4, first.getZ() + 1.8, pos.getX() + 0.5, first.getY() + 0.4, first.getZ() + 0.5);
+        }
+        emptyHand();
+        for (int i = 0; i < kinds.length; i++) {
+            final BlockPos pos = at.apply(i);
+            final var set = kinds[i];
+            view(pos.getX() + 0.5, first.getY(), first.getZ() - 1.8, 0, 35);
+            final double[] up = switch (set) { case TRINIBRICK -> new double[]{14, 9}; case VEGAROCK -> new double[]{11.7, 2}; case DAEWOOD -> new double[]{12, 1.7}; case PORTAVISION -> new double[]{5.2, 1.4}; case MULESTANG -> new double[]{12.5, 6}; };
+            step("channel up on " + set, () -> RESULTS.add("on " + tv.apply(pos).on() + " channel " + tv.apply(pos).channel() + " holds " + GAME.player.getMainHandItem()), null, 1);
+            step("press it", () -> use(pos, new Vec3(16 - up[0], up[1], set.front)), () -> tv.apply(pos).channel() == 8, 40);
+            step("and back", () -> act(pos, "channel", -1), () -> tv.apply(pos).channel() == 7, 40);
+        }
+        final BlockPos portable = at.apply(3), deluxe = at.apply(4), combo = at.apply(2);
+        step("the bands of the little one", () -> act(portable, "band", 1), () -> tv.apply(portable).channel() == 14, 40);
+        step("once more", () -> act(portable, "band", 1), () -> tv.apply(portable).channel() == 2, 40);
+        for (String band : new String[]{"TV", "FM", "AM"}) step("the bands of the large one: " + band, () -> act(deluxe, "band", 1), () -> tv.apply(deluxe).band().name().equals(band), 40);
+        look(deluxe, "s7-radio", 0.5, 1.15);
+        view(combo.getX() + 0.5, first.getY(), first.getZ() - 1.8, 0, 35);
+        hold(AtRf.TAPE_ITEM.toStack());
+        step("put the cassette in", () -> use(combo, new Vec3(10, 3.5, 2)), () -> tv.apply(combo).deckLabel.startsWith("STOP"), 40);
+        step("record", () -> use(combo, new Vec3(6, 1.4, 2)), () -> tv.apply(combo).deckLabel.startsWith("REC"), 60);
+        look(combo, "s8-record", 0.5, 1.15);
+        step("a few seconds", () -> {}, () -> tv.apply(combo).deckLabel.endsWith("0:05"), 200);
+        step("stop", () -> act(combo, "stop", 0), () -> tv.apply(combo).deckLabel.startsWith("STOP"), 40);
+        step("rewind", () -> act(combo, "rew", 0), () -> tv.apply(combo).deckLabel.equals("STOP  0:00"), 60);
+        step("eject", () -> act(combo, "eject", 0), () -> GAME.player.getInventory().items.stream().anyMatch(stack -> stack.is(AtRf.TAPE_ITEM) && stack.has(AtRf.TAPE) && stack.get(AtRf.TAPE).seconds() >= 5), 40);
+        view(10.5, -60, -7.5, 180, 20);
+        step("the transmitter goes off", () -> use(TestBench.TV_SENDER, new Vec3(13, 5, 3)), () -> tv.apply(combo).seen.strength() < 0, 60);
+        look(combo, "s9-blue", 0.5, 1.15);
+        view(combo.getX() + 0.5, first.getY(), first.getZ() - 1.8, 0, 35);
+        step("take the cassette", () -> take(GAME.player.getInventory().items.stream().filter(stack -> stack.has(AtRf.TAPE)).findFirst().orElseThrow().copy()), null, 5);
+        step("put it in again", () -> use(combo, new Vec3(10, 3.5, 2)), () -> GAME.player.getMainHandItem().isEmpty(), 40);
+        step("play", () -> use(combo, new Vec3(8.5, 1.4, 2)), () -> tv.apply(combo).deckLabel.startsWith("PLAY") && tv.apply(combo).seen.frame() != null, 60);
+        look(combo, "s10-play", 0.5, 1.15);
+        step("close-up", () -> GearBlock.onOpen.accept(tv.apply(combo)), null, 5);
+        picture("s11-screen");
+        step("leave", () -> GAME.setScreen(null), null, 2);
+        step("it stops at the end", () -> {}, () -> tv.apply(combo).deckLabel.startsWith("STOP"), 200);
+    }
+
+    /** Straight at a television from the front. */
+    private static void look(BlockPos pos, String name, double middle, double far) {
+        close(name, pos.getX() + middle, pos.getY() + 0.75, pos.getZ() - far + 0.1, pos.getX() + middle, pos.getY() + 0.45, pos.getZ() + 0.1);
+    }
+
+    /** Every monitor with the picture of a computer, from all sides, and which ones share a space with a computer. */
+    private static void displays() {
+        final kompsos.atrf.block.Monitor[] kinds = kompsos.atrf.block.Monitor.values();
+        final BlockPos at = TestBench.SPREAD_MONITOR, place = TABLE.offset(-6, 0, 2);
+        step("a table", () -> server(level -> {
+            for (BlockPos pos : BlockPos.betweenClosed(place.offset(-6, -1, -8), place.offset(14, 6, 6))) level.setBlock(pos, (pos.getY() < place.getY() && pos.getZ() == place.getZ() ? Blocks.SPRUCE_PLANKS : Blocks.AIR).defaultBlockState(), 2);
+            level.setBlockAndUpdate(place, level.getBlockState(TestBench.SPREAD_CASE).setValue(DeskBlock.FACING, Direction.NORTH));
+        }), () -> GAME.level.getBlockEntity(place) instanceof ComputerBlockEntity, 60);
+        final java.util.function.Predicate<BlockPos> stands = pos -> GAME.level.getBlockEntity(pos) instanceof DeskBlockEntity desk && kompsos.atrf.block.Piece.MONITOR.in(desk.getBlockState());
+        view(place.getX() + 0.5, place.getY(), place.getZ() - 1.5, 0, 45);
+        hold(AtRf.MONITORS.get(kompsos.atrf.block.Monitor.NECRITE_MULTISYNC_21).toStack());
+        step("too large for the computer", () -> use(place, new Vec3(8, 4, 10)), null, 10);
+        step("it isn't there", () -> {}, () -> !stands.test(place), 1);
+        for (int i = 0; i < kinds.length; i++) {
+            final var kind = kinds[i];
+            final BlockPos pos = kind.stacks() && i == 1 ? place : place.east(i * 2 + 2);
+            view(pos.getX() + 0.5, place.getY(), place.getZ() - 1.5, 0, 45);
+            hold(AtRf.MONITORS.get(kind).toStack());
+            step("put down " + kind, () -> {
+                if (pos.equals(place)) use(place, new Vec3(8, 4, 10));
+                else click(pos.below(), new Vec3(0.5, 1, 0.5), Direction.UP);
+            }, () -> stands.test(pos) && ((DeskBlockEntity) GAME.level.getBlockEntity(pos)).monitor() == kind, 40);
+            step("the same comes back", () -> {
+                final ItemStack back = GAME.level.getBlockState(pos).getCloneItemStack(new BlockHitResult(Vec3.atLowerCornerOf(pos).add(0.5, pos.equals(place) ? 0.7 : 0.4, kind.box.minZ / 16), Direction.NORTH, pos, false), GAME.level, pos, GAME.player);
+                RESULTS.add("picked " + back.getItem());
+            }, () -> RESULTS.getLast().endsWith(kind.id()), 5);
+        }
+        emptyHand();
+        close("d1-all", place.getX() + 6, place.getY() + 1.6, place.getZ() - 4.6, place.getX() + 6, place.getY() + 0.3, place.getZ() + 0.5);
+        close("d2-backs", place.getX() + 6, place.getY() + 2, place.getZ() + 5.6, place.getX() + 6, place.getY() + 0.3, place.getZ() + 0.5);
+        for (int i = 2; i < kinds.length; i++) close("d3-" + kinds[i] + "-side", place.getX() + i * 2 + 3.6, place.getY() + 1.1, place.getZ() - 0.8, place.getX() + i * 2 + 2.5, place.getY() + 0.4, place.getZ() + 0.5);
+        step("the other monitor on the computer", () -> server(level -> ((DeskBlockEntity) level.getBlockEntity(TestBench.COMPUTER)).plug(ComputerBlockEntity.DISPLAY, at)), () -> at.equals(computer().cable(DeskBlockEntity.DISPLAY)), 40);
+        view(0.5, -60, -2.2, 0, 12);
+        step("press the power button", () -> use(TestBench.COMPUTER, BUTTON), () -> ((DeskBlockEntity) GAME.level.getBlockEntity(at)).lit, 60);
+        prompt("prompt", () -> {}, "minestone:~#", 1600);
+        command("clear; ls --color=always /; hardware");
+        for (var kind : kinds) {
+            step("now " + kind, () -> server(level -> {
+                ((DeskBlockEntity) level.getBlockEntity(at)).expect(kind);
+                level.sendBlockUpdated(at, level.getBlockState(at), level.getBlockState(at), 2);
+            }), () -> ((DeskBlockEntity) GAME.level.getBlockEntity(at)).monitor() == kind, 40);
+            close("d4-" + kind, 3.9, -57.2, -3.5, 5.4, -58.6, -3.5);
+            step("its screen", () -> GAME.setScreen(new ComputerScreen(computer(), computer())), null, 5);
+            picture("d5-" + kind);
+            step("leave", () -> GAME.setScreen(null), null, 2);
+        }
+        step("the desktop", () -> type("desktop\r"), () -> computer().screen.graphics(), 600);
+        step("wait", () -> {}, null, 80);
+        for (var kind : new kompsos.atrf.block.Monitor[]{kompsos.atrf.block.Monitor.WYSESTONE_AMBER_12, kompsos.atrf.block.Monitor.NECRITE_MULTISYNC_21}) {
+            step("now " + kind, () -> server(level -> {
+                ((DeskBlockEntity) level.getBlockEntity(at)).expect(kind);
+                level.sendBlockUpdated(at, level.getBlockState(at), level.getBlockState(at), 2);
+            }), () -> ((DeskBlockEntity) GAME.level.getBlockEntity(at)).monitor() == kind, 40);
+            close("d6-" + kind, 3.9, -57.2, -3.5, 5.4, -58.6, -3.5);
+        }
     }
 
     /** All kinds of gear beside each other in the same blocks, turned in any way. Each piece has to be there on both sides, and has to be drawn where it is. */

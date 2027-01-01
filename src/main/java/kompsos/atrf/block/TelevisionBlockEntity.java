@@ -198,11 +198,11 @@ public final class TelevisionBlockEntity extends GearBlockEntity {
     boolean use(Player player, ItemStack stack, Vec3 point, boolean sneaking) {
         if (sneaking) return false;
         if (level.isClientSide) return true;
-        if (deck != null && stack.is(AtRf.TAPE_ITEM)) {
+        final TvSet.Button button = point.z > front() + 1.5 ? null : set.button(16 - point.x, point.y);
+        if (deck != null && stack.is(AtRf.TAPE_ITEM) && (button == null || deck.tape().isEmpty())) { // The buttons also work with another cassette in the hand.
             insert(player, stack);
             return true;
         }
-        final TvSet.Button button = point.z > front() + 1.5 ? null : set.button(16 - point.x, point.y);
         if (button == null) act(player, "power", 0); // Anywhere else switches it on and off.
         else act(player, button.what(), button.value());
         return true;

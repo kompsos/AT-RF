@@ -2492,7 +2492,8 @@ def gear():
         g.rect(1, 10, 17, 11, (92, 95, 104))
         g.rect(5, 11, 12, 14, black)
         for i, y in enumerate((11, 12, 13)):
-            for x in range(6 - i % 2, 12, 2): g.dot(x, y, ((206, 208, 212), (150, 196, 150), (206, 176, 110))[i])
+            c = ((206, 208, 212), (126, 168, 126), (190, 160, 96))[i]
+            g.rect(5, y, 12, y + 1, tint(c, -90)); [g.dot(x, y, c) for x in (5, 8, 11)]
     side = vents((38, 39, 45), 3, 2, True)
     a.box([3.5, 0.2, 5], [12.5, 7.5, 6], body, paint={"north": px(front)})
     a.box([3.7, 0.3, 6], [12.3, 7.3, 9.6], tint(body, -4), paint={"east": side, "west": side, "up": px(lambda g: g.rect(2, 3, g.w - 5, 4, tint(body, -40)))}, skip=("north",))
@@ -2514,7 +2515,8 @@ def gear():
     def front(g):  # 24 by 14
         g.rect(1, 1, 14, 12, (18, 19, 23))
         g.rect(15, 1, 23, 5, (228, 222, 200)); g.rect(15, 1, 23, 2, (190, 184, 160))
-        for x in range(16, 23, 2): g.dot(x, 2, (54, 52, 48)); g.dot(x, 4, (170, 60, 44))
+        for x in (16, 18, 20, 22): g.dot(x, 2, (92, 88, 80))
+        g.rect(16, 3, 22, 4, (170, 60, 44))
         g.rect(15, 6, 23, 7, (120, 123, 132))
         for x0, x1 in ((15, 18), (20, 23)): g.rect(x0, 7, x1 + 0, 8, (18, 19, 23))
         g.rect(15, 10, 23, 12, silver); g.rect(16, 11, 21, 12, (70, 72, 80))

@@ -61,6 +61,8 @@ settings in `untested/run`, so it can't harm the stable ones.
   you look. An outline shows where. Several pieces share one block as long as they fit, also on top of each other: with one there, just click
   the floor beside it. Each piece keeps its own cables, clicks and drops, and breaking takes only the one you look at.
 - **Serial ports** are as large as the side of the block they are on: the whole side of a full block, half of a slab, the thin post of a fence.
+- **Other monitors**: a Wysestone 12 that shows everything in amber, a Stony Multiscan 17, a Necrite MultiSync 21 that is too large to stand on a computer, and
+  the Viewsculk 15 flat panel.
 - **Using it**: click the monitor or keyboard to use the computer in the world. Sneak and click for the full
   screen.
 - **Parts**: loosen the two screws with a screwdriver, lift the lid, and swap the processor, memory, disks,
@@ -139,6 +141,10 @@ settings in `untested/run`, so it can't harm the stable ones.
   Click the camera to aim it where you look, sneak and click to zoom. A Stony Trinibrick with an antenna shows channels 2 to 69, and snow and
   ghosts when the signal is weak. Sound for the channel comes from the audio cable of the transmitter. A camera also plugs straight into a
   television: that is the VIDEO channel, before 2 and after 69. Click the buttons at the right of the set, or sneak and click for a close look.
+- **Other televisions**: the Stony Vegarock is large, flat and expensive, and has the sharpest picture. The Daewood has a video recorder: click it with a
+  Memorock cassette, and use the buttons below the slot. A cassette holds 5 minutes of picture and sound, and a new recording in the middle wipes what comes after.
+  Recordings take at most 1 GB in a world. For emergencies there are two small black and white ones with an antenna of their own: the Memorock Portavision, and the
+  Mulestang Deluxe, which also plays FM and medium wave.
 - **Camcorder**: use the Stony Handycart, and what you see goes out live on channel 3 to 13, for sets that aren't far away.
 - **Television on computers**: a Stony WinTV card has an antenna and a video socket, and the SmartStone gets television too. Open Television
   on the desktop, or type `tv` (computers from before 0.9.0 need their system upgraded from the disc). The video socket of the card also gives out the computer's own screen, so a transmitter can send that.
